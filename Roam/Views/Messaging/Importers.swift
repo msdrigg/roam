@@ -8,8 +8,10 @@ struct DiagnosticsImport: PendingAttachment {
 
     nonisolated let userInitiated: Bool
 
+    nonisolated static let diagnosticsFilename = "Diagnostics.json"
+
     nonisolated var filename: String {
-        "Diagnostics.json"
+        Self.diagnosticsFilename
     }
 
     nonisolated init(userInitiated: Bool = false) {

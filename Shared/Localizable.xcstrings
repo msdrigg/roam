@@ -3321,7 +3321,7 @@
                 }
             }
         },
-        "Additinoally, WatchOS prevents us from discovering TV's on the local network.": {
+        "Additionally, WatchOS prevents us from discovering TV's on the local network.": {
             "comment": "WatchOS indicator showing that watchOS can't auto-discover TV's due to network restrictions",
             "localizations": {
                 "ar": {
@@ -11927,88 +11927,6 @@
                     "stringUnit": {
                         "state": "translated",
                         "value": "强制添加设备"
-                    }
-                }
-            }
-        },
-        "Getting in Touch": {
-            "localizations": {
-                "ar": {
-                    "stringUnit": {
-                        "state": "translated",
-                        "value": "التواصل"
-                    }
-                },
-                "de": {
-                    "stringUnit": {
-                        "state": "translated",
-                        "value": "In Kontakt treten"
-                    }
-                },
-                "es": {
-                    "stringUnit": {
-                        "state": "translated",
-                        "value": "Ponerse en Contacto"
-                    }
-                },
-                "es-419": {
-                    "stringUnit": {
-                        "state": "translated",
-                        "value": "Poniéndose en Contacto"
-                    }
-                },
-                "fil": {
-                    "stringUnit": {
-                        "state": "translated",
-                        "value": "Makipag-ugnayan"
-                    }
-                },
-                "fr": {
-                    "stringUnit": {
-                        "state": "translated",
-                        "value": "Prendre Contact"
-                    }
-                },
-                "fr-CA": {
-                    "stringUnit": {
-                        "state": "translated",
-                        "value": "Entrer en contact"
-                    }
-                },
-                "it": {
-                    "stringUnit": {
-                        "state": "translated",
-                        "value": "Entrare in contatto"
-                    }
-                },
-                "pa": {
-                    "stringUnit": {
-                        "state": "translated",
-                        "value": "ਸੰਪਰਕ ਕਰਨਾ"
-                    }
-                },
-                "pt-BR": {
-                    "stringUnit": {
-                        "state": "translated",
-                        "value": "Entrando em Contato"
-                    }
-                },
-                "pt-PT": {
-                    "stringUnit": {
-                        "state": "translated",
-                        "value": "Entrando em Contato"
-                    }
-                },
-                "vi": {
-                    "stringUnit": {
-                        "state": "translated",
-                        "value": "Liên lạc"
-                    }
-                },
-                "zh-Hans": {
-                    "stringUnit": {
-                        "state": "translated",
-                        "value": "取得联系"
                     }
                 }
             }
@@ -22305,89 +22223,6 @@
                     "stringUnit": {
                         "state": "translated",
                         "value": "播放/暂停"
-                    }
-                }
-            }
-        },
-        "Please be patient, because I don't have an apple watch so I can't test how effective this is. Please reach out if you aren't able to get this to work :). You message me by clicking \"Chat with developer\" from Roam settings": {
-            "comment": "Description of watchOS discovery alternatives",
-            "localizations": {
-                "ar": {
-                    "stringUnit": {
-                        "state": "translated",
-                        "value": "يرجى التحلي بالصبر، لأنني لا أملك ساعة آبل لذا لا أستطيع اختبار مدى فعالية هذا. يرجى التواصل معي إذا لم تتمكن من القدرة على جعل هذا يعمل :). يمكنك مراسلتي بالنقر على \"الدردشة مع المطور\" من إعدادات Roam."
-                    }
-                },
-                "de": {
-                    "stringUnit": {
-                        "state": "translated",
-                        "value": "Bitte haben Sie Geduld, denn ich habe keine Apple Watch, also kann ich nicht testen, wie effektiv das ist. Bitte melden Sie sich, wenn Sie das nicht zum Laufen bringen können :). Sie können mir eine Nachricht senden, indem Sie in den Roam-Einstellungen auf \"Chat mit Entwickler\" klicken."
-                    }
-                },
-                "es": {
-                    "stringUnit": {
-                        "state": "translated",
-                        "value": "Por favor ten paciencia, porque no tengo un Apple Watch, por lo tanto no puedo probar qué tan efectivo es esto. Por favor, ponte en contacto si no puedes hacer que esto funcione :). Puedes enviarme un mensaje haciendo clic en \"Chatear con el desarrollador\" desde la configuración de Roam."
-                    }
-                },
-                "es-419": {
-                    "stringUnit": {
-                        "state": "translated",
-                        "value": "Por favor, ten paciencia, porque no tengo un Apple Watch y por lo tanto no puedo probar qué tan efectivo es esto. Si no logras que esto funcione, por favor escríbeme. Puedes enviarme un mensaje haciendo clic en \"Chatear con el desarrollador\" desde la configuración de Roam."
-                    }
-                },
-                "fil": {
-                    "stringUnit": {
-                        "state": "translated",
-                        "value": "Mangyaring maging pasensyoso, dahil wala akong apple watch kaya hindi ko masusubukan kung gaano ito epektibo. Mangyaring makipag-ugnay kung hindi mo ito magawang gumana :). Maaring magmensahe sa akin sa pamamagitan ng pag-click sa \"Makipag-chat sa developer\" mula sa mga setting ng Roam."
-                    }
-                },
-                "fr": {
-                    "stringUnit": {
-                        "state": "translated",
-                        "value": "Veuillez être patient, car je n'ai pas de montre Apple donc je ne peux pas tester son efficacité. Veuillez me contacter si vous n'arrivez pas à le faire fonctionner :). Vous pouvez me contacter en cliquant sur \"Discuter avec le développeur\" depuis les paramètres de Roam."
-                    }
-                },
-                "fr-CA": {
-                    "stringUnit": {
-                        "state": "translated",
-                        "value": "Veuillez être patient, car je n'ai pas de Apple Watch donc je ne peux pas tester son efficacité. Veuillez me contacter si vous n'arrivez pas à faire fonctionner ceci :). Vous pouvez m'envoyer un message en cliquant sur \"Discuter avec le développeur\" depuis les paramètres de Roam."
-                    }
-                },
-                "it": {
-                    "stringUnit": {
-                        "state": "translated",
-                        "value": "Per favore sii paziente, perché non ho un Apple Watch quindi non posso testare quanto sia efficace. Per favore contattami se non riesci a farlo funzionare :). Puoi inviarmi un messaggio cliccando su \"Chatta con lo sviluppatore\" dalle impostazioni di Roam."
-                    }
-                },
-                "pa": {
-                    "stringUnit": {
-                        "state": "translated",
-                        "value": "ਕਿਰਪਾ ਕਰਕੇ ਧੀਰਜ ਰੱਖੋ, ਕਿਉਂਕਿ ਮੇਰੇ ਕੋਲ Apple Watch ਨਹੀਂ ਹੈ, ਇਸ ਲਈ ਮੈਂ ਜਾਂਚ ਨਹੀਂ ਕਰ ਸਕਦਾ ਕਿ ਇਹ ਕਿੰਨਾ ਕਾਰਗਰ ਹੈ। ਜੇ ਤੁਸੀਂ ਇਸਨੂੰ ਚਲਾ ਨਹੀਂ ਪਾ ਰਹੇ ਤਾਂ ਕਿਰਪਾ ਕਰਕੇ ਸੰਪਰਕ ਕਰੋ :). ਤੁਸੀਂ Roam ਸੈਟਿੰਗਾਂ ਵਿੱਚ \"ਡਿਵੈਲਪਰ ਨਾਲ ਗੱਲਬਾਤ ਕਰੋ\" 'ਤੇ ਕਲਿੱਕ ਕਰਕੇ ਮੈਨੂੰ ਸੁਨੇਹਾ ਭੇਜ ਸਕਦੇ ਹੋ।"
-                    }
-                },
-                "pt-BR": {
-                    "stringUnit": {
-                        "state": "translated",
-                        "value": "Por favor, tenha paciência, porque eu não tenho um Apple Watch, então não posso testar a eficácia disso. Entre em contato se você não conseguir fazer isso funcionar :). Você pode me enviar uma mensagem clicando em \"Conversar com o desenvolvedor\" nas configurações do Roam."
-                    }
-                },
-                "pt-PT": {
-                    "stringUnit": {
-                        "state": "translated",
-                        "value": "Por favor, seja paciente, porque eu não tenho um Apple Watch para poder testar quão eficaz isto é. Por favor, contacte-me se não conseguir colocar isto a funcionar :). Pode enviar-me uma mensagem clicando em \"Conversar com o desenvolvedor\" nas configurações do Roam."
-                    }
-                },
-                "vi": {
-                    "stringUnit": {
-                        "state": "translated",
-                        "value": "Vui lòng kiên nhẫn, vì tôi không sở hữu một chiếc đồng hồ apple nên tôi không thể kiểm tra được hiệu quả của nó. Hãy liên hệ với tôi nếu bạn không thể làm cho nó hoạt động :). Bạn có thể nhắn cho tôi bằng cách nhấp vào \"Trò chuyện với nhà phát triển\" từ cài đặt Roam."
-                    }
-                },
-                "zh-Hans": {
-                    "stringUnit": {
-                        "state": "translated",
-                        "value": "请耐心等待，因为我没有苹果手表，所以无法测试这个的效果。如果你无法使它工作，请与我取得联系:)。你可以通过点击Roam设置中的“与开发者聊天”来给我发消息。"
                     }
                 }
             }
