@@ -111,6 +111,8 @@ struct WatchAppView: View {
                                         comment: "Label on a button to open the device setup page"),
                                     systemImage: "plus"
                                 )
+                                .lineLimit(3)
+                                .minimumScaleFactor(0.8)
                                 .frame(maxWidth: .infinity)
                             })
                         NetworkConnectivityBanner()

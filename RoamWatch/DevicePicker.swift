@@ -17,17 +17,21 @@ struct DevicePicker: View {
     @State private var deviceError: Error?
 
     var deviceStatusColor: Color {
-        device?.isOnline() ?? false ? Color.green : Color.secondary
+        DeviceLivenessMonitor.shared.isOnline(device) ? Color.green : Color.secondary
     }
 
     var mainButton: some View {
         Button(
             action: { showingPicker.toggle() },
             label: {
-                Label("Devices", systemImage: "list.bullet")
-                    .labelStyle(.iconOnly)
+                // watchOS 26 toolbar glass fills with the tint, so the symbol
+                // needs its own contrasting colour or it disappears.
+                Image(systemName: "list.bullet")
+                    .foregroundStyle(.white)
+                    .accessibilityLabel("Devices")
             }
         )
+        .tint(deviceStatusColor)
         .accessibilityIdentifier("DevicePicker")
         .handGestureShortcut(.primaryAction, isEnabled: inScreenshotTestingContext())
     }
@@ -41,6 +45,7 @@ struct DevicePicker: View {
                             ForEach(deviceListLoader.devices ?? [], id: \.self) { listItemDevice in
                                 DevicePickerItem(
                                     id: listItemDevice,
+                                    isSelected: listItemDevice == device?.id,
                                     action: { device in
                                         Task {
                                             do {
@@ -112,12 +117,14 @@ struct DevicePicker: View {
 
 struct DevicePickerItem: View {
     let id: String
+    let isSelected: Bool
     let action: (Device) -> Void
 
     @State var deviceLoader: DeviceLoader
 
-    init(id: String, action: @escaping (Device) -> Void) {
+    init(id: String, isSelected: Bool, action: @escaping (Device) -> Void) {
         self.id = id
+        self.isSelected = isSelected
         self.action = action
         self._deviceLoader = State(
             initialValue: DeviceLoader(deviceId: id, dataHandler: RoamDataHandler.shared)
@@ -133,7 +140,7 @@ struct DevicePickerItem: View {
             },
             label: {
                 if let device = deviceLoader.device {
-                    Label(device.name, systemImage: "checkmark.circle.fill")
+                    Label(device.name, systemImage: isSelected ? "checkmark.circle.fill" : "tv")
                 } else {
                     Label("Loading...", systemImage: "")
                 }

@@ -1813,7 +1813,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = RoamWatch/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = RoamWatch;
+				INFOPLIST_KEY_CFBundleDisplayName = Roam;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.msdrigg.roam;
 				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = YES;
@@ -1847,7 +1847,7 @@
 				EXCLUDED_SOURCE_FILE_NAMES = "Shared/DebugImages.xcassets Shared/LoadTestImages.xcassets";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = RoamWatch/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = RoamWatch;
+				INFOPLIST_KEY_CFBundleDisplayName = Roam;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.msdrigg.roam;
 				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = YES;

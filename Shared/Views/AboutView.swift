@@ -75,6 +75,9 @@ struct AboutView: View {
                 licenseIterator
             }
         }
+        #if os(watchOS)
+        .labeledContentStyle(StackedLabeledContentStyle())
+        #endif
         .formStyle(.grouped)
         .navigationTitle("About")
     }
@@ -83,6 +86,9 @@ struct AboutView: View {
     var licenseIterator: some View {
         ForEach(LICENSES, id: \.id) { license in
             VStack(alignment: .leading, spacing: 4) {
+                #if os(watchOS)
+                Text(license.name)
+                #else
                 HStack {
                     Text(license.name)
                         .foregroundStyle(.primary, .primary)
@@ -97,6 +103,7 @@ struct AboutView: View {
                         .font(.body)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                #endif
                 Text(license.licenseType)
                     .font(.body)
                     .foregroundStyle(.secondary, .secondary)
@@ -104,6 +111,20 @@ struct AboutView: View {
         }
     }
 }
+
+#if os(watchOS)
+/// Label above value, so long translated labels and build numbers both get the full width.
+struct StackedLabeledContentStyle: LabeledContentStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            configuration.label
+            configuration.content
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+#endif
 
 #if DEBUG
 #Preview(

@@ -32,9 +32,8 @@ struct NotificationBanner: View {
             if let onClick {
                 Button(action: onClick, label: {
                     Text(message)
-                        .lineLimit(2)
-                        .truncationMode(.tail)
-                        .font(.subheadline)
+                        .font(.footnote)
+                        .minimumScaleFactor(0.8)
                         .foregroundStyle(
                             colorScheme == .dark ? Color.white.opacity(0.8) : Color.black.opacity(0.8)
                         )

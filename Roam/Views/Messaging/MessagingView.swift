@@ -269,6 +269,8 @@ struct MessageView: View {
                     HStack {
                         Spacer()
                         Text("Chat \(Image(systemName: "keyboard"))", comment: "Text entry field for a new message")
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
                         Spacer()
                     }
                         .imageScale(.large)
