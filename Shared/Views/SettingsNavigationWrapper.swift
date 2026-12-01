@@ -35,6 +35,12 @@ struct SettingsNavigationWrapper<Content>: View where Content: View {
             navigationStack
                 .customAccentColorTint()
         }
+#elseif os(watchOS)
+        // watchOS draws untinted text in the tint, which is unreadable on the
+        // tinted glass rows.
+        navigationStack
+            .foregroundStyle(.white)
+            .customAccentColorTint()
 #else
         navigationStack
             .customAccentColorTint()

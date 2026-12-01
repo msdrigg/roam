@@ -57,8 +57,15 @@ final class NetworkMonitor {
     }
 
     func startMonitoring() {
-        Log.network.notice("Starting to monitor network path updates for display")
-        monitor.start(queue: queue)
+        #if os(watchOS)
+            // watchOS denies path evaluation to apps ("Path was denied by NECP
+            // policy") while URLSession still works, so the path always reads
+            // unsatisfied and every screen claimed there was no network.
+            Log.network.notice("Not monitoring network paths on watchOS")
+        #else
+            Log.network.notice("Starting to monitor network path updates for display")
+            monitor.start(queue: queue)
+        #endif
     }
 
     enum NetworkType {
