@@ -67,6 +67,9 @@ struct MessageBubble: View {
             if !message.message.isEmpty {
                 MessageFraming(message: message) {
                     MessageViewText(message)
+                        // watchOS draws untinted text in the accent tint, which
+                        // vanishes on the accent-coloured bubble.
+                        .foregroundStyle(foregroundColor)
                         .background(color)
                         .overlay(alignment: .bottomTrailing) {
                             MessageMetadataOverlay(message: message, onRetry: onRetry)
@@ -108,22 +111,54 @@ struct MessageBubble: View {
 
             ForEach(message.sentAttachments, id: \.id) { attachment in
                 MessageFraming(message: message) {
-                    AttachmentView(attachment: attachment, message: message)
-                        .background(color)
-                        .frame(minWidth: 120, maxHeight: globalMaxThumbnailSize / 2)
+                    if isDiagnostics(attachment.filename) {
+                        diagnosticsBubble
+                    } else {
+                        AttachmentView(attachment: attachment, message: message)
+                            .background(color)
+                            .frame(minWidth: 120, maxHeight: globalMaxThumbnailSize / 2)
+                    }
                 }
             }
             .frame(maxWidth: .infinity)
 
             if let attachment = message.unsentAttachment {
                 MessageFraming(message: message) {
-                    AttachmentView(attachment: attachment, message: message)
-                        .background(color)
-                        .frame(minWidth: 120, maxHeight: globalMaxThumbnailSize / 2)
+                    if isDiagnostics(attachment.filename) {
+                        diagnosticsBubble
+                    } else {
+                        AttachmentView(attachment: attachment, message: message)
+                            .background(color)
+                            .frame(minWidth: 120, maxHeight: globalMaxThumbnailSize / 2)
+                    }
                 }
             }
         }
         .frame(maxWidth: .infinity)
+    }
+
+    private func isDiagnostics(_ filename: String) -> Bool {
+        filename == DiagnosticsImport.diagnosticsFilename
+    }
+
+    /// Stands in for the generic file bubble, which would show "JSON" and offer
+    /// a download of a log file the user has no use for.
+    private var diagnosticsBubble: some View {
+        Label {
+            Text("Shared Diagnostics")
+                .font(.body.bold())
+        } icon: {
+            Image(systemName: "stethoscope")
+        }
+        .foregroundStyle(foregroundColor)
+        .padding(.vertical, 10)
+        .padding(.horizontal, 12)
+        .padding(.bottom, message.showSending || message.sendFailed ? 14 : 0)
+        .background(color)
+        .overlay(alignment: .bottomTrailing) {
+            MessageMetadataOverlay(message: message, onRetry: onRetry)
+                .foregroundStyle(Color.secondary)
+        }
     }
 
     /// Sits under the unlock bubble, aligned with it, so it reads as part of

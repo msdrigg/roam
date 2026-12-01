@@ -7,7 +7,8 @@ VisionAppIcon.png - over a different backdrop. The alternates are therefore the
 same icon the user already knows, not a lookalike.
 
 Midnight is the one exception: that artwork is dark purple, which disappears
-against a near-black backdrop, so midnight keeps a redrawn light-on-dark remote.
+against a near-black backdrop, so midnight draws the
+shared remote from generate-icon.py with a light-on-dark palette.
 
 ImageMagick is not installed on this machine (AppIcons/script.zsh depends on
 it), so rendering goes through Inkscape and resizing through macOS `sips`.
@@ -20,6 +21,7 @@ Writes: Shared/AppIcon.xcassets/AppIcon<Name>.appiconset/  (1024 single-size)
         AppIcon.appiconset)
 """
 
+import importlib.util
 import json
 import os
 import subprocess
@@ -32,21 +34,16 @@ BUILD = os.path.join(HERE, "generated")
 
 INKSCAPE = "/Applications/Inkscape.app/Contents/MacOS/inkscape"
 
+sys.dont_write_bytecode = True
+_spec = importlib.util.spec_from_file_location("icon", os.path.join(HERE, "generate-icon.py"))
+ICON = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(ICON)
+
 # The shipping icon's foreground layer, with a transparent background. This is
 # the source of truth for what the remote looks like.
 ARTWORK = os.path.join(HERE, "AppIcon.icon", "Assets", "VisionAppIcon.png")
 # The rendered default icon, used only for the picker's "Default" swatch.
 DEFAULT_ICON = os.path.join(XCASSETS, "AppIcon.appiconset", "1024-any.png")
-
-# Palette lifted from the existing icon so the alternates sit in the same family.
-BODY = "#46415F"
-BODY_EDGE = "#2A1840"
-BTN = "#EAE6F9"
-BTN_ACCENT = "#6D3FE0"
-# Neutral rather than the original's purple: these backdrops are busy, and a
-# tinted shadow reads as a stray coloured band over the pride stripes.
-SHADOW = "#000000"
-
 
 def artwork_remote():
     """The shipping icon's own foreground layer, dropped in as a raster.
@@ -76,37 +73,11 @@ def artwork_remote():
     )
 
 
-def remote(body=BODY, edge=BODY_EDGE, btn=BTN, accent=BTN_ACCENT, shadow=SHADOW):
-    """A redrawn remote, used only where the real artwork has no contrast."""
-    parts = []
-
-    # Offset drop shadow, drawn first so it sits behind the body.
-    parts.append(
-        f'<rect x="428" y="225" width="244" height="628" rx="30" '
-        f'fill="{shadow}" opacity="0.22"/>'
-    )
-    parts.append(
-        f'<rect x="390" y="195" width="244" height="628" rx="30" '
-        f'fill="{body}" stroke="{edge}" stroke-width="16"/>'
-    )
-
-    # Power + back, then two rows of three.
-    parts.append(f'<circle cx="455" cy="272" r="28" fill="{btn}"/>')
-    parts.append(f'<circle cx="575" cy="272" r="28" fill="{accent}"/>')
-    for cy in (342, 400):
-        for cx in (455, 512, 575):
-            parts.append(f'<circle cx="{cx}" cy="{cy}" r="23" fill="{btn}"/>')
-
-    # D-pad.
-    parts.append(f'<circle cx="512" cy="492" r="52" fill="{body}" stroke="{edge}" stroke-width="14"/>')
-    parts.append(f'<circle cx="512" cy="492" r="24" fill="{accent}" stroke="{edge}" stroke-width="10"/>')
-
-    # Three rows of three.
-    for cy in (585, 645, 705):
-        for cx in (455, 512, 575):
-            parts.append(f'<circle cx="{cx}" cy="{cy}" r="23" fill="{btn}"/>')
-
-    return "\n  ".join(parts)
+def remote(**overrides):
+    """The shared remote drawing with palette overrides, for backdrops the
+    shipping colours vanish against."""
+    palette = {**ICON.PALETTE, **overrides}
+    return ICON.defs(palette) + ICON.remote(palette)
 
 
 def svg(background, foreground=None):
@@ -148,11 +119,16 @@ VARIANTS = {
     "AppIconMidnight": svg(
         midnight_bg,
         remote(
-            body="#EDEAF7",
-            edge="#FFFFFF",
-            btn="#2A2340",
+            body_top="#F3F0FC",
+            body_bottom="#DCD5F3",
+            body_edge="#FFFFFF",
+            body_sheen="#FFFFFF",
+            key="#2A2340",
+            key_shade="#120E22",
             accent="#8B5CF6",
-            shadow="#2A2340",
+            accent_shade="#5B3BD6",
+            glyph="#FFFFFF",
+            dpad_ring="#C9BFEC",
         ),
     ),
 }

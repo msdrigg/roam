@@ -333,6 +333,14 @@ Persistent writes hold an exclusive `flock` on a lock file in the shared app-gro
 - the file lock covers the transaction only - it used to be held across a full snapshot reload that scans every table
 - automatic device discovery stops when the app is backgrounded, removing the main source of writes still in flight at suspension time";
 
+const WATCH_DEVICE_SYNC_DEAD10CC_REPLY: &str = ":ninja: **Auto-review: `0xdead10cc` - watch suspended mid device sync**
+
+`EXC_CRASH (10)` / `SIGKILL (9)` with a database write under `WatchConnectivity.handleAddDevices`. The phone pushed its device list, and the watch app wrote each device to the shared app-group database from a task that outlived the WatchConnectivity delivery callback. watchOS suspended the app while that write held the database file lock, and RunningBoard killed it.
+
+Writes on watchOS skip the per-write background assertion, because the expiring-activity flavour parks a Dispatch worker per assertion.
+
+**Fix in 1.62:** the device sync holds one expiring-activity assertion across the whole batch, so the writes commit and unlock before the watch can suspend.";
+
 const EXC_GUARD_REPLY: &str = ":ninja: **Auto-review: `EXC_GUARD` - the SSDP socket was closed twice**
 
 `EXC_GUARD (12)`, attributed to `close()` inside the `defer` in `scanDevicesContinually`.
@@ -365,6 +373,19 @@ The attributed thread is the **main thread**, parked in `nw_browser_cancel`, rea
 
 **Known cause, fix:** listener/browser teardown is dispatched onto the queue those objects already run on, so the cancelling thread is never blocked.";
 
+const KEYBOARD_ENTRY_GRAPH_DEADLOCK_REPLY: &str = ":ninja: **Auto-review: `0x8BADF00D` watchdog - the keyboard entry deadlocked SwiftUI against CoreAnimation**
+
+A scene-update watchdog kill reading `is stuck (deadlock)`, with the app at about 0% CPU, so nothing was running. Two threads were each waiting on a lock the other one held:
+
+- **Main thread:** inside a CoreAnimation commit, laying out views. It walks up from a hosted view to the SwiftUI view graph (`GestureRecognizerContainerBase.parentContainer` or `ViewGraphRootValueUpdater.responderNode`, depending on the OS build's symbols), and that needs the graph lock, so it blocks in `_MovableLockLock`.
+- **SwiftUI's async render thread** (`ViewGraphRootValueUpdater.renderAsync`) holds that graph lock while it draws an animation off the main thread, and it is waiting on the CoreAnimation lock that main holds through its commit.
+
+It happens as the keyboard text entry mounts, while the remote's scrim and the entry are fading in. Those fades are the kind of animation SwiftUI renders off the main thread.
+
+1.63 moved the entry into the remote's own graph and 1.64 held its focus change until the scrim fade was gone, but neither stopped it. Symbolicated against the 27.2.1 shared cache, the main-thread side is UIKit's input assistant walking the field's responder chain (`inputDashboardViewController`), and the off-main animation is a glass shape (`updateSDFShapeViewAsync`).
+
+**Fix in 1.65:** the keyboard field reports its window as its next responder, so UIKit's walk never enters SwiftUI and never asks for the view-graph lock, whatever is animating.";
+
 const AUDIO_PLAYER_NODE_EXCEPTION_REPLY: &str = ":ninja: **Auto-review: `SIGABRT` - AVFAudio raised on `play()` against a stale output format**
 
 `EXC_CRASH (10)` / `SIGABRT (6)`, and the attributed thread shows why: `objc_exception_throw` out of `-[AVAudioPlayerNode play]`, through `objc_terminate`, into `abort`. An Objective-C exception, not a signal in Roam's own code.
@@ -384,6 +405,22 @@ const AUDIO_PLAYER_TIME_EXCEPTION_REPLY: &str = ":ninja: **Auto-review: `SIGABRT
 AVFAudio raises that when the engine has stopped rendering under a node that still reports itself playing, which happens across a macOS output-device change while private listening is streaming. `play()` and `scheduleBuffer` already ran under the Objective-C exception trap from the 1.54 fix; `playerTime(forNodeTime:)` did not, so the raise ended the process.
 
 **Fix:** `lastRender()` returns nil unless the engine is running and the node is playing, and the call runs under the same exception trap. A raise now skips that scheduling tick instead of aborting.";
+
+const SETTINGS_DEVICE_LIST_DIFF_REPLY: &str = ":ninja: **Auto-review: `SIGABRT` - the Settings device list fed UIKit an inconsistent update**
+
+`EXC_CRASH (10)` / `SIGABRT (6)` from an uncaught `NSInternalInconsistencyException` (\"attempt to delete item N from section 0 which only contains N items before the update\"), raised by UIKit's collection view while SwiftUI applied a list diff. Settings was open and SSDP discovery was reloading the device list every second.
+
+The device rows were keyed on a display hash that included `isOnline()`, which reads the clock on every call. A row's identity could change between two reads inside one SwiftUI update, so the diff SwiftUI handed UIKit disagreed with the item count it had already reported.
+
+**Fix:** both Settings device lists are keyed on the device id. The online dot reads `DeviceLivenessMonitor` and refreshes on its own.";
+
+const DEVICE_MENU_DELETE_CONFIRMATION_REPLY: &str = ":ninja: **Auto-review: `SIGABRT` - a context menu swapped back under a highlighted delete confirmation**
+
+`EXC_CRASH (10)` / `SIGABRT (6)` from an uncaught `NSInternalInconsistencyException` (\"Attempted to scroll the collection view to an out-of-bounds section (1) when there are only 1 sections\"), raised by `-[_UIContextMenuListView scrollToFirstSignificantAction]` while SwiftUI replaced the visible menu.
+
+On iOS 27 the device card's delete `confirmationDialog` is drawn in place of its Edit/Delete context menu: a header section, then the Delete button in section 1. When SwiftUI swapped the one-section menu back in, UIKit reused the old menu's highlighted index path and scrolled to a section that no longer existed.
+
+**Fix:** the delete confirmation is an alert, so the card's context menu never changes shape while it is open.";
 
 const LOCAL_NETWORK_CANCEL_RACE_REPLY: &str = ":ninja: **Auto-review: `SIGSEGV` - the Bonjour browser was cancelled before it was started**
 
@@ -470,6 +507,48 @@ pub static RULES: &[CrashRule] = &[
         none_of: &[],
         reply: WATCHDOG_REPLY,
     },
+    // Framework frames only, so all three are needed: the gesture-container
+    // walk on main, the graph lock it blocks on, and the async renderer
+    // holding it. Any one alone appears in unrelated hangs. The 1.63 and 1.64
+    // changes did not stop it; 1.65 keeps the responder walk out of SwiftUI.
+    CrashRule {
+        id: "keyboard-entry-graph-deadlock",
+        title: "0x8BADF00D deadlock between SwiftUI async rendering and a CA commit as the keyboard entry mounts",
+        fixed_in: Some("1.65"),
+        environmental: false,
+        exception_type: Some(10),
+        signal: Some(9),
+        termination_code: Some("0x8badf00d"),
+        min_thermal_level: None,
+        max_app_cpu_percent: None,
+        all_of: &[
+            "GestureRecognizerContainerBase.parentContainer",
+            "_MovableLockLock",
+            "ViewGraphRootValueUpdater.renderAsync",
+        ],
+        none_of: &[],
+        reply: KEYBOARD_ENTRY_GRAPH_DEADLOCK_REPLY,
+    },
+    // The same deadlock where the OS build's symbols name the responder-node
+    // lookup instead of the gesture-container walk (iOS 26.3).
+    CrashRule {
+        id: "keyboard-entry-graph-deadlock-responder",
+        title: "0x8BADF00D deadlock between SwiftUI async rendering and a CA commit as the keyboard entry mounts",
+        fixed_in: Some("1.65"),
+        environmental: false,
+        exception_type: Some(10),
+        signal: Some(9),
+        termination_code: Some("0x8badf00d"),
+        min_thermal_level: None,
+        max_app_cpu_percent: None,
+        all_of: &[
+            "ViewGraphRootValueUpdater.responderNode",
+            "_MovableLockLock",
+            "ViewGraphRootValueUpdater.renderAsync",
+        ],
+        none_of: &[],
+        reply: KEYBOARD_ENTRY_GRAPH_DEADLOCK_REPLY,
+    },
     // Kept next to the watchdog rule they share `nw_browser_cancel` with. The
     // termination code and SIGSEGV keep the two from colliding.
     CrashRule {
@@ -527,6 +606,40 @@ pub static RULES: &[CrashRule] = &[
         reply: AUDIO_PLAYER_TIME_EXCEPTION_REPLY,
     },
     CrashRule {
+        id: "settings-device-list-diff",
+        title: "SIGABRT from an inconsistent collection view update in the Settings device list",
+        fixed_in: Some("1.62"),
+        environmental: false,
+        exception_type: Some(10),
+        signal: Some(6),
+        termination_code: None,
+        min_thermal_level: None,
+        max_app_cpu_percent: None,
+        // The exception text alone names no view, so the Settings screen
+        // having been shown in the replayed log stands in for it.
+        all_of: &[
+            "NSInternalInconsistencyException",
+            "which only contains",
+            "Showing Roam/SettingsView.swift view",
+        ],
+        none_of: &[],
+        reply: SETTINGS_DEVICE_LIST_DIFF_REPLY,
+    },
+    CrashRule {
+        id: "device-menu-delete-confirmation",
+        title: "SIGABRT from a context menu replaced under a highlighted delete confirmation",
+        fixed_in: Some("1.66"),
+        environmental: false,
+        exception_type: Some(10),
+        signal: Some(6),
+        termination_code: None,
+        min_thermal_level: None,
+        max_app_cpu_percent: None,
+        all_of: &["scrollToFirstSignificantAction", "out-of-bounds section"],
+        none_of: &[],
+        reply: DEVICE_MENU_DELETE_CONFIRMATION_REPLY,
+    },
+    CrashRule {
         id: "ssdp-socket-double-close",
         title: "EXC_GUARD from double-closing the SSDP socket",
         fixed_in: Some("1.51"),
@@ -558,6 +671,23 @@ pub static RULES: &[CrashRule] = &[
         ],
         none_of: &[],
         reply: LAUNCH_DATABASE_LOCK_REPLY,
+    },
+    CrashRule {
+        id: "watch-device-sync-lock-suspension",
+        title: "0xdead10cc on the watch while syncing devices from the phone",
+        fixed_in: Some("1.62"),
+        environmental: false,
+        exception_type: Some(10),
+        signal: Some(9),
+        termination_code: None,
+        min_thermal_level: None,
+        max_app_cpu_percent: None,
+        all_of: &[
+            "WatchConnectivity.handleAddDevices",
+            "DatabaseFileLock.withExclusiveLock",
+        ],
+        none_of: &[],
+        reply: WATCH_DEVICE_SYNC_DEAD10CC_REPLY,
     },
     CrashRule {
         id: "database-lock-suspension",
@@ -1156,6 +1286,113 @@ Thread 9 (attributed - this is the thread that crashed):
         }
     }
 
+    /// Thread 1564402107199660202 (roam 1.61, iPad13,8): Settings open while
+    /// SSDP discovery reloaded the device list.
+    const SETTINGS_DEVICE_LIST_DIFF_REPORT: &str = r#"
+Crash 1 (version 1.0.0)
+Termination reason: Namespace SIGNAL, Code 0x6
+Diagnosis: EXC_CRASH (10) / code 0 / SIGABRT (6)
+Metadata:
+  appVersion: 1.61
+  deviceType: iPad13,8
+  exceptionCode: 0
+  exceptionType: 10
+  osVersion: iPhone OS 27.2 (24B115)
+  signal: 6
+Thread 0 (attributed - this is the thread that crashed):
+  37  Roam                         +0x309870    main at /x/RoamApp.swift samples=1
+In-process backtrace of the faulting thread (1)
+  Uncaught exception NSInternalInconsistencyException: attempt to delete item 2 from section 0 which only contains 2 items before the update
+  1   libobjc.A.dylib                     0x000000019a860390 objc_exception_throw + 88
+Logs (5000 entries)
+  22:16:15.000  Notice   Lifecycle       Showing Roam/SettingsView.swift view
+  22:16:20.000  Fault    Crash           Uncaught exception NSInternalInconsistencyException: attempt to delete item 2 from section 0 which only contains 2 items before the update
+"#;
+
+    // Trimmed from the 1.65 iPhone16,2 report.
+    const DEVICE_MENU_DELETE_CONFIRMATION_REPORT: &str = r#"
+Crash 1 (version 1.0.0)
+Termination reason: Namespace SIGNAL, Code 0x6
+Diagnosis: EXC_CRASH (10) / code 0 / SIGABRT (6)
+Metadata:
+  appVersion: 1.65
+  deviceType: iPhone16,2
+  exceptionCode: 0
+  exceptionType: 10
+  osVersion: iPhone OS 27.0 (24A437)
+  signal: 6
+Thread 0 (attributed - this is the thread that crashed):
+  11  UIKitCore                    +0x558a80    -[UICollectionView _validateScrollingTargetIndexPath:raisingExceptionIfNecessary:] samples=1
+  14  UIKitCore                    +0x11d3da0   -[_UIContextMenuListView scrollToFirstSignificantAction] samples=1
+  42  SwiftUI                      +0x9249bc    closure #2 in UpdateContextMenuInteraction.updateValue samples=1
+In-process backtrace of the faulting thread (1)
+  Uncaught exception NSInternalInconsistencyException: Attempted to scroll the collection view to an out-of-bounds section (1) when there are only 1 sections.
+"#;
+
+    #[test]
+    fn matches_the_device_menu_delete_confirmation() {
+        let facts = CrashFacts::from_report(DEVICE_MENU_DELETE_CONFIRMATION_REPORT);
+        let matched =
+            match_rule(DEVICE_MENU_DELETE_CONFIRMATION_REPORT, &facts).expect("a rule matches");
+        assert_eq!(matched.rule.id, "device-menu-delete-confirmation");
+        assert_eq!(matched.status, FixStatus::Fixed);
+
+        // Neither this report nor the Settings list diff steals the other's match.
+        let facts = CrashFacts::from_report(SETTINGS_DEVICE_LIST_DIFF_REPORT);
+        assert_eq!(
+            match_rule(SETTINGS_DEVICE_LIST_DIFF_REPORT, &facts).map(|m| m.rule.id),
+            Some("settings-device-list-diff")
+        );
+        for report in [
+            AUDIO_PLAYER_EXCEPTION_REPORT,
+            AUDIO_PLAYER_TIME_EXCEPTION_REPORT,
+            DEAD10CC_REPORT,
+            GUARD_REPORT,
+            WATCHDOG_REPORT,
+            THERMAL_REPORT,
+            STACK_OVERFLOW_REPORT,
+        ] {
+            let facts = CrashFacts::from_report(report);
+            assert_ne!(
+                match_rule(report, &facts).map(|m| m.rule.id),
+                Some("device-menu-delete-confirmation")
+            );
+        }
+    }
+
+    #[test]
+    fn matches_the_settings_device_list_diff() {
+        let facts = CrashFacts::from_report(SETTINGS_DEVICE_LIST_DIFF_REPORT);
+        let matched = match_rule(SETTINGS_DEVICE_LIST_DIFF_REPORT, &facts).expect("a rule matches");
+        assert_eq!(matched.rule.id, "settings-device-list-diff");
+        assert_eq!(matched.status, FixStatus::Fixed);
+    }
+
+    #[test]
+    fn the_settings_list_rule_needs_the_settings_screen() {
+        let elsewhere = SETTINGS_DEVICE_LIST_DIFF_REPORT.replace(
+            "Showing Roam/SettingsView.swift view",
+            "Showing Roam/RemoteView.swift view",
+        );
+        let facts = CrashFacts::from_report(&elsewhere);
+        assert_eq!(match_rule(&elsewhere, &facts).map(|m| m.rule.id), None);
+        for report in [
+            AUDIO_PLAYER_EXCEPTION_REPORT,
+            AUDIO_PLAYER_TIME_EXCEPTION_REPORT,
+            DEAD10CC_REPORT,
+            GUARD_REPORT,
+            WATCHDOG_REPORT,
+            THERMAL_REPORT,
+            STACK_OVERFLOW_REPORT,
+        ] {
+            let facts = CrashFacts::from_report(report);
+            assert_ne!(
+                match_rule(report, &facts).map(|m| m.rule.id),
+                Some("settings-device-list-diff")
+            );
+        }
+    }
+
     /// Thread 1541908323593363529 (roam 1.53, Macmini9,1): the same recursion
     /// with neither `forceFront` nor `MenuBarExtra` on the stack, triggered by
     /// `applicationDidChangeScreenParameters` during launch restoration.
@@ -1548,6 +1785,175 @@ Thread 0 (attributed):
         assert_eq!(facts.thermal_level, None);
         assert_eq!(facts.app_cpu_percent, None);
         assert!(match_rule(&report, &facts).is_none());
+    }
+
+    /// Trimmed from thread 1565558982272221334: 1.61 on iOS 27.0.1, main and
+    /// the async renderer each waiting on the other's lock.
+    const KEYBOARD_ENTRY_DEADLOCK_REPORT: &str = r#"
+Install: user_id=nhm-ova-ksf build=20261023.8608773.0 release=1.61 platform=iOS os=Version 27.0.1 locale=en
+Crash 1 (version 1.0.0)
+Termination reason: <RBSTerminateContext| domain:10 code:0x8BADF00D explanation:scene-update watchdog transgression: app<com.msdrigg.roam>:10099 is stuck (deadlock)
+WatchdogCPUStatistics: (
+"Elapsed total CPU time (seconds): 4.450 (user 2.890, system 1.560), 14% CPU",
+"Elapsed application CPU time (seconds): 0.019, 0% CPU"
+)
+ThermalInfo: (
+"Thermal Level:   0",
+"Thermal State:   nominal"
+) reportType:CrashLog maxTerminationResistance:Interactive>
+Metadata:
+  appVersion: 1.61
+  deviceType: iPhone14,7
+  exceptionType: 10
+  signal: 9
+Thread 0 (attributed - this is the thread that crashed):
+  0   libsystem_kernel.dylib       +0x70dc      __psynch_mutexwait samples=1
+  3   SwiftUICore                  +0x9df0      _MovableLockLock samples=1
+  4   SwiftUICore                  +0xa984      UpdateGroup.begin samples=1
+  7   SwiftUICore                  +0x3d58d4    ViewResponder._parentGestureContainer.getter samples=1
+  8   SwiftUICore                  +0x4572d4    GestureRecognizerContainerBase.parentContainer.getter samples=1
+Thread 6:
+  13  SwiftUICore                  +0x1ffa48    ViewGraphRootValueUpdater.renderAsync samples=1
+"#;
+
+    /// Trimmed from thread 1570865291548950688: 1.63 on iOS 26.3, killed while
+    /// failing to terminate, with no gesture-container frame symbolicated.
+    const KEYBOARD_ENTRY_RESPONDER_DEADLOCK_REPORT: &str = r#"
+Install: user_id=ujh-qrc-laa build=20261108.2715236.0 release=1.63 platform=iOS os=Version 26.3 (Build 23D127) locale=en
+Crash 1 (version 1.0.0)
+Termination reason: <RBSTerminateContext| domain:10 code:0x8BADF00D explanation:[app<com.msdrigg.roam>:26749] Failed to terminate gracefully after 5.0s
+WatchdogCPUStatistics: (
+"Elapsed total CPU time (seconds): 3.860 (user 3.860, system 0.000), 11% CPU",
+"Elapsed application CPU time (seconds): 0.019, 0% CPU"
+)
+ThermalInfo: (
+"Thermal Level:   0",
+"Thermal State:   nominal"
+) reportType:CrashLog maxTerminationResistance:Interactive>
+Metadata:
+  appVersion: 1.63
+  deviceType: iPhone12,1
+  exceptionType: 10
+  signal: 9
+Thread 0 (attributed - this is the thread that crashed):
+  0   libsystem_kernel.dylib       +0x70b4      __psynch_mutexwait samples=1
+  3   SwiftUICore                  +0x4218      _MovableLockLock samples=1
+  5   SwiftUICore                  +0x1bf28     ViewGraphRootValueUpdater._updateViewGraph<A> samples=1
+  6   SwiftUICore                  +0x31474c    ViewGraphRootValueUpdater.responderNode.getter samples=1
+Thread 9:
+  0   libsystem_kernel.dylib       +0xae8       __ulock_wait2 samples=1
+  5   SwiftUICore                  +0x8bc68     ViewGraph.renderDisplayList samples=1
+  7   SwiftUICore                  +0x23cdd0    ViewGraphRootValueUpdater.renderAsync samples=1
+"#;
+
+    const WATCH_DEVICE_SYNC_REPORT: &str = r#"
+Crash 1 (version 1.0.0)
+Metadata:
+  appVersion: 1.61
+  deviceType: Watch7,15
+  exceptionType: 10
+  osVersion: Watch OS 27.0.1 (24R365)
+  signal: 9
+Thread 6:
+  Roam +0x1 specialized DatabaseFileLock.withExclusiveLock<A> at /x/DatabaseFileLock.swift:63
+  Roam +0x2 RoamDatabase.saveDevice(_:) at /x/RoamDatabase.swift:143
+  Roam +0x3 closure #1 in WatchConnectivity.handleAddDevices(_:) at /x/IPhoneConnector.swift:70
+"#;
+
+    #[test]
+    fn watch_device_sync_suspension_reads_as_fixed_in_1_62() {
+        let facts = CrashFacts::from_report(WATCH_DEVICE_SYNC_REPORT);
+        let matched = match_rule(WATCH_DEVICE_SYNC_REPORT, &facts).expect("rule matches");
+        assert_eq!(matched.rule.id, "watch-device-sync-lock-suspension");
+        assert_eq!(matched.status, FixStatus::Fixed);
+
+        let later = WATCH_DEVICE_SYNC_REPORT.replace("appVersion: 1.61", "appVersion: 1.62");
+        let facts = CrashFacts::from_report(&later);
+        assert_eq!(
+            match_rule(&later, &facts).map(|m| m.status),
+            Some(FixStatus::Unfixed)
+        );
+    }
+
+    #[test]
+    fn watch_device_sync_rule_leaves_other_lock_suspensions_alone() {
+        for report in [
+            DEAD10CC_REPORT,
+            LAUNCH_DATABASE_REPORT,
+            GUARD_REPORT,
+            WATCHDOG_REPORT,
+        ] {
+            let facts = CrashFacts::from_report(report);
+            assert_ne!(
+                match_rule(report, &facts).map(|m| m.rule.id),
+                Some("watch-device-sync-lock-suspension")
+            );
+        }
+        let report =
+            WATCH_DEVICE_SYNC_REPORT.replace("WatchConnectivity.handleAddDevices", "other");
+        let facts = CrashFacts::from_report(&report);
+        assert_eq!(
+            match_rule(&report, &facts).map(|m| m.rule.id),
+            Some("database-lock-suspension")
+        );
+    }
+
+    #[test]
+    fn keyboard_entry_deadlock_reads_as_fixed_in_1_65() {
+        // 1.64 included: thread 1573874374166052964 deadlocks the same way.
+        for version in ["1.61", "1.62", "1.63", "1.64"] {
+            let report = KEYBOARD_ENTRY_DEADLOCK_REPORT
+                .replace("appVersion: 1.61", &format!("appVersion: {version}"));
+            let facts = CrashFacts::from_report(&report);
+            let matched = match_rule(&report, &facts).expect("rule matches");
+            assert_eq!(matched.rule.id, "keyboard-entry-graph-deadlock");
+            assert_eq!(matched.status, FixStatus::Fixed);
+            assert!(matched.reply(&facts).contains("Fix in 1.65"));
+        }
+
+        let later = KEYBOARD_ENTRY_DEADLOCK_REPORT.replace("appVersion: 1.61", "appVersion: 1.65");
+        let facts = CrashFacts::from_report(&later);
+        assert_eq!(
+            match_rule(&later, &facts).map(|m| m.status),
+            Some(FixStatus::Unfixed)
+        );
+    }
+
+    #[test]
+    fn keyboard_entry_deadlock_matches_the_responder_node_shape() {
+        let facts = CrashFacts::from_report(KEYBOARD_ENTRY_RESPONDER_DEADLOCK_REPORT);
+        assert_eq!(facts.app_version.as_deref(), Some("1.63"));
+        assert_eq!(
+            match_rule(KEYBOARD_ENTRY_RESPONDER_DEADLOCK_REPORT, &facts).map(|m| m.rule.id),
+            Some("keyboard-entry-graph-deadlock-responder")
+        );
+
+        let report = KEYBOARD_ENTRY_RESPONDER_DEADLOCK_REPORT
+            .replace("ViewGraphRootValueUpdater.renderAsync", "");
+        let facts = CrashFacts::from_report(&report);
+        assert!(match_rule(&report, &facts).is_none());
+    }
+
+    #[test]
+    fn keyboard_entry_deadlock_needs_the_async_renderer() {
+        // A main thread stuck on the graph lock with no renderer holding it is
+        // a different hang and stays in the manual queue.
+        let report =
+            KEYBOARD_ENTRY_DEADLOCK_REPORT.replace("ViewGraphRootValueUpdater.renderAsync", "");
+        let facts = CrashFacts::from_report(&report);
+        assert!(match_rule(&report, &facts).is_none());
+    }
+
+    #[test]
+    fn keyboard_entry_deadlock_wins_over_thermal_starvation() {
+        let report = KEYBOARD_ENTRY_DEADLOCK_REPORT
+            .replace(r#""Thermal Level:   0""#, r#""Thermal Level:   9""#);
+        let facts = CrashFacts::from_report(&report);
+        assert_eq!(facts.thermal_level, Some(9));
+        assert_eq!(
+            match_rule(&report, &facts).map(|m| m.rule.id),
+            Some("keyboard-entry-graph-deadlock")
+        );
     }
 
     /// Trimmed from thread 1547029350170365983: 253 launches of a debug sim

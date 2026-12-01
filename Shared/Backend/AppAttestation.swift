@@ -391,7 +391,8 @@ public actor BackendAuth {
         let clientData = try encodeClientData(
             s: challenge, m: "POST", p: "/v3/attest/session")
         let clientDataHash = Data(SHA256.hash(data: clientData))
-        let assertion = try await service.generateAssertion(keyID, clientDataHash: clientDataHash)
+        let assertion = try await generateAssertion(
+            keyID, clientDataHash: clientDataHash, service: service)
 
         let body: [String: String] = [
             "keyId": keyID,
@@ -443,12 +444,32 @@ public actor BackendAuth {
         // the device in the order the Secure Enclave issued them.
         let clientData = try encodeClientData(s: session.sessionId, m: method, p: path)
         let clientDataHash = Data(SHA256.hash(data: clientData))
-        let assertion = try await DCAppAttestService.shared.generateAssertion(
-            keyID, clientDataHash: clientDataHash)
+        let assertion = try await generateAssertion(
+            keyID, clientDataHash: clientDataHash, service: .shared)
 
         request.setValue(clientData.base64EncodedString(), forHTTPHeaderField: "X-Roam-Client-Data")
         request.setValue(assertion.base64EncodedString(), forHTTPHeaderField: "X-Roam-Assertion")
         return request
+    }
+
+    /// watchOS returns `unknownSystemFailure` for the first assertion made
+    /// straight after `attestKey`, and succeeds moments later. Without a retry
+    /// that first chat message sat in the outbox for a minute and then reached
+    /// the support thread after messages sent behind it.
+    private func generateAssertion(
+        _ keyID: String, clientDataHash: Data, service: DCAppAttestService
+    ) async throws -> Data {
+        let delays: [Duration] = [.seconds(2), .seconds(5), .seconds(10), .seconds(30)]
+        for delay in delays {
+            do {
+                return try await service.generateAssertion(keyID, clientDataHash: clientDataHash)
+            } catch let error as DCError where error.code == .unknownSystemFailure {
+                Log.backend.notice(
+                    "App Attest assertion hit a transient failure; retrying in \(delay, privacy: .public)")
+                try await Task.sleep(for: delay)
+            }
+        }
+        return try await service.generateAssertion(keyID, clientDataHash: clientDataHash)
     }
 
     private func encodeClientData(s: String, m: String, p: String) throws -> Data {

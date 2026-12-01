@@ -12,6 +12,7 @@ struct DeviceDetailView: View {
     @State var showNoVolumeControlsDescription: Bool = false
     @State private var deviceError: Error?
     @State private var errorMessage: String = ""
+    @State private var showDeleteConfirmation = false
 
     @State private var deviceLoader: DeviceLoader
     @State private var lastSyncedFormSignature: String?
@@ -290,28 +291,7 @@ struct DeviceDetailView: View {
 
             Button(
                 role: .destructive,
-                action: {
-                    Log.userInteraction.notice("Deleting \("device", privacy: .public)")
-                    let deviceId = deviceId
-                    Task {
-                        // Don't block the dismiss waiting for save
-                        DispatchQueue.main.async {
-                            dismiss()
-                        }
-                        do {
-                            try await RoamDataHandler.shared.deleteDevice(id: deviceId)
-
-                            Log.userInteraction.notice(
-                                "Deleted device with id \(String(describing: deviceId), privacy: .public)"
-                            )
-                        } catch {
-                            Log.userInteraction.error(
-                                "Error deleting device \(error, privacy: .public)")
-                            errorMessage = "Failed to Delete Device"
-                            deviceError = error
-                        }
-                    }
-                },
+                action: { showDeleteConfirmation = true },
                 label: {
                     Text("Delete Device", comment: "Text on a button to delete the device")
                 }
@@ -319,6 +299,22 @@ struct DeviceDetailView: View {
             .frame(maxWidth: .infinity)
             .buttonStyle(.borderless)
             .foregroundStyle(Color.red)
+        }
+        .alert(deleteConfirmationTitle, isPresented: $showDeleteConfirmation) {
+            Button(
+                String(localized: "Delete", comment: "Confirm button for deleting a device"),
+                role: .destructive,
+                action: deleteDevice
+            )
+            Button(
+                String(localized: "Cancel", comment: "Cancel button for the delete-device dialog"),
+                role: .cancel
+            ) {}
+        } message: {
+            Text(
+                "This will remove the device from Roam. You can always add it back later.",
+                comment: "Body text of the device delete confirmation dialog"
+            )
         }
         .onSubmit {
             if nameValidation != nil || addressValidation != nil {
@@ -341,6 +337,45 @@ struct DeviceDetailView: View {
         .alertingError(message: errorMessage, error: $deviceError)
     }
 
+    private var deleteConfirmationTitle: String {
+        guard let name = device?.name, !name.isEmpty else {
+            return String(
+                localized: "Delete device?",
+                comment: "Generic title of the device delete confirmation dialog when the device name is unknown"
+            )
+        }
+        return String(
+            format: String(
+                localized: "Delete “%@”?",
+                comment: "Title of the device delete confirmation dialog with the device name interpolated"
+            ),
+            name
+        )
+    }
+
+    private func deleteDevice() {
+        Log.userInteraction.notice("Deleting \("device", privacy: .public)")
+        let deviceId = deviceId
+        Task {
+            // Don't block the dismiss waiting for save
+            DispatchQueue.main.async {
+                dismiss()
+            }
+            do {
+                try await RoamDataHandler.shared.deleteDevice(id: deviceId)
+
+                Log.userInteraction.notice(
+                    "Deleted device with id \(String(describing: deviceId), privacy: .public)"
+                )
+            } catch {
+                Log.userInteraction.error(
+                    "Error deleting device \(error, privacy: .public)")
+                errorMessage = "Failed to Delete Device"
+                deviceError = error
+            }
+        }
+    }
+
     @ViewBuilder
     private var deviceHeader: some View {
         #if os(macOS)
@@ -361,7 +396,11 @@ struct DeviceDetailView: View {
             VStack {
                 HStack(alignment: .center) {
                     FallibleImage(from: device?.iconURL, fallback: "tv", maxSize: 120)
+                        #if os(watchOS)
+                        .frame(maxWidth: 60, maxHeight: 36)
+                        #else
                         .frame(maxWidth: 120, maxHeight: 85)
+                        #endif
                         .padding(.horizontal, 12)
                         .padding(4)
                 }

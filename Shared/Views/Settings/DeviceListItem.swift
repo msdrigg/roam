@@ -15,18 +15,25 @@ struct DeviceListItem: View {
     var body: some View {
         NavigationLink(value: NavigationDestination.deviceSettingsDestination(device.id)) {
             HStack(alignment: .center) {
+                #if !os(watchOS)
                 VStack(alignment: .center) {
                     FallibleImage(from: device.iconURL, fallback: "tv", maxSize: 120)
                         .frame(maxWidth: 120, maxHeight: 60)
                         .padding(.trailing, 12)
                 }
+                #endif
 
                 VStack(alignment: .leading) {
                     HStack(alignment: .center, spacing: 8) {
                         Circle()
                             .foregroundColor(DeviceLivenessMonitor.shared.isOnline(device) ? Color.green : Color.gray)
                             .frame(width: circleSize, height: circleSize)
-                        Text(device.name).lineLimit(1)
+                        Text(device.name)
+                        #if os(watchOS)
+                            .lineLimit(2)
+                        #else
+                            .lineLimit(1)
+                        #endif
                     }
                     HStack(
                         alignment: .bottom,
