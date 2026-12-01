@@ -45,6 +45,8 @@
 
         private let keyboardShortcutsTip = KeyboardShortcutsRemoteTip()
         private let pasteToPlayTip = PasteToPlayTip()
+        @State private var keyboardTipShowing = false
+        @State private var pasteTipShowing = false
 
         private let isInMenuBar: Bool
 
@@ -52,8 +54,10 @@
             self.isInMenuBar = isInMenuBar
         }
 
+        /// Two rows plus a tip card overflow the default 680pt window and clip
+        /// the tip at the bottom edge, so a row gives way while a tip shows.
         private var appLinkRows: Int {
-            2
+            !isInMenuBar && (keyboardTipShowing || pasteTipShowing) ? 1 : 2
         }
 
         private var deviceIds: [String] {
@@ -588,10 +592,10 @@
                         // the tips' height keeps the split view at window size.
                         TipView(keyboardShortcutsTip)
                             .customAccentColorTint()
-                            .frame(maxHeight: 150)
+                            .frame(minHeight: 0, maxHeight: 120)
                         TipView(pasteToPlayTip)
                             .customAccentColorTint()
-                            .frame(maxHeight: 150)
+                            .frame(minHeight: 0, maxHeight: 120)
                     }
                 }
                 .padding(.horizontal, 24)
@@ -601,9 +605,15 @@
                 // Once the keyboard tip is dismissed, allow the paste-to-play
                 // tip to appear afterwards so the two never overlap.
                 for await status in keyboardShortcutsTip.statusUpdates {
+                    if case .available = status { keyboardTipShowing = true } else { keyboardTipShowing = false }
                     if case .invalidated = status {
                         PasteToPlayTip.keyboardTipDismissed = true
                     }
+                }
+            }
+            .task {
+                for await status in pasteToPlayTip.statusUpdates {
+                    if case .available = status { pasteTipShowing = true } else { pasteTipShowing = false }
                 }
             }
         }

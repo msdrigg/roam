@@ -108,6 +108,24 @@ struct TipJarView: View {
             }
 
             Section {
+                #if os(macOS)
+                // A form button on macOS is a push button, and the tip jar's
+                // accent tint filled it purple across the whole grey row.
+                HStack {
+                    Button {
+                        Task { await store.restorePurchases() }
+                    } label: {
+                        Text("Restore Purchases", comment: "Button to restore previous in-app purchases")
+                    }
+                    .tint(nil)
+                    .disabled(store.isRestoring)
+                    if store.isRestoring {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                    Spacer()
+                }
+                #else
                 Button {
                     Task { await store.restorePurchases() }
                 } label: {
@@ -120,6 +138,7 @@ struct TipJarView: View {
                     }
                 }
                 .disabled(store.isRestoring)
+                #endif
             } footer: {
                 Text(
                     "Already tipped on another device? Restore to unlock the extras here.",
