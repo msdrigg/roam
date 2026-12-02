@@ -1,4 +1,4 @@
-#if !os(watchOS)
+#if !os(watchOS) || !WIDGET
 import Foundation
 import os
 
@@ -229,6 +229,8 @@ enum ECPClientName {
         return "Mac"
         #elseif os(visionOS)
         return "Apple Vision Pro"
+        #elseif os(watchOS)
+        return "Apple Watch"
         #else
         let machine = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] ?? hardwareIdentifier()
         return machine.hasPrefix("iPad") ? "iPad" : "iPhone"

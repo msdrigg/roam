@@ -1,4 +1,4 @@
-#if !os(watchOS)
+#if !os(watchOS) || !WIDGET
 import DeviceCheck
 import Foundation
 import OSLog
@@ -77,8 +77,8 @@ struct ECPAuthKeychain: Sendable {
 /// Holds the ECP key map in memory, backed by the Keychain, and refreshes it
 /// from the backend.
 ///
-/// Only the main app fetches. The widget extensions cannot attest and read
-/// what the app stored; the watch never opens an `ecp-session`.
+/// Only the main app and the watch app fetch. The widget extensions cannot
+/// attest and read what the app stored.
 final class ECPAuthKeyStore: Sendable {
     static let shared = ECPAuthKeyStore()
 
@@ -172,7 +172,8 @@ final class ECPAuthKeyStore: Sendable {
     /// App Attest is the only credential the route accepts, so a process that
     /// cannot attest does not ask.
     private static var canFetch: Bool {
-        Bundle.main.bundleIdentifier == "com.msdrigg.roam" && DCAppAttestService.shared.isSupported
+        let attestingApps = ["com.msdrigg.roam", "com.msdrigg.roam.watchkitapp"]
+        return attestingApps.contains(Bundle.main.bundleIdentifier ?? "") && DCAppAttestService.shared.isSupported
     }
 
     private static func fetch() async throws -> ECPAuthKeyMap {
