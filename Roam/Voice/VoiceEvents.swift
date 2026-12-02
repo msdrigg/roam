@@ -22,7 +22,6 @@ struct VoiceDeviceIntent: Equatable, Sendable {
 /// Builds the `param-events` value of `send-voice-events`: a JSON array,
 /// sent as a string, holding one hand-built `device_implemented` event. The
 /// TV accepts it with fresh random ids and no cloud session behind them.
-/// Shape: docs/notes/roku-ecp-protocol/Readme.md, "Hand-built commands that work".
 enum VoiceEventBuilder {
     private struct Event: Encodable {
         let created: Int64

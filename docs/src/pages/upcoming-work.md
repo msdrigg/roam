@@ -23,7 +23,6 @@ hide_table_of_contents: true
 
 -   Make custom menu bar icon
 -   How to do voice-to-text or general voice commands?
-    -   See /docs/notes/voice-search
 
 
 ## Improve user messaging around info/status/capabilities management

@@ -226,9 +226,8 @@ private final class LocalVoiceCommandSession: VoiceCommandSession, @unchecked Se
 /// it recognise and act, if a way to do that is found. Over `ecp-session` it
 /// would convert buffers to 16 kHz mono s16le and send them in 1440 sample
 /// chunks as `ecs-microphone-event` (`open`, then `data`). Today the TV
-/// ignores that audio (docs/notes/roku-ecp-protocol/Readme.md), so the
-/// session fails at once. To try it, return this from
-/// `VoiceCommandBackends.makeDefault()`.
+/// ignores that audio, so the session fails at once. To try it, return this
+/// from `VoiceCommandBackends.makeDefault()`.
 struct TVAudioVoiceCommandBackend: VoiceCommandBackend {
     func startSession(_ context: VoiceSessionContext) -> any VoiceCommandSession {
         TVAudioVoiceCommandSession()
