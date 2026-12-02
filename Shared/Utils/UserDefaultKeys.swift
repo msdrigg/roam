@@ -19,6 +19,8 @@ enum UserDefaultKeys {
     static let deviceSortOrder = "deviceSortOrder"
     /// Debug override for headphones mode: "auto", "mobile-sas" or "datagram".
     static let privateListeningTransport = "privateListeningTransport"
+    /// Debug override for voice commands, a `VoiceCommandRoute` raw value.
+    static let voiceCommandRoute = "voiceCommandRoute"
     static let mobileSASGuid = "mobileSASGuid"
 
     // Tips

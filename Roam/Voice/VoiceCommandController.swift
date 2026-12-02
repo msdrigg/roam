@@ -228,7 +228,8 @@ final class VoiceCommandController {
             await begin(
                 context: VoiceSessionContext(
                     client: ECPVoiceClient(session: client, monitor: monitor),
-                    apps: apps.map { VoiceApp(id: $0.id, name: $0.name) }
+                    apps: apps.map { VoiceApp(id: $0.id, name: $0.name) },
+                    tvHost: client.location.host()
                 ),
                 generation: generation
             )
@@ -314,6 +315,9 @@ final class VoiceCommandController {
                     lastActivity = .now
                 }
             }
+        case .speechDetected:
+            heardSpeech = true
+            lastActivity = .now
         case .finalTranscript(let text):
             if !text.isEmpty { transcript = text }
             arrivingWordCount = 0
@@ -482,6 +486,14 @@ extension VoiceCommandController {
         let plan = outcome.plan
         let spoken = String(
             localized: "“\(plan.transcript)”", comment: "The words the user said, shown under a voice command result")
+        if outcome.results.last == .handedToTV {
+            return VoiceCommandSummary(
+                title: String(localized: "Sent to your TV", comment: "Voice command result when the TV's own voice search took the command"),
+                detail: String(
+                    localized: "Your Roku heard it and is handling it.",
+                    comment: "Voice command result detail when the TV's own voice search took the command"),
+                glyph: .symbol("tv.fill"))
+        }
         guard let result = outcome.results.last else {
             return VoiceCommandSummary(
                 title: String(localized: "Done", comment: "Voice command result when no step needs describing"),
@@ -522,7 +534,7 @@ extension VoiceCommandController {
                 title: String(localized: "Pressed \(button.description)", comment: "Voice command result after pressing a remote button"),
                 detail: spoken,
                 glyph: .symbol(button.systemIcon ?? "button.programmable"))
-        case .intentSent:
+        case .intentSent, .handedToTV:
             return VoiceCommandSummary(
                 title: String(localized: "Done", comment: "Voice command result when no step needs describing"),
                 detail: spoken, glyph: .symbol("checkmark.circle.fill"))
@@ -624,6 +636,13 @@ extension VoiceCommandController {
                 String(localized: "Voice commands aren't available", comment: "Voice command error title"),
                 String(localized: "This kind of voice command isn't supported yet.", comment: "Voice command error message"),
                 "exclamationmark.triangle.fill", .none)
+        case .tvVoiceUnreachable:
+            return make(
+                String(localized: "Your TV's voice search didn't answer", comment: "Voice command error title"),
+                String(
+                    localized: "Roam couldn't reach it on this network. See this TV's settings in Roam for how to set it up.",
+                    comment: "Voice command error message"),
+                "tv.slash", .retry)
         }
     }
 }

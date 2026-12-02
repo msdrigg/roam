@@ -13,6 +13,7 @@ struct DeviceDetailView: View {
     @State private var deviceError: Error?
     @State private var errorMessage: String = ""
     @State private var showDeleteConfirmation = false
+    @State private var showTVVoiceRows = false
 
     @State private var deviceLoader: DeviceLoader
     @State private var lastSyncedFormSignature: String?
@@ -280,6 +281,10 @@ struct DeviceDetailView: View {
                             .font(.caption)
                         }
                     }
+
+                    if let device, showTVVoiceRows {
+                        TVVoiceSettingsRows(location: device.location)
+                    }
                 }
             #endif
             #if !os(watchOS)
@@ -334,6 +339,12 @@ struct DeviceDetailView: View {
             save()
         }
         .formStyle(.grouped)
+        #if !os(watchOS)
+            .task(id: device?.location) {
+                guard let location = device?.location else { return }
+                showTVVoiceRows = await TVVoiceSettingsRows.applies(to: location)
+            }
+        #endif
         .alertingError(message: errorMessage, error: $deviceError)
     }
 

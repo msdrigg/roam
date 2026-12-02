@@ -10,14 +10,19 @@
 		A0C1CE8D2929EE2EB3012AFA /* VoiceCommandSnapshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C1CEA3DA1F07681623AA03 /* VoiceCommandSnapshotTests.swift */; };
 		A0C1CEFC198408A96DFEC3AD /* VoiceLiveTVTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C1CEF2788BD78A9E5AC0D7 /* VoiceLiveTVTests.swift */; };
 		A0C1CE53E606FD031178255B /* VoiceCommandTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C1CEA0405D045D52815A9A /* VoiceCommandTests.swift */; };
+		A0C1CE0000000000000000C8 /* WifiRemoteTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C1CE0000000000000000C7 /* WifiRemoteTests.swift */; };
 		A0C1CE29AED262C19210058E /* VoiceCommandViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C1CEF5D100E4B6CE292C48 /* VoiceCommandViews.swift */; };
 		A0C1CEF91D88FC32F833FF6C /* VoiceCommandController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C1CEE67A1EF9CF88ABA788 /* VoiceCommandController.swift */; };
 		A0C1CE2D1A65C430404106F5 /* VoiceCommandBackend.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C1CE063338677709C8F123 /* VoiceCommandBackend.swift */; };
+		A0C1CE0000000000000000C2 /* WifiRemoteProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C1CE0000000000000000C1 /* WifiRemoteProtocol.swift */; };
 		A0C1CEB2D6BDFA42522ADB92 /* VoiceAudioCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C1CE77A878DCC7BC6ECE38 /* VoiceAudioCapture.swift */; };
+		A0C1CE0000000000000000C4 /* WifiRemoteLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C1CE0000000000000000C3 /* WifiRemoteLink.swift */; };
 		A0C1CEBF99057FC7EB48DCB0 /* SpeechRecognizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C1CE425B939DC3BD718395 /* SpeechRecognizer.swift */; };
 		A0C1CEF67DBDD9E5B6C6B8CB /* ECPVoiceClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C1CED8760374A6F194CD49 /* ECPVoiceClient.swift */; };
 		A0C1CE32A887B19D38644068 /* VoiceEvents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C1CEDDB610A145D6286CE1 /* VoiceEvents.swift */; };
 		A0C1CE36AE29BC9D1236417B /* VoiceCommandExecutor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C1CE4A0D4B9F8AE1C3D864 /* VoiceCommandExecutor.swift */; };
+		A0C1CE0000000000000000C6 /* TVVoiceCommandBackend.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C1CE0000000000000000C5 /* TVVoiceCommandBackend.swift */; };
+		A0C1CE0000000000000000CA /* TVVoiceSettingsRows.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C1CE0000000000000000C9 /* TVVoiceSettingsRows.swift */; };
 		A0C1CEFEAAF76C97DEF65D55 /* VoiceRecipes.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C1CEAB90D0221D225BC513 /* VoiceRecipes.swift */; };
 		A0C1CE0000000000000000B1 /* VoiceIntentModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C1CE0000000000000000B2 /* VoiceIntentModel.swift */; };
 		A0C1CE4702AF3397C6044500 /* VoicePhrasebook.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C1CEED39DEE20E03E1714B /* VoicePhrasebook.swift */; };
@@ -524,14 +529,19 @@
 		A0C1CEA3DA1F07681623AA03 /* VoiceCommandSnapshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceCommandSnapshotTests.swift; sourceTree = "<group>"; };
 		A0C1CEF2788BD78A9E5AC0D7 /* VoiceLiveTVTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceLiveTVTests.swift; sourceTree = "<group>"; };
 		A0C1CEA0405D045D52815A9A /* VoiceCommandTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceCommandTests.swift; sourceTree = "<group>"; };
+		A0C1CE0000000000000000C7 /* WifiRemoteTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WifiRemoteTests.swift; sourceTree = "<group>"; };
 		A0C1CEF5D100E4B6CE292C48 /* VoiceCommandViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceCommandViews.swift; sourceTree = "<group>"; };
 		A0C1CEE67A1EF9CF88ABA788 /* VoiceCommandController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceCommandController.swift; sourceTree = "<group>"; };
 		A0C1CE063338677709C8F123 /* VoiceCommandBackend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceCommandBackend.swift; sourceTree = "<group>"; };
+		A0C1CE0000000000000000C1 /* WifiRemoteProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WifiRemoteProtocol.swift; sourceTree = "<group>"; };
 		A0C1CE77A878DCC7BC6ECE38 /* VoiceAudioCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceAudioCapture.swift; sourceTree = "<group>"; };
+		A0C1CE0000000000000000C3 /* WifiRemoteLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WifiRemoteLink.swift; sourceTree = "<group>"; };
 		A0C1CE425B939DC3BD718395 /* SpeechRecognizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechRecognizer.swift; sourceTree = "<group>"; };
 		A0C1CED8760374A6F194CD49 /* ECPVoiceClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ECPVoiceClient.swift; sourceTree = "<group>"; };
 		A0C1CEDDB610A145D6286CE1 /* VoiceEvents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceEvents.swift; sourceTree = "<group>"; };
 		A0C1CE4A0D4B9F8AE1C3D864 /* VoiceCommandExecutor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceCommandExecutor.swift; sourceTree = "<group>"; };
+		A0C1CE0000000000000000C5 /* TVVoiceCommandBackend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVVoiceCommandBackend.swift; sourceTree = "<group>"; };
+		A0C1CE0000000000000000C9 /* TVVoiceSettingsRows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVVoiceSettingsRows.swift; sourceTree = "<group>"; };
 		A0C1CEAB90D0221D225BC513 /* VoiceRecipes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceRecipes.swift; sourceTree = "<group>"; };
 		A0C1CE0000000000000000B2 /* VoiceIntentModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceIntentModel.swift; sourceTree = "<group>"; };
 		A0C1CEED39DEE20E03E1714B /* VoicePhrasebook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoicePhrasebook.swift; sourceTree = "<group>"; };
@@ -802,11 +812,15 @@
 				A0C1CEF5D100E4B6CE292C48 /* VoiceCommandViews.swift */,
 				A0C1CEE67A1EF9CF88ABA788 /* VoiceCommandController.swift */,
 				A0C1CE063338677709C8F123 /* VoiceCommandBackend.swift */,
+				A0C1CE0000000000000000C1 /* WifiRemoteProtocol.swift */,
 				A0C1CE77A878DCC7BC6ECE38 /* VoiceAudioCapture.swift */,
+				A0C1CE0000000000000000C3 /* WifiRemoteLink.swift */,
 				A0C1CE425B939DC3BD718395 /* SpeechRecognizer.swift */,
 				A0C1CED8760374A6F194CD49 /* ECPVoiceClient.swift */,
 				A0C1CEDDB610A145D6286CE1 /* VoiceEvents.swift */,
 				A0C1CE4A0D4B9F8AE1C3D864 /* VoiceCommandExecutor.swift */,
+				A0C1CE0000000000000000C5 /* TVVoiceCommandBackend.swift */,
+				A0C1CE0000000000000000C9 /* TVVoiceSettingsRows.swift */,
 				A0C1CEAB90D0221D225BC513 /* VoiceRecipes.swift */,
 				A0C1CE0000000000000000B2 /* VoiceIntentModel.swift */,
 				A0C1CEED39DEE20E03E1714B /* VoicePhrasebook.swift */,
@@ -873,6 +887,7 @@
 				FB5F8EF10ACC86177C726222 /* ECPAuthKeyTests.swift */,
 				AF0532832D36DB2B00D68F8E /* RoamSwiftTests.swift */,
 				A0C1CEA0405D045D52815A9A /* VoiceCommandTests.swift */,
+				A0C1CE0000000000000000C7 /* WifiRemoteTests.swift */,
 				A0C1CEF2788BD78A9E5AC0D7 /* VoiceLiveTVTests.swift */,
 				A0C1CEA3DA1F07681623AA03 /* VoiceCommandSnapshotTests.swift */,
 				F4BACC5B34C8C44787D87E9D /* MobileSASTests.swift */,
@@ -1790,11 +1805,15 @@
 				A0C1CE29AED262C19210058E /* VoiceCommandViews.swift in Sources */,
 				A0C1CEF91D88FC32F833FF6C /* VoiceCommandController.swift in Sources */,
 				A0C1CE2D1A65C430404106F5 /* VoiceCommandBackend.swift in Sources */,
+				A0C1CE0000000000000000C2 /* WifiRemoteProtocol.swift in Sources */,
 				A0C1CEB2D6BDFA42522ADB92 /* VoiceAudioCapture.swift in Sources */,
+				A0C1CE0000000000000000C4 /* WifiRemoteLink.swift in Sources */,
 				A0C1CEBF99057FC7EB48DCB0 /* SpeechRecognizer.swift in Sources */,
 				A0C1CEF67DBDD9E5B6C6B8CB /* ECPVoiceClient.swift in Sources */,
 				A0C1CE32A887B19D38644068 /* VoiceEvents.swift in Sources */,
 				A0C1CE36AE29BC9D1236417B /* VoiceCommandExecutor.swift in Sources */,
+				A0C1CE0000000000000000C6 /* TVVoiceCommandBackend.swift in Sources */,
+				A0C1CE0000000000000000CA /* TVVoiceSettingsRows.swift in Sources */,
 				A0C1CEFEAAF76C97DEF65D55 /* VoiceRecipes.swift in Sources */,
 				A0C1CE0000000000000000B1 /* VoiceIntentModel.swift in Sources */,
 				A0C1CE4702AF3397C6044500 /* VoicePhrasebook.swift in Sources */,
@@ -1953,6 +1972,7 @@
 				A0C1CE8D2929EE2EB3012AFA /* VoiceCommandSnapshotTests.swift in Sources */,
 				A0C1CEFC198408A96DFEC3AD /* VoiceLiveTVTests.swift in Sources */,
 				A0C1CE53E606FD031178255B /* VoiceCommandTests.swift in Sources */,
+				A0C1CE0000000000000000C8 /* WifiRemoteTests.swift in Sources */,
 				9EB83A0396741A3F3947C50A /* MobileSASTests.swift in Sources */,
 				F953A1677760FABD92EE5505 /* ECPRelay.swift in Sources */,
 				1F664E58FEF0D7AC51A0A816 /* ECPAuthKeyTests.swift in Sources */,

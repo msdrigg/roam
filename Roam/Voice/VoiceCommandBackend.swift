@@ -5,6 +5,8 @@ struct VoiceSessionContext: Sendable {
     let client: any VoiceECPClient
     let apps: [VoiceApp]
     var locale: Locale = .current
+    /// The TV's LAN address, dotted IPv4, when it is known.
+    var tvHost: String?
 }
 
 struct VoiceCommandOutcome: Equatable, Sendable {
@@ -26,6 +28,7 @@ enum VoiceCommandFailure: Error, Equatable, Sendable {
     case searchFieldDidNotOpen
     case commandFailed(String)
     case backendUnavailable
+    case tvVoiceUnreachable
 }
 
 enum VoiceCommandEvent: Equatable, Sendable {
@@ -34,6 +37,8 @@ enum VoiceCommandEvent: Equatable, Sendable {
     /// Audio is being recognised.
     case listening
     case partialTranscript(String)
+    /// Speech was heard, from a backend that produces no transcript.
+    case speechDetected
     case finalTranscript(String)
     case executing(VoiceActionPlan)
     case finished(VoiceCommandOutcome)
@@ -59,9 +64,56 @@ protocol VoiceCommandSession: AnyObject, Sendable {
 /// The one place the backend is chosen.
 @available(iOS 27.0, macOS 27.0, visionOS 27.0, *)
 enum VoiceCommandBackends {
-    static func makeDefault() -> any VoiceCommandBackend {
-        LocalVoiceCommandBackend()
+    static func makeDefault(route: VoiceCommandRoute = .stored) -> any VoiceCommandBackend {
+        switch route {
+        case .automatic: TVVoiceCommandBackend()
+        case .onDevice: LocalVoiceCommandBackend()
+        // A fresh availability record, so an earlier failed probe does not
+        // skip the attempt.
+        case .tv:
+            TVVoiceCommandBackend(
+                fallback: FailingVoiceCommandBackend(failure: .tvVoiceUnreachable), availability: WifiRemoteAvailability())
+        }
     }
+}
+
+/// Which backend takes voice commands. Anything but `automatic` is for
+/// testing one route on its own.
+enum VoiceCommandRoute: String, CaseIterable, Sendable {
+    case automatic = "auto"
+    /// The TV's own voice search, with no fallback.
+    case tv
+    case onDevice = "on-device"
+
+    static var stored: VoiceCommandRoute {
+        UserDefaults.standard.string(forKey: UserDefaultKeys.voiceCommandRoute).flatMap(Self.init) ?? .automatic
+    }
+}
+
+/// Ends every session with `failure`.
+@available(iOS 27.0, macOS 27.0, visionOS 27.0, *)
+struct FailingVoiceCommandBackend: VoiceCommandBackend {
+    let failure: VoiceCommandFailure
+
+    func startSession(_ context: VoiceSessionContext) -> any VoiceCommandSession {
+        FailingVoiceCommandSession(failure: failure)
+    }
+}
+
+@available(iOS 27.0, macOS 27.0, visionOS 27.0, *)
+private final class FailingVoiceCommandSession: VoiceCommandSession {
+    let events: AsyncStream<VoiceCommandEvent>
+
+    init(failure: VoiceCommandFailure) {
+        events = AsyncStream { continuation in
+            continuation.yield(.failed(failure))
+            continuation.finish()
+        }
+    }
+
+    func append(_ buffer: AVReadOnlyAudioPCMBuffer) {}
+    func endOfSpeech() {}
+    func cancel() {}
 }
 
 @available(iOS 27.0, macOS 27.0, visionOS 27.0, *)
@@ -219,33 +271,4 @@ private final class LocalVoiceCommandSession: VoiceCommandSession, @unchecked Se
         endOfSpeech()
         continuation.finish()
     }
-}
-
-@available(iOS 27.0, macOS 27.0, visionOS 27.0, *)
-/// Placeholder for a backend that streams the microphone to the TV and lets
-/// it recognise and act, if a way to do that is found. Over `ecp-session` it
-/// would convert buffers to 16 kHz mono s16le and send them in 1440 sample
-/// chunks as `ecs-microphone-event` (`open`, then `data`). Today the TV
-/// ignores that audio, so the session fails at once. To try it, return this
-/// from `VoiceCommandBackends.makeDefault()`.
-struct TVAudioVoiceCommandBackend: VoiceCommandBackend {
-    func startSession(_ context: VoiceSessionContext) -> any VoiceCommandSession {
-        TVAudioVoiceCommandSession()
-    }
-}
-
-@available(iOS 27.0, macOS 27.0, visionOS 27.0, *)
-private final class TVAudioVoiceCommandSession: VoiceCommandSession, @unchecked Sendable {
-    let events: AsyncStream<VoiceCommandEvent>
-
-    init() {
-        let (stream, continuation) = AsyncStream.makeStream(of: VoiceCommandEvent.self)
-        events = stream
-        continuation.yield(.failed(.backendUnavailable))
-        continuation.finish()
-    }
-
-    func append(_ buffer: AVReadOnlyAudioPCMBuffer) {}
-    func endOfSpeech() {}
-    func cancel() {}
 }

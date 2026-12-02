@@ -460,6 +460,7 @@ struct VoiceSummaryTests {
             .microphonePermissionDenied, .localeUnsupported("xx"), .recognizerUnavailable, .modelInstallFailed,
             .noMicrophone, .privateListeningActive, .audioFailed(""), .notConnected, .nothingHeard,
             .notUnderstood("x"), .searchFieldDidNotOpen, .commandFailed(""), .backendUnavailable,
+            .tvVoiceUnreachable,
         ]
         for failure in failures {
             let summary = VoiceCommandController.summary(for: failure)

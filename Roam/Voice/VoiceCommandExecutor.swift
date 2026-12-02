@@ -34,6 +34,8 @@ enum VoiceStepResult: Equatable, Sendable {
     case transport(VoiceTransportCommand, via: VoiceTransportRoute)
     case pressed(RemoteButton)
     case intentSent(String)
+    /// The TV took the audio and ran its own voice search.
+    case handedToTV
 }
 
 struct VoiceExecutionError: Error, Equatable {
