@@ -134,7 +134,9 @@ final class SASEngineOutput: SASAudioOutputDevice, @unchecked Sendable {
     }
 
     func start() throws {
-        #if !os(macOS)
+        // On watchOS WatchPrivateListening owns the session and its long-form
+        // policy, which setting the category here would drop.
+        #if !os(macOS) && !os(watchOS)
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.playback, mode: .default, options: [])
             try session.setActive(true)

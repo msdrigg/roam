@@ -163,6 +163,14 @@ actor RTPSession {
         rtpParams.allowLocalEndpointReuse = true
         let rtcpListenerParams = NWParameters.udp
         rtcpListenerParams.allowLocalEndpointReuse = true
+        #if os(watchOS)
+            // The watch's default route is the iPhone proxy (utun4). RTCP sent
+            // that way never reaches Roku from 6970, so the RTP stream stopped
+            // after its first few seconds.
+            for params in [outboundRtcpParams, rtpParams, rtcpListenerParams] {
+                params.requiredInterfaceType = .wifi
+            }
+        #endif
 
         rtpListener = try NWListener(using: rtpParams, on: NWEndpoint.Port(rawValue: localRTPPort)!)
         rtcpListener = try NWListener(using: rtcpListenerParams, on: NWEndpoint.Port(rawValue: localRTCPPort)!)

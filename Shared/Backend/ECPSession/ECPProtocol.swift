@@ -661,6 +661,13 @@ extension NWParameters {
 
         params.defaultProtocolStack.applicationProtocols.insert(ecpOptions, at: 0)
 
+        #if os(watchOS)
+            // Left alone, watchOS routes this through the paired iPhone's proxy
+            // (utun4). Headphones mode needs the watch's own Wi-Fi address,
+            // because that is where the TV streams the audio.
+            params.requiredInterfaceType = .wifi
+        #endif
+
         return params
     }
 }

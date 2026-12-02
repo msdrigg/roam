@@ -73,6 +73,11 @@ final class MobileSASSession: @unchecked Sendable {
     func start(localAddress: String) async throws -> UInt16 {
         let params = NWParameters.udp
         params.requiredLocalEndpoint = .hostPort(host: NWEndpoint.Host(localAddress), port: .any)
+        #if os(watchOS)
+            // The watch's default route is the iPhone proxy, which the TV's
+            // datagrams never cross.
+            params.requiredInterfaceType = .wifi
+        #endif
         let listener: NWListener
         do {
             listener = try NWListener(using: params)

@@ -413,10 +413,20 @@ actor ECPWebsocketClient {
         }
 
         let localInterfaces = await allAddressedInterfaces()
-        guard let localNWInterface = connectingInterfaces.compactMap({ connectingInterface in
+        let matchedInterface = connectingInterfaces.compactMap({ connectingInterface in
             localInterfaces
                 .first(where: { connectingInterface.name == $0.name && $0.isIPv4 })
-        }).first else {
+        }).first
+        #if os(watchOS)
+            // A connection proxied through the iPhone reports only utun4, which
+            // has no address the TV can reach.
+            let fallbackInterface = localInterfaces.first {
+                $0.isIPv4 && !$0.isLoopback && $0.name.hasPrefix("en")
+            }
+        #else
+            let fallbackInterface: Addressed4NetworkInterface? = nil
+        #endif
+        guard let localNWInterface = matchedInterface ?? fallbackInterface else {
             Log.connection
                 .error(
                     "Connected with interfaces \(connectingInterfaces.map(\.name), privacy: .public) but no match in \(localInterfaces.map(\.name), privacy: .public)"

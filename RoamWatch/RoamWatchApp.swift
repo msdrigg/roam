@@ -80,6 +80,7 @@ struct WatchAppView: View {
         dataHandler: RoamDataHandler.shared)
     @State private var showDeviceList: Bool = false
     @State private var showingAddDeviceSheet: Bool = false
+    @ObservedObject private var databaseStatus = DatabaseStatusMonitor.shared
 
     @Binding var navigationPath: [NavigationDestination]
 
@@ -121,7 +122,9 @@ struct WatchAppView: View {
                     .buttonStyle(.borderedProminent)
                     .buttonBorderShape(.roundedRectangle)
                     .labelStyle(.titleAndIcon)
-                } else {
+                } else if databaseStatus.issue != nil {
+                    // Only a database problem can fill this page now that the
+                    // watch has no network-path banner; otherwise it was blank.
                     NetworkConnectivityBanner()
                 }
 
