@@ -214,12 +214,18 @@ fn header<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
 /// ten to sixty seconds. Neither costs anything to replay, and putting a Secure
 /// Enclave signature on a five-second timer is the assertion volume Apple warns
 /// against.
+///
+/// `/v3/ecp/auth-keys` also needs an assertion, but its handler checks it with
+/// `verify_attested_request` so that a failure can be answered with decoy keys
+/// instead of a 401.
 fn requires_proof(path: &str) -> bool {
     matches!(
         path,
         "/v2/new-message" | "/new-message" | "/v2/upload-diagnostics" | "/new-apns"
     ) || path.starts_with("/upload-diagnostics/")
 }
+
+pub const ECP_AUTH_KEYS_PATH: &str = "/v3/ecp/auth-keys";
 
 /// Hourly ceiling per class of route.
 ///
@@ -358,6 +364,41 @@ pub async fn app_auth(
     let mut request = request;
     request.extensions_mut().insert(caller);
     Ok(next.run(request).await)
+}
+
+/// Checks the per-request assertion of an attested bearer session, for a route
+/// that `app_auth` let through without one.
+pub async fn verify_attested_request(
+    app_context: &AppContext,
+    headers: &HeaderMap,
+    method: &Method,
+    path: &str,
+) -> Result<(), ApiError> {
+    let now = now_ms();
+    let token = header(headers, "authorization")
+        .and_then(|value| value.strip_prefix("Bearer "))
+        .ok_or_else(|| {
+            ApiError::unauthorized(UnauthorizedReason::SessionInvalid, "No bearer session")
+        })?;
+    let session = app_context
+        .db_client()
+        .get_session(&hash_token(token), now)
+        .await
+        .map_err(ApiError::DatabaseError)?
+        .filter(|session| session.attested)
+        .ok_or_else(|| {
+            ApiError::unauthorized(
+                UnauthorizedReason::SessionInvalid,
+                "Session is not attested",
+            )
+        })?;
+    let key_id = session.key_id.clone().ok_or_else(|| {
+        ApiError::unauthorized(
+            UnauthorizedReason::SessionInvalid,
+            "Attested session has no key",
+        )
+    })?;
+    verify_request_assertion(app_context, &session, &key_id, headers, method, path, now).await
 }
 
 async fn authenticate_session(
@@ -799,6 +840,10 @@ mod tests {
         ] {
             assert!(requires_proof(path), "{path} creates something durable");
         }
+        assert!(
+            !requires_proof(ECP_AUTH_KEYS_PATH),
+            "the key map handler checks its own assertion"
+        );
     }
 
     #[test]

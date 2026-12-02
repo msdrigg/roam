@@ -45,6 +45,8 @@ DISCORD_TOKEN=
 BACKEND_URL=
 CRASH_API_KEY=
 LEGACY_APP_API_KEY=
+ECP_AUTH_KEYS=
+ECP_DECOY_SECRET=
 APNS_KEY_ID=
 APNS_TEAM_ID=
 APNS_PRIVATE_KEY=
@@ -246,6 +248,7 @@ Only the four that create something durable (`/v2/new-message`, `/new-message`,
 `/upload-diagnostics/{key}`) require `X-Roam-Assertion` and
 `X-Roam-Client-Data`, and only those are metered. So a token lifted out of the
 app's memory can read that install's own messages and nothing more.
+`GET /v3/ecp/auth-keys` (below) also checks an assertion, in its handler.
 
 Method-based classification looks equivalent and is not. `/typing` is a POST
 the app sends every five seconds while someone is composing (720/hour), and
@@ -292,6 +295,79 @@ The three write budgets are `ATTESTED_HOURLY_LIMIT` (60), `LEGACY_HOURLY_LIMIT`
 sit at the same number on purpose: with App Attest unavailable below macOS 27,
 an unattested caller is an ordinary Mac user far more often than a suspect, and
 the detection signal is the logged platform rather than a tighter cap.
+
+### ECP auth key map
+
+`GET /v3/ecp/auth-keys` returns the map the app uses to pick the key it
+answers a Roku's `ecp-session` challenge with. Roku firmware below 14.5 takes
+the key built into the app; newer firmware takes a key that must never ship in
+the app or this repository, so it lives only in the `ECP_AUTH_KEYS` Fly secret.
+
+Only an **attested session whose request carries a valid assertion** gets the
+real map. Every other caller that `app_auth` admits (an unattested session,
+the legacy key, an attested bearer token with a missing or failing assertion)
+gets a 200 with a **decoy**: the real map's version and ranges, with each key
+replaced by an uppercase GUID computed as
+`HMAC-SHA256(ECP_DECOY_SECRET, caller id || range index)`. The caller id is
+the install id, or the client address for the legacy key. A decoy is stable
+for a caller, never derived from a real key, and logged at warn level with the
+reason and caller id but no values. A request with no usable credential still
+gets the auth layer's 401, and a database fault a 500, so a genuine client is
+never handed a decoy for the server's own failure. The response is
+`Cache-Control: no-store`.
+
+`ECP_DECOY_SECRET` is an optional Fly secret, any long random string (for
+example `openssl rand -hex 32`). Unset, each process picks a random one, so
+decoys change on every deploy or restart, which a patient scraper could
+notice.
+
+The server cannot tell whether a client pinned its TLS connection. Pinning is
+enforced only inside the app (`Shared/Backend/PinnedBackendSession.swift`);
+a client that skips it and passes attestation still gets the real map.
+
+A genuine Roam build only calls this route with an attested session. If it is
+ever handed a decoy (for example an assertion that failed in transit), the TV
+answers the decoy key with 601, the app falls back to its built-in key, and the
+601 triggers a fresh fetch.
+
+`ECP_AUTH_KEYS` holds the JSON the route returns, verbatim:
+
+```json
+{
+  "version": 1,
+  "keys": [
+    { "min_firmware": "14.5", "max_firmware": null, "key": "EXAMPLE-NOT-A-REAL-KEY" }
+  ]
+}
+```
+
+- `version` is an integer. Bump it whenever the keys change; the app logs it.
+- Each range is `min_firmware <= software-version < max_firmware`, compared
+  numerically per dotted component (`14.5` equals `14.5.0`). `null` leaves
+  that side open. Ranges may not overlap.
+- `key` is the **final** key: the exact string the app appends to the
+  challenge before `base64(SHA1(challenge + key))`. It is not passed through
+  the character transform the built-in key goes through. Printable ASCII only.
+
+The value is parsed and validated once at startup, and a malformed value stops
+the server with an error that names the problem but never echoes the value.
+Unset or empty serves `{"version": 0, "keys": []}`, and the app keeps using
+its built-in key. Key values are never logged; only the version and the number
+of ranges are. To set it:
+
+```sh
+fly secrets set ECP_AUTH_KEYS='{"version":1,"keys":[{"min_firmware":"14.5","max_firmware":null,"key":"..."}]}' ECP_DECOY_SECRET=... --app roam-backend
+```
+
+The app fetches the map at launch and at most once a day after that, plus
+whenever a TV rejects the key it chose, so a changed secret reaches clients
+within a day.
+
+`POST /v3/ecp/auth-report` is an ordinary app route. The app calls it once
+per TV and app build when a TV refuses sign-in without offering the
+`client-id` method, sending `firmware`, `model`, `offeredMethods` and the usual
+`installationInfo`. The server only logs it at warn level ("A Roku refused ECP
+sign-in without offering client-id"), so look for it in `fly logs`.
 
 `APP_ATTEST_ALLOW_DEVELOPMENT` must stay off in production. Builds signed with
 a development profile attest against Apple's development environment, and

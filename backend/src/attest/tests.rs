@@ -54,7 +54,11 @@ fn encode_assertion(signature: &[u8], auth_data: &[u8]) -> Vec<u8> {
     out
 }
 
-fn sign_assertion(bundle_id: &str, counter: u32, client_data: &[u8]) -> (Vec<u8>, Vec<u8>) {
+pub(crate) fn sign_assertion(
+    bundle_id: &str,
+    counter: u32,
+    client_data: &[u8],
+) -> (Vec<u8>, Vec<u8>) {
     let key = signing_key();
     let auth_data = assertion_auth_data(bundle_id, counter);
 

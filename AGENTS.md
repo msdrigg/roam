@@ -83,6 +83,15 @@ fly secrets set CRASH_API_KEY=... LEGACY_APP_API_KEY=... --app roam-backend
 app build carries it. `LEGACY_APP_API_KEY` is the key older releases still send;
 unset it to cut those releases off. `backend/Readme.md` has the full split.
 
+The Roku ECP auth key map for newer TV firmware is a separate, optional secret.
+Unset, the server still starts and the app uses its built-in key. Its format is
+under "ECP auth key map" in `backend/Readme.md`, and real key values never go in
+this repository:
+
+```sh
+fly secrets set ECP_AUTH_KEYS='{"version":1,"keys":[{"min_firmware":"14.5","max_firmware":null,"key":"..."}]}' ECP_DECOY_SECRET=... --app roam-backend
+```
+
 A push to `main` does **not** deploy. The `Deploy` workflow (`deploy-fly.yml`)
 is written to trigger on that push but is disabled at the repository level;
 check with `gh workflow list --all` before assuming a push shipped anything.

@@ -21,7 +21,7 @@ mod replay;
 pub use replay::ReplayWindow;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 /// Apple App Attestation Root CA, fetched from
 /// <https://www.apple.com/certificateauthority/Apple_App_Attestation_Root_CA.pem>.

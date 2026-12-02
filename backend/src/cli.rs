@@ -38,6 +38,18 @@ pub struct RoamCli {
     #[arg(long, env)]
     pub legacy_app_api_key: Option<String>,
 
+    /// JSON map of Roku firmware ranges to ECP auth keys, served to attested
+    /// sessions at `/v3/ecp/auth-keys`. Unset serves an empty map. See
+    /// `backend/Readme.md` for the format.
+    #[arg(long, env, hide_env_values = true)]
+    pub ecp_auth_keys: Option<String>,
+
+    /// HMAC secret for the decoy keys served to callers that are not genuinely
+    /// attested. Unset uses a random per-process secret, so decoys change on
+    /// every restart.
+    #[arg(long, env, hide_env_values = true)]
+    pub ecp_decoy_secret: Option<String>,
+
     /// Apple Developer team id that App Attest attestations must claim.
     #[arg(long, env, default_value = "2865NTZ7H3")]
     pub app_attest_team_id: String,

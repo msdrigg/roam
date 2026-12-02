@@ -22,6 +22,7 @@ pub mod crash_records;
 pub mod crash_rules;
 pub mod database;
 pub mod discord;
+pub mod ecp_keys;
 pub mod gateway;
 pub mod logging;
 pub mod presence;
@@ -46,6 +47,8 @@ pub struct AppContext {
     apns_disabled: bool,
     crash_api_key: String,
     legacy_app_api_key: Option<String>,
+    ecp_auth_keys: Arc<ecp_keys::EcpAuthKeyMap>,
+    ecp_decoy_secret: Arc<Vec<u8>>,
     attest_policy: Arc<attest::AttestPolicy>,
     app_session_ttl: Duration,
     message_hourly_limit: u32,
@@ -101,6 +104,22 @@ impl AppContext {
             cli.apns_private_key,
         )
         .context("Error creating APNS client")?;
+        let ecp_auth_keys = ecp_keys::EcpAuthKeyMap::from_env_value(cli.ecp_auth_keys.as_deref())
+            .context("Error loading ECP_AUTH_KEYS")?;
+        tracing::info!(
+            version = ecp_auth_keys.version,
+            ranges = ecp_auth_keys.keys.len(),
+            "Loaded the ECP auth key map"
+        );
+        let ecp_decoy_secret = match cli.ecp_decoy_secret.filter(|secret| !secret.is_empty()) {
+            Some(secret) => secret.into_bytes(),
+            None => {
+                tracing::warn!(
+                    "ECP_DECOY_SECRET is unset; decoy keys will change when the server restarts"
+                );
+                auth::random_token().into_bytes()
+            }
+        };
 
         Ok(Self {
             db_client,
@@ -111,6 +130,8 @@ impl AppContext {
             backend_url: cli.backend_url,
             crash_api_key: cli.crash_api_key,
             legacy_app_api_key: cli.legacy_app_api_key,
+            ecp_auth_keys: Arc::new(ecp_auth_keys),
+            ecp_decoy_secret: Arc::new(ecp_decoy_secret),
             attest_policy: Arc::new(attest::AttestPolicy {
                 team_id: cli.app_attest_team_id,
                 bundle_ids: cli.app_attest_bundle_ids,
@@ -178,6 +199,14 @@ impl AppContext {
 
     pub fn legacy_app_api_key(&self) -> Option<&str> {
         self.legacy_app_api_key.as_deref()
+    }
+
+    pub fn ecp_auth_keys(&self) -> &ecp_keys::EcpAuthKeyMap {
+        &self.ecp_auth_keys
+    }
+
+    pub fn ecp_decoy_secret(&self) -> &[u8] {
+        &self.ecp_decoy_secret
     }
 
     pub fn attest_policy(&self) -> &attest::AttestPolicy {

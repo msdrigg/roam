@@ -211,12 +211,128 @@ fn router(app_context: AppContext) -> Router {
             post(upload_diagnostics),
         )
         .route("/typing/{user_id}", post(update_user_typing))
+        .route("/v3/ecp/auth-report", post(ecp_auth_report))
         .layer(axum::middleware::from_fn_with_state(
             app_context.clone(),
             crate::auth::app_auth,
         ));
 
-    public.merge(crash).merge(app).with_state(app_context)
+    let attested = Router::new()
+        .route(crate::auth::ECP_AUTH_KEYS_PATH, get(ecp_auth_keys))
+        .layer(axum::middleware::from_fn_with_state(
+            app_context.clone(),
+            crate::auth::app_auth,
+        ));
+
+    public
+        .merge(crash)
+        .merge(app)
+        .merge(attested)
+        .with_state(app_context)
+}
+
+/// The firmware-range to ECP auth key map.
+///
+/// Only an attested session with a valid assertion gets the real map. Any
+/// other caller `app_auth` admitted gets a decoy of the same shape with a 200,
+/// so a scraper cannot tell it was refused. A request with no usable
+/// credential still gets `app_auth`'s 401.
+async fn ecp_auth_keys(
+    State(app_context): State<AppContext>,
+    Extension(caller): Extension<Caller>,
+    headers: axum::http::HeaderMap,
+) -> Result<Response, ApiError> {
+    let refusal = match &caller.kind {
+        crate::auth::CallerKind::Attested { .. } => {
+            match crate::auth::verify_attested_request(
+                &app_context,
+                &headers,
+                &axum::http::Method::GET,
+                crate::auth::ECP_AUTH_KEYS_PATH,
+            )
+            .await
+            {
+                Ok(()) => None,
+                // A database fault is ours, not the caller's; a decoy here
+                // would mislead a genuine client.
+                Err(ApiError::DatabaseError(err)) => return Err(ApiError::DatabaseError(err)),
+                Err(ApiError::UnauthorizedBecause(reason, _)) => {
+                    Some(format!("assertion rejected ({reason:?})"))
+                }
+                Err(_) => Some("assertion rejected".to_string()),
+            }
+        }
+        crate::auth::CallerKind::Unattested => Some("unattested session".to_string()),
+        crate::auth::CallerKind::Legacy => Some("legacy key".to_string()),
+    };
+
+    let real = app_context.ecp_auth_keys();
+    let body = match refusal {
+        None => {
+            tracing::info!(
+                user_id = caller.user_id.as_deref().unwrap_or("--"),
+                version = real.version,
+                "Served the ECP auth key map"
+            );
+            real.clone()
+        }
+        Some(reason) => {
+            let caller_id = match &caller.user_id {
+                Some(user_id) => format!("user:{user_id}"),
+                None => format!("ip:{}", crate::auth::client_ip(&headers)),
+            };
+            tracing::warn!(%reason, %caller_id, "Served decoy ECP auth keys");
+            real.decoy(app_context.ecp_decoy_secret(), &caller_id)
+        }
+    };
+    Ok(([(header::CACHE_CONTROL, "no-store")], Json(body)).into_response())
+}
+
+/// A TV that stopped offering the `client-id` sign-in method and then refused
+/// the app. Sent once per TV per app version.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct EcpAuthReport {
+    firmware: Option<String>,
+    model: Option<String>,
+    offered_methods: Vec<String>,
+    installation_info: Option<DeviceInfo>,
+}
+
+/// Caps each client-supplied string so a bad client cannot flood the log.
+fn clip(value: &str) -> String {
+    value.chars().take(64).collect()
+}
+
+async fn ecp_auth_report(
+    Extension(caller): Extension<Caller>,
+    Json(report): Json<EcpAuthReport>,
+) -> StatusCode {
+    let methods: Vec<String> = report
+        .offered_methods
+        .iter()
+        .take(8)
+        .map(|m| clip(m))
+        .collect();
+    let info = report.installation_info.unwrap_or(DeviceInfo {
+        user_id: None,
+        build_version: None,
+        release_version: None,
+        os_platform: None,
+        os_version: None,
+        user_locale: None,
+    });
+    tracing::warn!(
+        user_id = caller.user_id.as_deref().unwrap_or("--"),
+        firmware = %clip(report.firmware.as_deref().unwrap_or("--")),
+        model = %clip(report.model.as_deref().unwrap_or("--")),
+        offered_methods = ?methods,
+        build_version = %clip(info.build_version.as_deref().unwrap_or("--")),
+        os_platform = %clip(info.os_platform.as_deref().unwrap_or("--")),
+        os_version = %clip(info.os_version.as_deref().unwrap_or("--")),
+        "A Roku refused ECP sign-in without offering client-id"
+    );
+    StatusCode::NO_CONTENT
 }
 
 // ---------------------------------------------------------------------------
@@ -2522,6 +2638,14 @@ mod tests {
     const LEGACY_KEY: &str = "legacy-app-key-for-tests";
 
     async fn test_app() -> (Router, tempfile::TempDir) {
+        let (app, _context, dir) = test_app_with_context().await;
+        (app, dir)
+    }
+
+    /// A placeholder map; no real key belongs in tests.
+    const FAKE_ECP_KEYS: &str = r#"{"version": 3, "keys": [{"min_firmware": "14.5", "max_firmware": null, "key": "FAKE-ECP-KEY-FOR-TESTS"}]}"#;
+
+    async fn test_app_with_context() -> (Router, AppContext, tempfile::TempDir) {
         let dir = tempfile::tempdir().expect("tempdir");
         let cli = crate::cli::RoamCli::parse_from([
             "roam-backend",
@@ -2542,9 +2666,11 @@ mod tests {
             "--apns-private-key",
             TEST_APNS_KEY,
             "--apns-disabled",
+            "--ecp-auth-keys",
+            FAKE_ECP_KEYS,
         ]);
         let app_context = AppContext::new(cli).await.expect("app context");
-        (build_app(app_context), dir)
+        (build_app(app_context.clone()), app_context, dir)
     }
 
     /// Sends one request and reports the status. Auth runs ahead of every
@@ -2801,6 +2927,209 @@ mod tests {
         );
         assert_eq!(
             status(&app, "GET", "/v2/crashes", Some(("x-api-key", LEGACY_KEY))).await,
+            401
+        );
+    }
+
+    const BUNDLE_ID: &str = "com.msdrigg.roam";
+
+    /// An attested key and a session minted from it, as `/v3/attest/session`
+    /// would leave them. Returns the bearer token and the session id.
+    async fn attested_session(app_context: &AppContext) -> (String, String) {
+        let (_, public_key) = crate::attest::tests::sign_assertion(BUNDLE_ID, 0, b"");
+        let key = crate::database::AttestKey {
+            key_id: "test-key".to_string(),
+            public_key,
+            user_id: "aaa-bbb-ccc".to_string(),
+            bundle_id: BUNDLE_ID.to_string(),
+            environment: "production".to_string(),
+            sign_count: 0,
+            replay_window: 0,
+            revoked_at_ms: None,
+        };
+        app_context
+            .db_client()
+            .register_attest_key(&key, b"", crate::auth::now_ms())
+            .await
+            .expect("key registers");
+        let (token, session) = crate::auth::mint_session(
+            app_context,
+            "aaa-bbb-ccc",
+            Some(key.key_id.clone()),
+            Some(BUNDLE_ID.to_string()),
+            true,
+        )
+        .await
+        .expect("session mints");
+        (token, session.session_id)
+    }
+
+    async fn get_ecp_keys(app: &Router, headers: &[(&str, String)]) -> (u16, Vec<u8>) {
+        let mut builder = Request::builder()
+            .method("GET")
+            .uri(crate::auth::ECP_AUTH_KEYS_PATH);
+        for (name, value) in headers {
+            builder = builder.header(*name, value);
+        }
+        let response = app
+            .clone()
+            .oneshot(builder.body(Body::empty()).expect("request"))
+            .await
+            .expect("response");
+        let status = response.status().as_u16();
+        let body = to_bytes(response.into_body(), 64 * 1024)
+            .await
+            .expect("body");
+        (status, body.to_vec())
+    }
+
+    fn real_map() -> serde_json::Value {
+        serde_json::json!({
+            "version": 3,
+            "keys": [{"min_firmware": "14.5", "max_firmware": null, "key": "FAKE-ECP-KEY-FOR-TESTS"}],
+        })
+    }
+
+    /// A decoy has the real map's version and ranges and a GUID-shaped key
+    /// that is not the real one.
+    fn assert_decoy(body: &[u8]) -> String {
+        let body: serde_json::Value = serde_json::from_slice(body).expect("json");
+        assert_ne!(body, real_map());
+        assert_eq!(body["version"], 3);
+        let keys = body["keys"].as_array().expect("keys");
+        assert_eq!(keys.len(), 1);
+        assert_eq!(keys[0]["min_firmware"], "14.5");
+        assert!(keys[0]["max_firmware"].is_null());
+        let key = keys[0]["key"].as_str().expect("key").to_string();
+        assert_eq!(
+            key.split('-').map(str::len).collect::<Vec<_>>(),
+            [8, 4, 4, 4, 12]
+        );
+        assert!(!key.contains("FAKE-ECP-KEY"));
+        key
+    }
+
+    fn signed_headers(token: &str, session_id: &str, counter: u32) -> Vec<(&'static str, String)> {
+        let client_data = serde_json::json!({
+            "s": session_id,
+            "m": "GET",
+            "p": crate::auth::ECP_AUTH_KEYS_PATH,
+            "t": crate::auth::now_ms(),
+        })
+        .to_string();
+        let (assertion, _) =
+            crate::attest::tests::sign_assertion(BUNDLE_ID, counter, client_data.as_bytes());
+        vec![
+            ("authorization", format!("Bearer {token}")),
+            ("x-roam-client-data", BASE64_STANDARD.encode(&client_data)),
+            ("x-roam-assertion", BASE64_STANDARD.encode(&assertion)),
+        ]
+    }
+
+    #[tokio::test]
+    async fn an_attested_session_with_an_assertion_gets_the_key_map() {
+        let (app, app_context, _dir) = test_app_with_context().await;
+        let (token, session_id) = attested_session(&app_context).await;
+        let (status, body) = get_ecp_keys(&app, &signed_headers(&token, &session_id, 1)).await;
+        assert_eq!(status, 200);
+        let body: serde_json::Value = serde_json::from_slice(&body).expect("json");
+        assert_eq!(body, real_map());
+    }
+
+    #[tokio::test]
+    async fn an_attested_bearer_without_an_assertion_gets_a_stable_decoy() {
+        let (app, app_context, _dir) = test_app_with_context().await;
+        let (token, _) = attested_session(&app_context).await;
+        let headers = [("authorization", format!("Bearer {token}"))];
+        let (status, body) = get_ecp_keys(&app, &headers).await;
+        assert_eq!(status, 200);
+        let first = assert_decoy(&body);
+        let (_, body) = get_ecp_keys(&app, &headers).await;
+        assert_eq!(assert_decoy(&body), first);
+    }
+
+    #[tokio::test]
+    async fn an_assertion_that_fails_verification_gets_a_decoy() {
+        let (app, app_context, _dir) = test_app_with_context().await;
+        let (token, _) = attested_session(&app_context).await;
+        let (status, body) =
+            get_ecp_keys(&app, &signed_headers(&token, "another-session", 1)).await;
+        assert_eq!(status, 200);
+        assert_decoy(&body);
+    }
+
+    #[tokio::test]
+    async fn an_unattested_session_gets_a_stable_decoy_per_install() {
+        let (app, app_context, _dir) = test_app_with_context().await;
+        let mut decoys = Vec::new();
+        for user in ["aaa-bbb-ccc", "aaa-bbb-ccc", "ddd-eee-fff"] {
+            let (token, _) = crate::auth::mint_session(&app_context, user, None, None, false)
+                .await
+                .expect("session mints");
+            let (status, body) =
+                get_ecp_keys(&app, &[("authorization", format!("Bearer {token}"))]).await;
+            assert_eq!(status, 200);
+            decoys.push(assert_decoy(&body));
+        }
+        assert_eq!(decoys[0], decoys[1], "same install, same decoy");
+        assert_ne!(decoys[0], decoys[2], "another install, another decoy");
+    }
+
+    #[tokio::test]
+    async fn the_legacy_key_gets_a_stable_decoy() {
+        let (app, _dir) = test_app().await;
+        let headers = [("x-api-key", LEGACY_KEY.to_string())];
+        let (status, body) = get_ecp_keys(&app, &headers).await;
+        assert_eq!(status, 200);
+        let first = assert_decoy(&body);
+        let (_, body) = get_ecp_keys(&app, &headers).await;
+        assert_eq!(assert_decoy(&body), first);
+    }
+
+    #[tokio::test]
+    async fn an_auth_report_is_accepted_from_an_app_session() {
+        let (app, app_context, _dir) = test_app_with_context().await;
+        let (token, _) = crate::auth::mint_session(&app_context, "aaa-bbb-ccc", None, None, false)
+            .await
+            .expect("session mints");
+        let response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri("/v3/ecp/auth-report")
+                    .header("authorization", format!("Bearer {token}"))
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        serde_json::json!({
+                            "firmware": "16.0.4",
+                            "model": "3941X",
+                            "offeredMethods": ["jwt"],
+                        })
+                        .to_string(),
+                    ))
+                    .expect("request"),
+            )
+            .await
+            .expect("response");
+        assert_eq!(response.status(), 204);
+        assert_eq!(status(&app, "POST", "/v3/ecp/auth-report", None).await, 401);
+    }
+
+    #[tokio::test]
+    async fn no_usable_credential_still_gets_a_401() {
+        let (app, _dir) = test_app().await;
+        assert_eq!(get_ecp_keys(&app, &[]).await.0, 401);
+        assert_eq!(
+            get_ecp_keys(&app, &[("x-api-key", CRASH_KEY.to_string())])
+                .await
+                .0,
+            401
+        );
+        assert_eq!(
+            get_ecp_keys(&app, &[("authorization", "Bearer nope".to_string())])
+                .await
+                .0,
             401
         );
     }
