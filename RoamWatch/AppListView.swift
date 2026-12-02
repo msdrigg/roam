@@ -14,6 +14,7 @@ struct AppListView: View {
     }
 
     @State var appClicks: [String: Int] = [:]
+    @State private var errorMessage: String?
     func appPressCount(_ app: String) -> Int {
         appClicks[app] ?? 0
     }
@@ -33,6 +34,9 @@ struct AppListView: View {
                             try await launchApp(app: app, device: device)
                         } catch {
                             Log.connection.error("Error opening app \(app.id, privacy: .public): \(error, privacy: .public)")
+                            if let message = userVisibleRemoteErrorMessage(error) {
+                                errorMessage = message
+                            }
                         }
                     }
                 }, label: {
@@ -53,6 +57,12 @@ struct AppListView: View {
                     .foregroundStyle(.secondary)
             }
         }
+        .alert(
+            Text("Couldn't control the TV", comment: "Title of the watch alert when a remote command could not be delivered"),
+            isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } }),
+            actions: {},
+            message: { Text(errorMessage ?? "") }
+        )
     }
 }
 

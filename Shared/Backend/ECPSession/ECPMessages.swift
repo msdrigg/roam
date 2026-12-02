@@ -70,6 +70,7 @@ enum ECPRequestMessage: Encodable {
     case custom(CustomRequest)
     case queryVoiceServiceInfo(QueryVoiceServiceInfo)
     case requestVoiceService(VoiceServiceRequest)
+    case search(SearchRequest)
 
     var requestId: String {
         switch self {
@@ -87,6 +88,7 @@ enum ECPRequestMessage: Encodable {
         case .custom(let req): req.requestId
         case .queryVoiceServiceInfo(let req): req.requestId
         case .requestVoiceService(let req): req.requestId
+        case .search(let req): req.requestId
         }
     }
 
@@ -106,6 +108,7 @@ enum ECPRequestMessage: Encodable {
         case .custom(let req): .custom(req.withId(id))
         case .queryVoiceServiceInfo(let req): .queryVoiceServiceInfo(req.withId(id))
         case .requestVoiceService(let req): .requestVoiceService(req.withId(id))
+        case .search(let req): .search(req.withId(id))
         }
     }
 
@@ -139,6 +142,8 @@ enum ECPRequestMessage: Encodable {
             try req.encode(to: encoder)
         case .requestVoiceService(let req):
             try req.encode(to: encoder)
+        case .search(let req):
+            try req.encode(to: encoder)
         }
     }
 
@@ -171,7 +176,9 @@ enum ECPRequestMessage: Encodable {
         case .queryVoiceServiceInfo:
             return "QueryVoiceServiceInfo"
         case .requestVoiceService(let req):
-            return "VoiceServiceRequest (\(req))"
+            return "VoiceServiceRequest (\(req.sessionId))"
+        case .search:
+            return "SearchRequest"
         }
     }
 }
@@ -333,14 +340,67 @@ struct QueryVoiceServiceInfo: Encodable {
     }
 }
 
+/// `events` is a JSON array encoded as a string, see `VoiceEventBuilder`.
 struct VoiceServiceRequest: Encodable {
     let request: String = "send-voice-events"
-    let sessionId: String = UUID().uuidString
+    let sessionId: String
     let events: String
     let requestId: String
 
+    init(sessionId: String = UUID().uuidString.lowercased(), events: String, requestId: String) {
+        self.sessionId = sessionId
+        self.events = events
+        self.requestId = requestId
+    }
+
     func withId(_ id: String) -> Self {
-        Self(events: self.events, requestId: id)
+        Self(sessionId: sessionId, events: events, requestId: id)
+    }
+}
+
+/// Opens the search screen. The TV answers 400 without `param-command` but
+/// accepts any value, and ignores `param-keyword`: the field opens empty and
+/// is filled with `set-textedit-text` once `textedit-opened` arrives.
+struct SearchRequest: Encodable {
+    let request: String = "search"
+    let requestId: String
+    let command: String
+    let keyword: String?
+
+    init(requestId: String, command: String = "browse", keyword: String? = nil) {
+        self.requestId = requestId
+        self.command = command
+        self.keyword = keyword
+    }
+
+    func withId(_ id: String) -> Self {
+        Self(requestId: id, command: command, keyword: keyword)
+    }
+}
+
+/// The JSON body of a `query-textedit-state` reply:
+/// `{"textedit-state":{"textedit-id":"8","text":"star trek",...}}`, with an
+/// id of `none` when no field is open.
+struct TexteditStateQueryReply: Decodable {
+    struct State: Decodable {
+        let texteditId: String
+        let text: String?
+
+        enum CodingKeys: String, CodingKey {
+            case texteditId = "textedit-id"
+            case text
+        }
+    }
+
+    let texteditState: State
+
+    enum CodingKeys: String, CodingKey {
+        case texteditState = "textedit-state"
+    }
+
+    var openTexteditId: String? {
+        let id = texteditState.texteditId
+        return id.isEmpty || id == "none" ? nil : id
     }
 }
 

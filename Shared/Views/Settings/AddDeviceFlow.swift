@@ -13,6 +13,7 @@ struct AddDeviceFlow: View {
     @State private var selfIpGuess: String = "192.168.1.1"
     @State private var connectTask: Task<Void, Never>?
     @FocusState private var isIpAddressFocused: Bool
+    @State private var prefilledPrefix: String?
 
     enum ConnectionStatus {
         case idle
@@ -83,15 +84,36 @@ struct AddDeviceFlow: View {
                 .preferredColorScheme(.dark)
                 .task {
                     let localInterfaces = await allAddressedInterfaces()
-                    selfIpGuess = localInterfaces.filter({ localInterface in
-                        localInterface.isNormal
-                    }).first?.address.addressString ?? "192.168.1.1"
+                    #if os(watchOS)
+                        // watchOS denies NWPathMonitor, so no interface ever
+                        // gets a type and `isNormal` never matches there.
+                        let watchAddress = localInterfaces.first {
+                            $0.isIPv4 && !$0.isLoopback && $0.name.hasPrefix("en")
+                        }?.address.addressString
+                        if let watchAddress {
+                            selfIpGuess = watchAddress
+                            prefillSubnet(from: watchAddress)
+                        }
+                    #else
+                        selfIpGuess = localInterfaces.filter({ localInterface in
+                            localInterface.isNormal
+                        }).first?.address.addressString ?? "192.168.1.1"
+                    #endif
                 }
         }
     }
 
     @ViewBuilder
     var bodyContent: some View {
+        #if os(watchOS)
+        watchBody
+        #else
+        formBody
+        #endif
+    }
+
+    @ViewBuilder
+    var formBody: some View {
         VStack(spacing: 0) {
             #if !os(watchOS)
             HStack(spacing: 0) {
@@ -182,12 +204,7 @@ struct AddDeviceFlow: View {
             .formStyle(.grouped)
             .presentationBackground(.thickMaterial)
             .presentationDetents([.medium, .large])
-#if os(watchOS)
-            .navigationTitle("Add Device")
-            .navigationBarTitleDisplayMode(.inline)
-#else
             .scrollDisabled(true)
-#endif
         }
         .defaultFocus($isIpAddressFocused, true, priority: .userInitiated)
     }
@@ -294,6 +311,145 @@ struct AddDeviceFlow: View {
 #endif
     }
 
+    #if os(watchOS)
+    /// Laid out like the system passcode entry: the address and every key fit
+    /// on one screen, because watchOS has no numeric keyboard and the full
+    /// keyboard buried the digits and the dot.
+    private var watchBody: some View {
+        VStack(spacing: 4) {
+            if connectionStatus.isSuccess {
+                Spacer(minLength: 0)
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.title)
+                    .foregroundStyle(.green)
+                Text("Added device successfully")
+                    .font(.footnote)
+                    .multilineTextAlignment(.center)
+                Spacer(minLength: 0)
+                Button(String(localized: "Done", comment: "Button to dismiss the add device screen")) {
+                    dismiss()
+                }
+            } else {
+                HStack(spacing: 4) {
+                    watchStatusIcon
+                    watchStatusCaption
+                }
+                ipKeypad
+            }
+        }
+        .padding(.horizontal, 4)
+        .ignoresSafeArea(edges: .bottom)
+        .onChange(of: ipAddress) {
+            validateAndConnect()
+        }
+        // The address being typed is the title, so the keypad gets the room a
+        // separate address row would take.
+        .navigationTitle(ipAddress.isEmpty ? String(localized: "IP Address") : ipAddress)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    @ViewBuilder
+    private var watchStatusIcon: some View {
+        switch connectionStatus {
+        case .connecting:
+            ProgressView()
+                .controlSize(.mini)
+                .frame(width: 12, height: 12)
+        case .success:
+            Image(systemName: "checkmark.circle.fill")
+                .foregroundStyle(.green)
+        case .failure, .permissionFailed:
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.red)
+        case .idle:
+            EmptyView()
+        }
+    }
+
+    /// One line, so the keypad keeps its room. The full explanation lives on
+    /// the iPhone flow; here the caption only says what went wrong.
+    @ViewBuilder
+    private var watchStatusCaption: some View {
+        Group {
+            switch connectionStatus {
+            case .connecting:
+                Text("Connecting to device...")
+            case .failure(let error):
+                Text(error.errorDescription ?? String(localized: "Failed to add device"))
+                    .foregroundStyle(.red)
+            case .permissionFailed:
+                Button {
+                    Task { await tryConnect() }
+                } label: {
+                    Label("TV permission disabled", systemImage: "arrow.clockwise")
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.red)
+            case .idle, .success:
+                Text(verbatim: ipHint)
+            }
+        }
+        .font(.caption2)
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+    }
+
+    private var ipKeypad: some View {
+        let rows: [[String]] = [["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"], [".", "0", "⌫"]]
+        return Grid(horizontalSpacing: 3, verticalSpacing: 3) {
+            ForEach(rows, id: \.self) { row in
+                GridRow {
+                    ForEach(row, id: \.self) { key in
+                        Button {
+                            pressKey(key)
+                        } label: {
+                            Group {
+                                if key == "⌫" {
+                                    Image(systemName: "delete.left")
+                                        .accessibilityLabel(String(localized: "Delete"))
+                                } else {
+                                    Text(key)
+                                }
+                            }
+                            .font(.system(.body, design: .rounded).weight(.semibold))
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        }
+                        .buttonStyle(KeypadKeyStyle())
+                    }
+                }
+            }
+        }
+    }
+
+    private func pressKey(_ key: String) {
+        switch key {
+        case "⌫":
+            if !ipAddress.isEmpty {
+                ipAddress.removeLast()
+            }
+        case ".":
+            let dots = ipAddress.filter { $0 == "." }.count
+            guard !ipAddress.isEmpty, !ipAddress.hasSuffix("."), dots < 3 else { return }
+            ipAddress.append(".")
+        default:
+            let octet = ipAddress.split(separator: ".", omittingEmptySubsequences: false).last ?? ""
+            guard octet.count < 3 else { return }
+            ipAddress.append(key)
+        }
+    }
+
+    /// Starts the entry at the watch's own /24, so a typical address needs only
+    /// its last digits.
+    private func prefillSubnet(from address: String) {
+        let parts = address.split(separator: ".")
+        guard ipAddress.isEmpty, parts.count == 4 else { return }
+        let prefix = parts.dropLast().joined(separator: ".") + "."
+        prefilledPrefix = prefix
+        ipAddress = prefix
+    }
+    #endif
+
     private func isValidIPAddress(_ string: String) -> Bool {
         let components = string.components(separatedBy: ".")
         guard components.count == 4 else { return false }
@@ -308,7 +464,10 @@ struct AddDeviceFlow: View {
     private func validateAndConnect() {
         globalError = nil
 
-        guard !ipAddress.isEmpty else {
+        // The prefilled prefix is not an address yet; probing it would only
+        // flash an "invalid IP" error before the user has typed anything.
+        guard !ipAddress.isEmpty, ipAddress != prefilledPrefix, !ipAddress.hasSuffix(".") else {
+            connectTask?.cancel()
             withAnimation {
                 connectionStatus = .idle
             }
@@ -535,3 +694,17 @@ extension AddDeviceError: LocalizedError {
         }
         .preferredColorScheme(.dark)
 }
+
+#if os(watchOS)
+private struct KeypadKeyStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(.white)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(Color.white.opacity(configuration.isPressed ? 0.35 : 0.15))
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+}
+#endif

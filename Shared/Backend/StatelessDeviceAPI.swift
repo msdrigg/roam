@@ -103,6 +103,27 @@ private func internalSendKeyToDevice(location: String, rawKey: String, timeout: 
     }
 }
 
+/// One action over plain HTTP ECP, as the watch sends it.
+func directECPAction(_ action: ECPRelayAction, location: String, macs: [String]) async -> ECPDirectResult {
+    switch action {
+    case let .keypress(key):
+        switch await sendKeyToDeviceRawNotRecommended(location: location, key: key, macs: macs) {
+        case .sent: return .sent
+        case .controlBlockedByDevice: return .refused
+        case .failed: return .failed
+        }
+    case let .launch(appId):
+        do {
+            try await openApp(location: location, app: appId)
+            return .sent
+        } catch let error as APIError where error.isControlBlockedByDevice {
+            return .refused
+        } catch {
+            return .failed
+        }
+    }
+}
+
 public func sendWolToDevice(macs: [String]) async {
     let interfaces = await allAddressedInterfaces().filter{ iface in
         return (iface.flags & UInt32(IFF_UP) != 0) && (iface.flags & UInt32(IFF_RUNNING) != 0) && iface.nwInterface != nil

@@ -444,6 +444,18 @@
                 }
             }
         },
+        "NSMicrophoneUsageDescription": {
+            "comment": "Privacy - Microphone Usage Description",
+            "extractionState": "manual",
+            "localizations": {
+                "en": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Roam listens only while you hold or tap the mic button, so you can say commands like “Open Netflix” or “Search for comedies” to your Roku. Speech is recognized on this device."
+                    }
+                }
+            }
+        },
         "NSPhotoLibraryAddUsageDescription": {
             "comment": "Privacy - Photo Library Additions Usage Description",
             "extractionState": "manual",

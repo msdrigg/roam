@@ -210,21 +210,7 @@ public func clickButton(button: RemoteButton, device: Device?, count: Int = 1) a
     #if os(watchOS)
     if let deviceKey = button.apiValue {
         for _ in 0..<pressCount {
-            let result = await sendKeyToDeviceRawNotRecommended(
-                location: targetDevice.location,
-                key: deviceKey,
-                macs: targetDevice.macs()
-            )
-            switch result {
-            case .sent:
-                break
-            case .controlBlockedByDevice:
-                Log.userInteraction.warning("Device is blocking control from apps")
-                throw IntentError.deviceControlBlocked
-            case .failed:
-                Log.userInteraction.warning("Error sending key to device")
-                throw IntentError.deviceNotConnectable
-            }
+            try await performOnWatch(.keypress(deviceKey), on: targetDevice)
         }
     }
     #else
@@ -234,7 +220,7 @@ public func clickButton(button: RemoteButton, device: Device?, count: Int = 1) a
                 guard let url = URL(string: targetDevice.location) else {
                     throw IntentError.deviceNotConnectable
                 }
-                try await ECPWebsocketClient(location: url).oneOff { session in
+                try await ECPWebsocketClient(location: url, firmware: targetDevice.softwareVersion).oneOff { session in
                     for _ in 0..<pressCount {
                         try await session.pressButton(button)
                     }
@@ -312,21 +298,13 @@ public func launchApp(app: AppLink, device: Device?) async throws {
 
     if let targetDevice {
         #if os(watchOS)
-        do {
-            try await openApp(location: targetDevice.location, app: app.id)
-        } catch let error as APIError where error.isControlBlockedByDevice {
-            Log.userInteraction.warning("Device is blocking control from apps")
-            throw IntentError.deviceControlBlocked
-        } catch {
-            Log.userInteraction.error("Error opening app: \(error, privacy: .public)")
-            throw IntentError.deviceNotConnectable
-        }
+        try await performOnWatch(.launch(app.id), on: targetDevice)
         #else
         do {
             guard let url = URL(string: targetDevice.location) else {
                 throw IntentError.deviceNotConnectable
             }
-            try await ECPWebsocketClient(location: url).oneOff { session in
+            try await ECPWebsocketClient(location: url, firmware: targetDevice.softwareVersion).oneOff { session in
                 try await session.launchApp(app.id)
             }
         } catch {
@@ -339,10 +317,56 @@ public func launchApp(app: AppLink, device: Device?) async throws {
     }
 }
 
+#if os(watchOS)
+/// The watch app can relay through the phone; a watch widget only has HTTP.
+private func performOnWatch(_ action: ECPRelayAction, on device: Device) async throws {
+    #if WIDGET
+    switch await directECPAction(action, location: device.location, macs: device.macs()) {
+    case .sent:
+        return
+    case .refused:
+        throw IntentError.deviceControlBlocked
+    case .failed:
+        throw IntentError.deviceNotConnectable
+    }
+    #else
+    try throwIfFailed(await WatchECPRelay.perform(action, on: device))
+    #endif
+}
+
+private func throwIfFailed(_ outcome: ECPRouteOutcome) throws {
+    switch outcome {
+    case .sent:
+        return
+    case .failed:
+        Log.userInteraction.warning("Error sending action to device")
+        throw IntentError.deviceNotConnectable
+    case let .relayFailed(failure):
+        Log.userInteraction.warning("Device limits control and the phone relay failed: \(failure.rawValue, privacy: .public)")
+        throw failure == .phoneUnreachable ? IntentError.relayPhoneUnreachable : IntentError.relayPhoneFailed
+    }
+}
+#endif
+
+/// Errors the watch shows the user rather than only logging.
+public func userVisibleRemoteErrorMessage(_ error: any Error) -> String? {
+    guard let error = error as? IntentError else {
+        return nil
+    }
+    switch error {
+    case .relayPhoneUnreachable, .relayPhoneFailed, .deviceControlBlocked:
+        return String(localized: error.localizedStringResource)
+    case .noSavedDevices, .deviceNotConnectable:
+        return nil
+    }
+}
+
 private enum IntentError: Swift.Error, CustomLocalizedStringResourceConvertible {
     case noSavedDevices
     case deviceNotConnectable
     case deviceControlBlocked
+    case relayPhoneUnreachable
+    case relayPhoneFailed
 
     var localizedStringResource: LocalizedStringResource {
         switch self {
@@ -351,6 +375,21 @@ private enum IntentError: Swift.Error, CustomLocalizedStringResourceConvertible 
         case .deviceControlBlocked: LocalizedStringResource(
                 "Your Roku is blocking control from apps. On the Roku, go to Settings > System > Advanced system settings > Control by mobile apps and set Network access to Default.",
                 comment: "Error message description shown when the Roku answers 403"
+            )
+        case .relayPhoneUnreachable: LocalizedStringResource(
+                """
+                This Roku limits control by mobile apps, so Apple Watch sends commands through Roam on \
+                your iPhone, which can't be reached. Keep your iPhone nearby, or on the Roku set Settings \
+                > System > Advanced system settings > Control by mobile apps to Default.
+                """,
+                comment: "Watch error when the Roku refuses direct control and the paired iPhone is unreachable"
+            )
+        case .relayPhoneFailed: LocalizedStringResource(
+                """
+                This Roku limits control by mobile apps, and Roam on your iPhone couldn't reach it either. \
+                Check that your iPhone is on the same Wi-Fi network as the Roku.
+                """,
+                comment: "Watch error when the Roku refuses direct control and the iPhone could not run the command"
             )
         }
     }

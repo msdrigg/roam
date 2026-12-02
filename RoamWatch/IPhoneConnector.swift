@@ -116,3 +116,44 @@ final class WatchConnectivity: NSObject, WCSessionDelegate, Sendable {
         })
     }
 }
+
+extension WatchConnectivity {
+    /// Asks the phone to run `request` over its `ecp-session` connection.
+    func relay(_ request: ECPRelayRequest) async -> Result<Void, ECPRelayFailure> {
+        let session = WCSession.default
+        guard session.activationState == .activated, session.isReachable else {
+            Log.watch.notice("Cannot relay to the phone: it is not reachable")
+            return .failure(.phoneUnreachable)
+        }
+        let message = ECPRelayMessage.encode(request)
+        return await withCheckedContinuation { continuation in
+            session.sendMessage(message, replyHandler: { reply in
+                continuation.resume(returning: ECPRelayMessage.decodeReply(reply))
+            }, errorHandler: { error in
+                Log.watch.notice("Relay to the phone failed: \(error, privacy: .public)")
+                continuation.resume(returning: .failure(.phoneUnreachable))
+            })
+        }
+    }
+}
+
+/// Runs remote actions from the watch: direct HTTP ECP where the TV allows it,
+/// otherwise through the phone.
+enum WatchECPRelay {
+    static let router = ECPWatchRouter(memory: ECPRestrictionMemory(defaults: .standard))
+
+    static func perform(_ action: ECPRelayAction, on device: Device) async -> ECPRouteOutcome {
+        let request = ECPRelayRequest(action: action, deviceId: device.id, location: device.location)
+        let macs = device.macs()
+        return await router.perform(
+            deviceId: device.id,
+            direct: { await directECPAction(action, location: request.location, macs: macs) },
+            relay: { await WatchConnectivity.shared.relay(request) }
+        )
+    }
+
+    /// Notes a 403 from a query, so the next action skips direct HTTP.
+    static func noteRefused(deviceId: String) {
+        router.memory.markRestricted(deviceId, at: Date())
+    }
+}

@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Roam listens only while you hold or tap the mic button, so you can say commands like “Open Netflix” or “Search for comedies” to your Roku. Speech is recognized on this device.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Roam adds an image to your photo library only when you tap Save to photos on an attachment in your support conversation with the developer, for example saving a screenshot the developer sent you while helping troubleshoot your Roku setup.</string>
 	<key>CFBundleURLTypes</key>

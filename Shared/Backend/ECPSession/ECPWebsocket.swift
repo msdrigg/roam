@@ -93,13 +93,36 @@ actor ECPWebsocketClient {
     let endpoint: NWEndpoint
     let location: URL
     let macs: [String]
+    /// The TV's `software-version`, when known, which picks its auth key.
+    let firmware: String?
+    let model: String?
+    private let authUnsupportedHandler: @Sendable () -> Void
+    private var authOutcome: ECPAuthOutcome?
 
-    static let baseRequestId = 2
-    var requestId = 2
+    /// Keys to answer the auth challenge with, in order. The client stays on
+    /// the one that last worked and moves on only when the TV answers 601.
+    private var authKeys: [ECPAuthKey] = []
+    private var authKeyIndex = 0
+    /// Requests sent before the connection was ready. The framer writes
+    /// nothing until auth succeeds, so a 601 retry can send these again on
+    /// the next connection instead of failing them.
+    private var sentBeforeReady: [String: (message: ECPRequestMessage, timeout: TimeInterval?)] = [:]
+
+    /// One counter for the whole client, the auth request included, so ids
+    /// never repeat across reconnects.
+    var requestId = 1
 
     let connectionQueue: DispatchQueue = DispatchQueue.makeNetworkQueue()
 
-    init (location: URL, macs: [String] = [], websocketStateUpdated: @escaping ECPStateCallback = {_ in }, notificationHandler: @escaping ECPNotificationCallback = {_ in }) {
+    init (
+        location: URL,
+        macs: [String] = [],
+        firmware: String? = nil,
+        model: String? = nil,
+        websocketStateUpdated: @escaping ECPStateCallback = {_ in },
+        notificationHandler: @escaping ECPNotificationCallback = {_ in },
+        authUnsupportedHandler: @escaping @Sendable () -> Void = {}
+    ) {
         self.websocketStateUpdated = websocketStateUpdated
         self.notificationhandler = notificationHandler
         self.responseHandlers = [:]
@@ -107,8 +130,11 @@ actor ECPWebsocketClient {
 
         endpoint = NWEndpoint.url(location)
         self.location = location
-        connection = NWConnection(to: endpoint, using: NWParameters.ecp)
+        connection = NWConnection(to: endpoint, using: NWParameters.ecp(authKey: .builtIn))
         self.macs = macs
+        self.firmware = firmware
+        self.model = model
+        self.authUnsupportedHandler = authUnsupportedHandler
     }
 
     deinit {
@@ -237,6 +263,39 @@ actor ECPWebsocketClient {
         try await self.sendCommand(.setTexteditState(SetTexteditStateRequest(requestId: "", text: text, texteditId: texteditId)))
     }
 
+    public nonisolated func openSearch() async throws {
+        try await self.sendCommand(.search(SearchRequest(requestId: "")))
+    }
+
+    /// The open text field's id, nil when the TV reports none, and its text.
+    public nonisolated func queryTexteditState() async throws -> (id: String?, text: String?) {
+        let response = try await self.sendCommand(.queryTexteditState(TexteditStateQueryRequest(requestId: "")))
+        guard case .base(let base) = response, let data = base.contentData else {
+            throw ECPError.invalidResponse
+        }
+        let reply = try JSONDecoder().decode(TexteditStateQueryReply.self, from: data)
+        return (reply.openTexteditId, reply.texteditState.text)
+    }
+
+    /// The raw `query-active-app` XML.
+    public nonisolated func queryActiveApp() async throws -> String {
+        let response = try await self.sendCommand(.queryActiveApp(ActiveAppQueryRequest(requestId: "")))
+        guard case .base(let base) = response, let data = base.contentData else {
+            throw ECPError.invalidResponse
+        }
+        return String(bytes: data, encoding: .utf8) ?? ""
+    }
+
+    /// Returns the reply body, `<send-voice-events><status>OK</status>...`.
+    public nonisolated func sendVoiceEvents(sessionId: String, events: String) async throws -> String {
+        let response = try await self.sendCommand(
+            .requestVoiceService(VoiceServiceRequest(sessionId: sessionId, events: events, requestId: "")))
+        guard case .base(let base) = response, let data = base.contentData else {
+            return ""
+        }
+        return String(bytes: data, encoding: .utf8) ?? ""
+    }
+
 #if !WIDGET
     public nonisolated func getDeviceInfo() async throws -> DeviceInfo {
         let result = try await self.sendCommand(.queryDeviceInfo(QueryDeviceInfo(requestId: "")))
@@ -336,6 +395,15 @@ actor ECPWebsocketClient {
     }
 
     public func requestHeadphonesMode() async throws {
+        let localAddress = try await privateListeningAddress()
+        try await self.sendCommand(.configureAudio(ConfigureAudioRequest.headphonesMode(
+            hostIp: localAddress,
+            requestId: ""
+        )))
+    }
+
+    /// The IPv4 address of the interface this connection reaches the TV on.
+    public func privateListeningAddress() async throws -> String {
         // The local address comes from the connection's path, which a connection that is still
         // coming up (just after launch or a device switch) doesn't have yet.
         try await waitUntilConnected(timeout: .seconds(10))
@@ -357,11 +425,7 @@ actor ECPWebsocketClient {
         }
         let localAddress = localNWInterface.address.addressString
         Log.connection.notice("Got local address for PL request \(localAddress, privacy: .public)")
-
-        try await self.sendCommand(.configureAudio(ConfigureAudioRequest.headphonesMode(
-            hostIp: localAddress,
-            requestId: ""
-        )))
+        return localAddress
     }
 
     private func waitUntilConnected(timeout: Duration) async throws {
@@ -391,6 +455,13 @@ actor ECPWebsocketClient {
             Log.connection.notice("[TRAFFIC] OUT request \(message.requestId, privacy: .public): \(message.debugDescription, privacy: .public)")
         }
         self.responseHandlers[reqId] = completion
+        if connection.state != .ready {
+            sentBeforeReady[reqId] = (message, timeout)
+        }
+        transmit(message, timeout: timeout)
+    }
+
+    private func transmit(_ message: ECPRequestMessage, timeout: TimeInterval?) {
         let metadata = NWProtocolFramer.Message(ecpRequest: message)
         let context = NWConnection.ContentContext(
             identifier: "ecpMessage",
@@ -398,7 +469,8 @@ actor ECPWebsocketClient {
             metadata: [metadata]
         )
 
-        self.connection.send(
+        let sending = self.connection
+        sending.send(
             content: nil,
             contentContext: context,
             isComplete: true,
@@ -408,7 +480,7 @@ actor ECPWebsocketClient {
                 }
                 if let error {
                     Task {
-                        await self.handleError(error, requestId: message.requestId)
+                        await self.handleError(error, requestId: message.requestId, from: sending)
                     }
                 }
             })
@@ -471,8 +543,8 @@ actor ECPWebsocketClient {
         Log.connection.notice("Clearing handlers")
         let staleHandlers = self.responseHandlers
         self.responseHandlers = [:]
+        self.sentBeforeReady = [:]
         self.failedRequestIds = []
-        self.requestId = Self.baseRequestId
         for handler in staleHandlers.values {
             handler(.failure(.connectionFailed))
         }
@@ -517,8 +589,18 @@ actor ECPWebsocketClient {
             Log.connection.notice("Cancelling existing connection to restart")
             oldConnection.cancel()
         }
-        connection = NWConnection(to: endpoint, using: NWParameters.ecp)
+        ECPAuthKeyStore.shared.refreshIfStale()
+        if authKeyIndex >= authKeys.count {
+            authKeys = ECPAuthKeyStore.shared.candidates(firmware: firmware)
+            authKeyIndex = 0
+        }
         self.clearHandlers()
+        let outcome = ECPAuthOutcome()
+        authOutcome = outcome
+        connection = NWConnection(
+            to: endpoint,
+            using: NWParameters.ecp(authKey: authKeys[authKeyIndex], authRequestId: newRequestId(), outcome: outcome)
+        )
         Log.connection.notice("No longer in error b/c restarting")
         self.inError = false
         connection.pathUpdateHandler = { [weak self] path in
@@ -529,12 +611,13 @@ actor ECPWebsocketClient {
                 await self.pathDidChange(to: path)
             }
         }
+        let started = connection
         connection.stateUpdateHandler = { [weak self] state in
             guard let self else {
                 return
             }
             Task {
-                await self.stateDidChange(to: state)
+                await self.stateDidChange(to: state, from: started)
             }
         }
         connection.betterPathUpdateHandler = { [weak self] isAvailable in
@@ -560,7 +643,8 @@ actor ECPWebsocketClient {
     }
 
     private func listen() {
-        connection.receiveMessage { [weak self] (_, context, _, error) in
+        let listening = connection
+        listening.receiveMessage { [weak self] (_, context, _, error) in
             guard let self = self else {
                 Log.connection.info("Triggering receive message with no self. Dropping ws client...")
                 return
@@ -569,7 +653,7 @@ actor ECPWebsocketClient {
             if let error = error {
                 Log.connection.warning("Triggering receive message with error")
                 Task {
-                    await self.handleError(error)
+                    await self.handleError(error, from: listening)
                 }
                 return
             } else {
@@ -588,7 +672,15 @@ actor ECPWebsocketClient {
         }
     }
 
-    private func handleError(_ error: NWError, requestId: String? = nil) {
+    private func handleError(_ error: NWError, requestId: String? = nil, from failed: NWConnection? = nil) {
+        if let failed, failed !== connection {
+            Log.connection.notice("Ignoring error \(error, privacy: .public) from a replaced connection")
+            return
+        }
+        if retryWithNextAuthKey(after: error) {
+            return
+        }
+        noteAuthMethodUnsupported(after: error)
         Log.connection.notice("In error because getting req error")
         self.inError = true
         if let requestId {
@@ -650,9 +742,15 @@ actor ECPWebsocketClient {
         self.websocketStateUpdated(self.state)
     }
 
-    func stateDidChange(to state: NWConnection.State) {
+    func stateDidChange(to state: NWConnection.State, from changed: NWConnection) {
+        // A state queued before `start()` replaced the connection describes
+        // the old one, and acting on it would fail the new one.
+        guard changed === connection else {
+            return
+        }
         switch state {
         case .ready:
+            sentBeforeReady = [:]
             Log.connection.notice("No longer in error with state \(String(describing: state), privacy: .public)")
             self.reportStateChange(.connected)
             self.inError = false
@@ -668,6 +766,10 @@ actor ECPWebsocketClient {
                 self.cancel()
             }
         case .failed(let error):
+            if retryWithNextAuthKey(after: error) {
+                return
+            }
+            noteAuthMethodUnsupported(after: error)
             Log.connection.notice("In error with state \(String(describing: state), privacy: .public)")
             self.reportStateChange(.disconnected(.now))
             self.inError = true
@@ -684,6 +786,49 @@ actor ECPWebsocketClient {
         @unknown default:
             Log.connection.warning("Unknown state \(String(describing: state), privacy: .public)")
         }
+    }
+
+    /// On a 601, restarts with the next candidate key and asks for a fresh
+    /// key map. Returns false once every candidate has been refused, leaving
+    /// the next `start()` to begin again from a freshly loaded list.
+    private func retryWithNextAuthKey(after error: NWError) -> Bool {
+        guard error == WebsocketError.credentialsRejectedError, !isShutdown, authKeyIndex < authKeys.count else {
+            return false
+        }
+        ECPAuthKeyStore.shared.refreshAfterRejection()
+        let refused = authKeys[authKeyIndex].description
+        authKeyIndex += 1
+        guard authKeyIndex < authKeys.count else {
+            Log.connection.error("\(self.endpoint.debugDescription, privacy: .public) refused every auth key, last the \(refused, privacy: .public)")
+            return false
+        }
+        Log.connection.notice("\(self.endpoint.debugDescription, privacy: .public) refused the \(refused, privacy: .public); retrying with the \(self.authKeys[self.authKeyIndex].description, privacy: .public)")
+
+        let pending = sentBeforeReady.compactMap { id, entry in
+            responseHandlers.removeValue(forKey: id).map { (id, entry, $0) }
+        }
+        start()
+        for (id, entry, handler) in pending {
+            responseHandlers[id] = handler
+            sentBeforeReady[id] = entry
+            transmit(entry.message, timeout: entry.timeout)
+        }
+        return true
+    }
+
+    /// The TV refused sign-in without offering `client-id`. Reported once per
+    /// connection; the reporter limits backend reports to one per TV and
+    /// app version.
+    private func noteAuthMethodUnsupported(after error: NWError) {
+        guard error == WebsocketError.authMethodUnsupportedError, let outcome = authOutcome else {
+            return
+        }
+        authOutcome = nil
+        let methods = outcome.offeredMethods ?? []
+        Log.connection.error("\(self.endpoint.debugDescription, privacy: .public) refused sign-in and offers only \(methods, privacy: .public)")
+        ECPAuthMethodReporter.shared.reportOnce(
+            location: location.absoluteString, firmware: firmware, model: model, offeredMethods: methods)
+        authUnsupportedHandler()
     }
 
     func betterPath(isAvailable: Bool) {

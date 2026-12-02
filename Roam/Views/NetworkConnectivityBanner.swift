@@ -40,6 +40,14 @@ struct NetworkConnectivityBanner: View {
             }
     }
 
+    var authMethodUnsupported: Bool {
+        #if !os(watchOS)
+        !connectedForSure && self.ecpSessionState.authMethodUnsupported
+        #else
+        false
+        #endif
+    }
+
     var connectedForSure: Bool {
         #if !os(watchOS)
         self.ecpSessionState.status == .connected
@@ -73,6 +81,12 @@ struct NetworkConnectivityBanner: View {
         // -DataTesting) and the screenshot-mode launch (-ScreenshotTesting).
         if inUITestingContext() {
             EmptyView()
+        } else if authMethodUnsupported {
+            NotificationBanner(message: String(
+                localized: "This TV's software no longer accepts the sign-in method that third-party remote apps like Roam use, so Roam can't control it.",
+                comment: "Error banner when a Roku refuses Roam's sign-in and no longer offers the client-id method"
+            ), level: .error)
+            .padding(.bottom, 8)
         } else if !connectedForSure {
             if networkMonitor.networkConnection == .none {
                 NotificationBanner(message: String(

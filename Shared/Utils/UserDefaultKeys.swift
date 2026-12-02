@@ -17,6 +17,9 @@ enum UserDefaultKeys {
     static let macosKeysWindowHorizontal = "macosKeysWindowHorizontal"
     static let disablePastedUrlSuggestions = "disablePastedUrlSuggestions"
     static let deviceSortOrder = "deviceSortOrder"
+    /// Debug override for headphones mode: "auto", "mobile-sas" or "datagram".
+    static let privateListeningTransport = "privateListeningTransport"
+    static let mobileSASGuid = "mobileSASGuid"
 
     // Tips
     static let headphonesModeUsed = "headphonesModeUsed"

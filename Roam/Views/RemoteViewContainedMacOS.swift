@@ -105,6 +105,18 @@
             selectedDevice?.isTV == false
         }
 
+        private var voiceCommands: VoiceCommandController {
+            appDelegate.voiceCommands
+        }
+
+        private var hidesAppsForVoice: Bool {
+            showsVoiceCommands && voiceCommands.phase != .idle
+        }
+
+        private var showsVoiceCommands: Bool {
+            selectedDevice != nil && voiceCommands.isSupported
+        }
+
         private var networkMonitor: NetworkMonitor {
             appDelegate.networkMonitor
         }
@@ -334,6 +346,7 @@
                             "Creating ecp session with location \(String(describing: selectedDevice?.location), privacy: .public)"
                         )
                     ecpSessionState.setDevice(selectedDevice)
+                    appDelegate.voiceCommands.setDevice(selectedDevice)
                 }
                 .task(id: "\(headphonesModeEnabled),\(selectedDevice?.location ?? "--")") {
                     guard headphonesModeEnabled else {
@@ -460,6 +473,9 @@
 
                     Spacer(minLength: 12)
 
+                    if showsVoiceCommands {
+                        VoiceCommandButton(controller: voiceCommands, diameter: 26, showsTip: false)
+                    }
                     settingsToolbarButtons
                 }
                 .padding(.horizontal, 12)
@@ -485,6 +501,12 @@
         private var settingsNavigationToolbarContent: some ToolbarContent {
             ToolbarItem(id: "settings-flexible-space") {
                 Spacer()
+            }
+
+            ToolbarItem(id: "voice-command") {
+                if showsVoiceCommands {
+                    VoiceCommandButton(controller: voiceCommands, diameter: 26)
+                }
             }
 
             ToolbarItem(id: "settings") {
@@ -601,6 +623,11 @@
                 .padding(.horizontal, 24)
                 .padding(.bottom, 16)
             }
+            .overlay {
+                if showsVoiceCommands {
+                    VoiceCommandOverlay(controller: voiceCommands, bottomPadding: 12)
+                }
+            }
             .task {
                 // Once the keyboard tip is dismissed, allow the paste-to-play
                 // tip to appear afterwards so the two never overlap.
@@ -660,6 +687,9 @@
                         handleOpenApp: launchApp,
                     )
                     .matchedGeometryEffect(id: "appLinksBar", in: animation)
+                    // The voice card sits here; the apps step aside rather than show half-covered.
+                    .opacity(hidesAppsForVoice ? 0 : 1)
+                    .animation(.easeOut(duration: 0.2), value: hidesAppsForVoice)
                     .sensoryFeedback(SensoryFeedback.impact, trigger: buttonPressCount(.inputAV1))
                     .frame(maxWidth: .infinity)
                 }

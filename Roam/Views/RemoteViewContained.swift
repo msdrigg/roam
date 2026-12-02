@@ -82,6 +82,26 @@
             headphonesMode.isEnabled(for: selectedDevice?.id)
         }
 
+        private var voiceCommands: VoiceCommandController {
+            appDelegate.voiceCommands
+        }
+
+        private var hidesAppsForVoice: Bool {
+            showsVoiceCommands && voiceCommands.phase != .idle
+        }
+
+        private var showsVoiceCommands: Bool {
+            isActive && selectedDevice != nil && voiceCommands.isSupported
+        }
+
+        private var showsHeaderMic: Bool {
+            #if os(iOS)
+                showsVoiceCommands && UIDevice.current.userInterfaceIdiom != .phone
+            #else
+                showsVoiceCommands
+            #endif
+        }
+
         // Only the active page presents the error, so neighbor pages in the
         // pager don't stack duplicate alerts.
         private var headphonesError: Binding<Error?> {
@@ -338,6 +358,7 @@
             } else {
                 self.ecpSessionState.setDevice(nil)
             }
+            voiceCommands.setDevice(selectedDevice)
         }
 
         // Neighbor pages load their icons after a pause, so a swipe that
@@ -529,6 +550,10 @@
                     deviceTitleHeader
 
                     Spacer()
+
+                    if showsVoiceCommands {
+                        VoiceCommandButton(controller: voiceCommands, diameter: 44)
+                    }
                 }
                 .padding(.bottom, 14)
             }
@@ -868,8 +893,15 @@
                         Spacer()
                     }
 
+                    // iPhone keeps the mic in the pager's bottom bar, in thumb reach.
                     deviceTitleHeader
+                        .padding(.horizontal, showsHeaderMic ? 52 : 0)
                         .frame(maxWidth: .infinity)
+                        .overlay(alignment: .trailing) {
+                            if showsHeaderMic {
+                                VoiceCommandButton(controller: voiceCommands, diameter: 44)
+                            }
+                        }
                     // In portrait, the trailing Spacer separates the device name
                     // from the body's TopBar. In landscape there's no headroom for
                     // it - keeping it competes with `horizontalBody`'s internal
@@ -995,6 +1027,12 @@
                         handleRemoteSizeChange(size)
                     }
             }
+            // Over the app row, which voice replaces, so the d-pad and buttons stay usable.
+            .overlay {
+                if showsVoiceCommands {
+                    VoiceCommandOverlay(controller: voiceCommands)
+                }
+            }
             #if os(iOS)
                 // The keyboard never resizes the remote. Only the entry
                 // follows it, from the keyboard's frame notifications.
@@ -1102,6 +1140,9 @@
                         handleOpenApp: launchApp
                     )
                     .matchedGeometryEffect(id: "appLinksBar", in: animation)
+                    // The voice card sits here; the apps step aside rather than show half-covered.
+                    .opacity(hidesAppsForVoice ? 0 : 1)
+                    .animation(.easeOut(duration: 0.2), value: hidesAppsForVoice)
                     .allowsHitTesting(isActive)
                     #if !os(visionOS)
                         .sensoryFeedback(
@@ -1146,6 +1187,9 @@
                             handleOpenApp: launchApp
                         )
                         .matchedGeometryEffect(id: "appLinksBar", in: animation)
+                        // The voice card sits here; the apps step aside rather than show half-covered.
+                        .opacity(hidesAppsForVoice ? 0 : 1)
+                        .animation(.easeOut(duration: 0.2), value: hidesAppsForVoice)
                         .allowsHitTesting(isActive)
                         .sensoryFeedback(
                             SensoryFeedback.impact, trigger: buttonPressCount(.inputAV1))
@@ -1190,6 +1234,9 @@
                             handleOpenApp: launchApp
                         )
                         .matchedGeometryEffect(id: "appLinksBar", in: animation)
+                        // The voice card sits here; the apps step aside rather than show half-covered.
+                        .opacity(hidesAppsForVoice ? 0 : 1)
+                        .animation(.easeOut(duration: 0.2), value: hidesAppsForVoice)
                         .allowsHitTesting(isActive)
                         #if !os(visionOS)
                             .sensoryFeedback(

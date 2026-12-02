@@ -38,6 +38,8 @@ final class ECPMonitor {
     var status: ECPWebsocketState = .disconnected(.distantPast)
     var textEditStatus: TextEditStatus = .off
     var ecpClient: ECPWebsocketClient?
+    /// The selected TV refused sign-in and no longer offers `client-id`.
+    var authMethodUnsupported = false
 
     // Incremented on every client switch. Callbacks capture the value they
     // were created under and no-op once it moves on.
@@ -65,6 +67,7 @@ final class ECPMonitor {
         }
 
         generation += 1
+        if authMethodUnsupported { authMethodUnsupported = false }
         reconnectTask?.cancel()
         reconnectTask = nil
         let oldEcpClient = self.ecpClient
@@ -85,6 +88,8 @@ final class ECPMonitor {
         let ecpClient = ECPWebsocketClient(
             location: url,
             macs: device.macs(),
+            firmware: device.softwareVersion,
+            model: device.modelNumber ?? device.friendlyModelName,
             websocketStateUpdated: {[weak self] state in
                 Log.connection.notice("Getting new ws state \(state.debugDescription, privacy: .public)")
                 DispatchQueue.main.async {
@@ -94,6 +99,12 @@ final class ECPMonitor {
             notificationHandler: {[weak self] notification in
                 DispatchQueue.main.async {
                     self?.handleNotification(notification, generation: generation)
+                }
+            },
+            authUnsupportedHandler: {[weak self] in
+                DispatchQueue.main.async {
+                    guard let self, generation == self.generation else { return }
+                    self.authMethodUnsupported = true
                 }
             }
         )
@@ -121,6 +132,7 @@ final class ECPMonitor {
         status = state
         switch state {
         case .connected:
+            if authMethodUnsupported { authMethodUnsupported = false }
             reconnectTask?.cancel()
             reconnectTask = nil
         case .disconnected:

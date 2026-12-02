@@ -118,6 +118,8 @@ public enum Log {
     public static let userInteraction = DualLogger("UserInteraction")
     // Used for view-tree evaluation and main-thread stack depth (see `RenderTrace`)
     public static let rendering = DualLogger("Rendering")
+    // Used for voice commands: capture, recognition, interpretation and execution
+    public static let voice = DualLogger("Voice")
 
     public static func getLogSubsystem() -> String {
         return Bundle.main.bundleIdentifier ?? "com.msdrigg.roam"

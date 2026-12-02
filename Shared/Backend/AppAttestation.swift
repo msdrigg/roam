@@ -20,11 +20,14 @@ private let attestableBundleIDs: Set<String> = [
 /// Apple warns has real CPU cost. This list has to match `requires_proof` in
 /// the backend's `auth.rs`, or a signed request meets a server that ignores the
 /// signature and an unsigned one meets a server that demands it.
+/// `/v3/ecp/auth-keys` is signed because it returns a secret, not because it
+/// writes anything.
 private let proofRequiredPaths: Set<String> = [
     "/v2/new-message",
     "/new-message",
     "/v2/upload-diagnostics",
     "/new-apns",
+    "/v3/ecp/auth-keys",
 ]
 
 private func requiresProof(_ path: String) -> Bool {
@@ -114,6 +117,7 @@ public enum BackendAuthError: Error, LocalizedError {
     case missingKey
     case missingReceipt
     case attestationUnavailable(String)
+    case notAttested
     case badResponse
 
     public var errorDescription: String? {
@@ -129,6 +133,8 @@ public enum BackendAuthError: Error, LocalizedError {
             return "No App Store receipt is available to authenticate with"
         case let .attestationUnavailable(reason):
             return "App Attest is unavailable and this platform has no fallback: \(reason)"
+        case .notAttested:
+            return "This request needs an attested session and this device has only an unattested one"
         case .badResponse:
             return "The backend returned an unexpected response"
         }
@@ -230,10 +236,28 @@ public actor BackendAuth {
     /// Sends `request` with a credential attached, refreshing once if the
     /// backend says the session is no longer good.
     public func authorizedData(for request: URLRequest) async throws -> (Data, URLResponse) {
+        try await send(request, using: .shared, requireAttested: false)
+    }
+
+    /// Like `authorizedData`, for routes only an attested session may call.
+    /// An unattested session fails here without sending, and `urlSession`
+    /// lets the caller supply a pinned session.
+    func attestedData(for request: URLRequest, using urlSession: URLSession) async throws
+        -> (Data, URLResponse)
+    {
+        try await send(request, using: urlSession, requireAttested: true)
+    }
+
+    private func send(_ request: URLRequest, using urlSession: URLSession, requireAttested: Bool)
+        async throws -> (Data, URLResponse)
+    {
         for attempt in 0...1 {
             let session = try await currentSession()
+            if requireAttested, !session.attested {
+                throw BackendAuthError.notAttested
+            }
             let signed = try await sign(request, with: session)
-            let (data, response) = try await URLSession.shared.data(for: signed)
+            let (data, response) = try await urlSession.data(for: signed)
 
             if let http = response as? HTTPURLResponse, http.statusCode == 401, attempt == 0 {
                 Log.backend.notice("Backend rejected the session; re-authenticating once")

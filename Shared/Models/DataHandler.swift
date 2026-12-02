@@ -1637,7 +1637,8 @@ extension RoamDataHandler {
                             guard let locationURL = URL(string: location) else {
                                 throw APIError.badURLError(location)
                             }
-                            ecpClient = ECPWebsocketClient(location: locationURL)
+                            ecpClient = ECPWebsocketClient(
+                                location: locationURL, firmware: device.softwareVersion)
                             await ecpClient.start()
                         } catch {
                             Log.data.warning(
@@ -2104,7 +2105,14 @@ protocol RefreshClient: Sendable {
         }
 
         func getDeviceApps() async throws -> [AppLink] {
-            return try await fetchDeviceApps(location: location)
+            do {
+                return try await fetchDeviceApps(location: location)
+            } catch let error as APIError where error.isControlBlockedByDevice {
+                // Limited mode refuses `query/apps`; remember it so remote
+                // actions go straight to the phone relay.
+                WatchECPRelay.noteRefused(deviceId: id)
+                throw error
+            }
         }
 
         func getDeviceAppIcon(_ appId: String) async throws -> Data {

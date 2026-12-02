@@ -114,6 +114,7 @@ struct CustomKeyboardShortcut: Identifiable, Codable, Equatable {
             .chatWithDeveloper: KeyboardShortcut(KeyEquivalent("j"), modifiers: .command),
             .showRoam: KeyboardShortcut(KeyEquivalent("r"), modifiers: [.command, .control, .shift]),
             .addDevice: KeyboardShortcut(KeyEquivalent("n"), modifiers: [.command]),
+            .voiceCommand: KeyboardShortcut(.space, modifiers: [.command, .shift]),
         ]
         #endif
 
@@ -187,6 +188,7 @@ struct CustomKeyboardShortcut: Identifiable, Codable, Equatable {
         case cut = "Cut"
         case showRoam = "Show Roam"
         case addDevice = "Add Device"
+        case voiceCommand = "Voice Command"
 
         var defaultsKey: String {
             return "keyboard-shortcut-\(rawValue)"
@@ -196,7 +198,7 @@ struct CustomKeyboardShortcut: Identifiable, Codable, Equatable {
             Self.allCases
             #if !os(macOS)
                 .filter({ key in
-                    key != .showRoam
+                    key != .showRoam && key != .voiceCommand
                 })
             #endif
         }
@@ -226,6 +228,7 @@ struct CustomKeyboardShortcut: Identifiable, Codable, Equatable {
             .copy: String(localized: "Copy", comment: "Keyboard shortcut to copy"),
             .showRoam: String(localized: "Show Roam", comment: "Keyboard shortcut to show the Roam app"),
             .addDevice: String(localized: "Add Device", comment: "Keyboard shortcut to show the Roam app"),
+            .voiceCommand: String(localized: "Voice Command", comment: "Keyboard shortcut to start or stop a voice command"),
         ]
 
         public var description: String {
@@ -258,7 +261,7 @@ struct CustomKeyboardShortcut: Identifiable, Codable, Equatable {
                 return .up
             case .down:
                 return .down
-            case .keyboardShortcuts, .paste, .chatWithDeveloper, .cut, .copy, .showRoam, .addDevice:
+            case .keyboardShortcuts, .paste, .chatWithDeveloper, .cut, .copy, .showRoam, .addDevice, .voiceCommand:
                 return nil
             case .options:
                 return .options
@@ -536,6 +539,7 @@ struct AllCustomKeyboardShortcuts: DynamicProperty {
     @KeyboardShortcutStorage(.rewind) private var rewindShortcut
     @KeyboardShortcutStorage(.showRoam) private var showRoamShortcut
     @KeyboardShortcutStorage(.addDevice) private var addDeviceShortcut
+    @KeyboardShortcutStorage(.voiceCommand) private var voiceCommandShortcut
 
     var wrappedValue: [CustomKeyboardShortcut] {
         [
@@ -563,6 +567,7 @@ struct AllCustomKeyboardShortcuts: DynamicProperty {
             cutShortcut,
             showRoamShortcut,
             addDeviceShortcut,
+            voiceCommandShortcut,
         ]
             .compactMap { $0 }
     }
@@ -595,6 +600,7 @@ struct AllCustomKeyboardShortcuts: DynamicProperty {
                     copyShortcut,
                     showRoamShortcut,
                     addDeviceShortcut,
+                    voiceCommandShortcut,
                 ].compactMap { $0 }
             },
             set: { newShortcuts in
@@ -624,6 +630,7 @@ struct AllCustomKeyboardShortcuts: DynamicProperty {
                     case .copy: copyShortcut = shortcut
                     case .showRoam: showRoamShortcut = shortcut
                     case .addDevice: addDeviceShortcut = shortcut
+                    case .voiceCommand: voiceCommandShortcut = shortcut
                     }
                 }
             }

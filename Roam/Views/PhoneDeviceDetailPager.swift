@@ -435,6 +435,13 @@ struct PhoneDeviceDetailPager: View {
             }
         }
         ToolbarSpacer(.flexible, placement: .bottomBar)
+        if appDelegate.voiceCommands.isSupported {
+            ToolbarItem(placement: .bottomBar) {
+                VoiceCommandButton(controller: appDelegate.voiceCommands)
+            }
+            .sharedBackgroundVisibility(.hidden)
+            ToolbarSpacer(.flexible, placement: .bottomBar)
+        }
         if !usesSidebar, pagerDeviceIds.count > 1, !toolbarIsVertical {
             ToolbarItem(placement: .bottomBar) {
                 pageDots

@@ -9,6 +9,23 @@ struct ButtonGridView: View {
     @Environment(\.layoutDirection) var layoutDirection
 
     @State var buttonPresses: [RemoteButton: Int] = [:]
+    @State private var errorMessage: String?
+
+    private func press(_ button: RemoteButton) {
+        incrementButtonPressCount(button)
+        Task {
+            do {
+                try await clickButton(button: button, device: device)
+            } catch {
+                Log.userInteraction.error(
+                    "Error pressing button \(String(describing: button), privacy: .public): \(error, privacy: .public)"
+                )
+                if let message = userVisibleRemoteErrorMessage(error) {
+                    errorMessage = message
+                }
+            }
+        }
+    }
     func buttonPressCount(_ key: RemoteButton) -> Int {
         buttonPresses[key] ?? 0
     }
@@ -25,16 +42,7 @@ struct ButtonGridView: View {
                         if let button {
                             if button == .power {
                                 Button(action: {
-                                    incrementButtonPressCount(button)
-                                    Task {
-                                        do {
-                                            try await clickButton(button: button, device: device)
-                                        } catch {
-                                            Log.userInteraction.error(
-                                                "Error pressing button \(String(describing: button), privacy: .public): \(error, privacy: .public)"
-                                            )
-                                        }
-                                    }
+                                    press(button)
                                 }, label: {
                                     button.label
                                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -48,10 +56,7 @@ struct ButtonGridView: View {
                                 .symbolEffect(.bounce, value: buttonPressCount(button))
                             } else if [.up, .down, .left, .right, .select].contains(button) {
                                 Button(action: {
-                                    incrementButtonPressCount(button)
-                                    Task {
-                                        try? await clickButton(button: button, device: device)
-                                    }
+                                    press(button)
                                 }, label: {
                                     button.label
                                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -62,10 +67,7 @@ struct ButtonGridView: View {
                                     .symbolEffect(.bounce, value: buttonPressCount(button))
                             } else {
                                 Button(action: {
-                                    incrementButtonPressCount(button)
-                                    Task {
-                                        try? await clickButton(button: button, device: device)
-                                    }
+                                    press(button)
                                 }, label: {
                                     button.label
                                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -90,5 +92,11 @@ struct ButtonGridView: View {
         .labelStyle(.iconOnly)
         .environment(\.layoutDirection, .leftToRight)
         .customAccentColorTint()
+        .alert(
+            Text("Couldn't control the TV", comment: "Title of the watch alert when a remote command could not be delivered"),
+            isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } }),
+            actions: {},
+            message: { Text(errorMessage ?? "") }
+        )
     }
 }

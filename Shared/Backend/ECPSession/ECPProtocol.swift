@@ -30,6 +30,14 @@ extension NWProtocolFramer.Message {
     }
 }
 
+/// Framer option carrying the `ECPAuthKey` for this connection, chosen by
+/// `ECPWebsocketClient` before the connection starts.
+let ecpAuthKeyOption = "ecp_auth_key"
+/// The request id the auth request takes from the client's running counter.
+let ecpAuthRequestIdOption = "ecp_auth_request_id"
+/// An `ECPAuthOutcome` the framer reports the offered auth methods into.
+let ecpAuthOutcomeOption = "ecp_auth_outcome"
+
 let globalECPRefreshInterval: TimeInterval = 10
 let globalECPRequestTimeout: Int = 5
 
@@ -59,8 +67,20 @@ final class ECPProtocol: NWProtocolFramerImplementation {
     var state: WebsocketState = .waitingForUpgrade
     var partialheader: Data = Data()
     var nextHeader: WebsocketHeader?
+    var authKey: ECPAuthKey = .builtIn
+    var authRequestId = "1"
+    var authOutcome: ECPAuthOutcome?
+    var offeredMethods: [String]?
 
     func start(framer: NWProtocolFramer.Instance) -> NWProtocolFramer.StartResult {
+        if let key = framer.options[ecpAuthKeyOption] as? ECPAuthKey {
+            self.authKey = key
+        }
+        if let id = framer.options[ecpAuthRequestIdOption] as? String {
+            self.authRequestId = id
+        }
+        self.authOutcome = framer.options[ecpAuthOutcomeOption] as? ECPAuthOutcome
+
         // Generate a random Sec-WebSocket-Key
         var randomBytes = [UInt8](repeating: 0, count: 16)
         _ = SecRandomCopyBytes(kSecRandomDefault, randomBytes.count, &randomBytes)
@@ -216,15 +236,26 @@ final class ECPProtocol: NWProtocolFramerImplementation {
             self.state = .stopped
         case (.waitingForAuthChallenge, .text(let data)):
             let authChallenge = try self.decoder.decode(AuthChallenge.self, from: data)
-            self.sendJson(framer: framer, json: AuthVerifyRequest(challenge: authChallenge.challenge))
+            self.offeredMethods = authChallenge.methods
+            self.authOutcome?.record(offeredMethods: authChallenge.methods)
+            Log.connection.notice("Answering auth challenge offering \(authChallenge.methods ?? [], privacy: .public) with the \(self.authKey.description, privacy: .public)")
+            self.sendJson(framer: framer, json: AuthVerifyRequest(
+                challenge: authChallenge.challenge,
+                key: self.authKey,
+                requestId: self.authRequestId,
+                clientName: ECPClientName.current
+            ))
             self.state = .waitingForAuthResponse
             self.needProgressBy = self.needProgressBy.addingTimeInterval(0.2)
         case (.waitingForAuthResponse, .text(let data)):
             Log.connection.notice("Getting data \(data, privacy: .public) while waiting for auth response")
             let response: BaseResponse = try self.decoder.decode(BaseResponse.self, from: data)
             if !response.isSuccess {
-                Log.connection.warning("Failed to authenticate with response status \(response.status, privacy: .public)")
-                throw WebsocketError.authFailure
+                Log.connection.warning("Failed to authenticate with response status \(response.status, privacy: .public) using the \(self.authKey.description, privacy: .public)")
+                if !ECPAuthOutcome.offersClientID(self.offeredMethods) {
+                    throw WebsocketError.authMethodUnsupported
+                }
+                throw response.status == "601" ? WebsocketError.credentialsRejected : WebsocketError.authFailure
             } else {
                 Log.connection.notice("Successfully authed!")
             }
@@ -275,7 +306,7 @@ final class ECPProtocol: NWProtocolFramerImplementation {
             Log.connection.error("Unable to get ecpRequest from message")
             return
         }
-        guard !invalidRequestIds.contains(request.requestId) else {
+        guard request.requestId != self.authRequestId else {
             Log.connection.error("Sending request with invalid id \(request.requestId, privacy: .public)")
             return
         }
@@ -395,13 +426,24 @@ enum WebsocketError: Equatable, CustomDebugStringConvertible, Error {
     case badWebsocketFrame(String)
     case timeout
     case authFailure
+    /// Status 601, "Invalid Credentials": the TV refused this auth key.
+    case credentialsRejected
     case ioFailure(NWError)
+
+    /// What `credentialsRejected` surfaces as on the connection, so the client
+    /// can tell a refused key from any other failure.
+    static let credentialsRejectedError = NWError.posix(.EAUTH)
+    /// Auth failed and the TV did not offer `client-id`, the only method Roam has.
+    case authMethodUnsupported
+    static let authMethodUnsupportedError = NWError.posix(.EPROTONOSUPPORT)
 
     var debugDescription: String {
         switch self {
         case .badUpgrade: return "BadUpgrade"
         case .badWebsocketFrame(let reason): return "BadWebsocketFrame (\(reason))"
         case .authFailure: return "AuthFailure"
+        case .credentialsRejected: return "CredentialsRejected"
+        case .authMethodUnsupported: return "AuthMethodUnsupported"
         case .timeout: return "Timeout"
         case .ioFailure(let error): return "IO (\(error.debugDescription))"
         }
@@ -410,6 +452,8 @@ enum WebsocketError: Equatable, CustomDebugStringConvertible, Error {
     var nwError: NWError{
         switch self {
         case .ioFailure(let error): return error
+        case .credentialsRejected: return Self.credentialsRejectedError
+        case .authMethodUnsupported: return Self.authMethodUnsupportedError
         case .authFailure, .badUpgrade, .badWebsocketFrame: return NWError.posix(.EPROTO)
         case .timeout: return NWError.posix(.ETIME)
         }
@@ -564,60 +608,39 @@ enum WebsocketMessage: CustomDebugStringConvertible {
     }
 }
 
-private let invalidRequestIds = ["1"]
-
 private struct AuthChallenge: Codable {
     let challenge: String
+    /// `param-methods`, absent on older firmware.
+    let methods: [String]?
 }
 
-private struct AuthVerifyRequest: Encodable {
+struct AuthVerifyRequest: Encodable {
     let microphoneSampleRates: String = "1600"
     let response: String
-    let requestId: String = "1"
-    let clientFriendlyName: String = "Wireless Speaker"
+    let requestId: String
+    let clientFriendlyName: String
     let request: String = "authenticate"
     let hasMicrophone: String = "false"
 
-    static let KEY = "95E610D0-7C29-44EF-FB0F-97F1FCE4C297"
-
-    private static func charTransform(_ var1: UInt8, _ var2: UInt8) -> UInt8 {
-        var var3: UInt8
-        if var1 >= UInt8(ascii: "0"), var1 <= UInt8(ascii: "9") {
-            var3 = var1 - UInt8(ascii: "0")
-        } else if var1 >= UInt8(ascii: "A"), var1 <= UInt8(ascii: "F") {
-            var3 = var1 - UInt8(ascii: "A") + 10
-        } else {
-            return var1
-        }
-
-        var var2 = (15 - var3 + var2) & 15
-        if var2 < 10 {
-            var2 += UInt8(ascii: "0")
-        } else {
-            var2 = var2 + UInt8(ascii: "A") - 10
-        }
-
-        return var2
+    init(challenge: String, key: ECPAuthKey, requestId: String, clientName: String) {
+        response = Self.response(challenge: challenge, seed: key.seed)
+        self.requestId = requestId
+        self.clientFriendlyName = clientName
     }
 
-    init(challenge: String) {
-        let authKeySeed = Data(Self.KEY.utf8.map { Self.charTransform($0, 9) })
-
-        func createAuthKey(_ s: String) -> String {
-            var digest = [UInt8](repeating: 0, count: Int(CC_SHA1_DIGEST_LENGTH))
-            let data = s.data(using: .utf8)! + authKeySeed
-            data.withUnsafeBytes {
-                _ = CC_SHA1($0.baseAddress, CC_LONG(data.count), &digest)
-            }
-            let base64String = Data(digest).base64EncodedString()
-            return base64String
+    /// `base64(SHA1(utf8(challenge) + seed))`
+    static func response(challenge: String, seed: Data) -> String {
+        var digest = [UInt8](repeating: 0, count: Int(CC_SHA1_DIGEST_LENGTH))
+        let data = Data(challenge.utf8) + seed
+        data.withUnsafeBytes {
+            _ = CC_SHA1($0.baseAddress, CC_LONG(data.count), &digest)
         }
-        response = createAuthKey(challenge)
+        return Data(digest).base64EncodedString()
     }
 }
 
 extension NWParameters {
-    public static var ecp: NWParameters {
+    static func ecp(authKey: ECPAuthKey, authRequestId: String = "1", outcome: ECPAuthOutcome? = nil) -> NWParameters {
         let tcpOptions = NWProtocolTCP.Options()
         tcpOptions.connectionDropTime = globalECPRequestTimeout
         tcpOptions.connectionTimeout = globalECPRequestTimeout
@@ -630,6 +653,11 @@ extension NWParameters {
         let params = NWParameters(tls: nil, tcp: tcpOptions)
 
         let ecpOptions = NWProtocolFramer.Options(definition: ECPProtocol.definition)
+        ecpOptions[ecpAuthKeyOption] = authKey
+        ecpOptions[ecpAuthRequestIdOption] = authRequestId
+        if let outcome {
+            ecpOptions[ecpAuthOutcomeOption] = outcome
+        }
 
         params.defaultProtocolStack.applicationProtocols.insert(ecpOptions, at: 0)
 

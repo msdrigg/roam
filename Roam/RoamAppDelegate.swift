@@ -10,14 +10,17 @@ final class RoamAppDelegate: NSObject, NSApplicationDelegate, UNUserNotification
     @Published var navigationPath: NavigationManager
     @Published var ecpMonitor: ECPMonitor
     @Published var networkMonitor: NetworkMonitor
+    let voiceCommands: VoiceCommandController
 
     var delegates: [String: AnyObject] = [:]
 
     @MainActor
     override init() {
         self.navigationPath = NavigationManager()
-        self.ecpMonitor = ECPMonitor()
+        let ecpMonitor = ECPMonitor()
+        self.ecpMonitor = ecpMonitor
         self.networkMonitor = NetworkMonitor()
+        self.voiceCommands = VoiceCommandController(monitor: ecpMonitor)
         super.init()
         networkMonitor.appDelegate = self
         UNUserNotificationCenter.current().delegate = self
@@ -306,6 +309,7 @@ private enum ActivationPolicyCoalescer {
         let discoveryCoordinator: DiscoveryCoordinator
         let timedMute: TimedMuteController
         let headphonesMode = HeadphonesModeController()
+        let voiceCommands: VoiceCommandController
 
         override init() {
             self.navigationPath = NavigationManager()
@@ -315,7 +319,12 @@ private enum ActivationPolicyCoalescer {
             self.discoveryCoordinator = DiscoveryCoordinator()
             let timedMute = TimedMuteController(driver: .live(ecpMonitor: ecpMonitor))
             self.timedMute = timedMute
+            let voiceCommands = VoiceCommandController(monitor: ecpMonitor)
+            self.voiceCommands = voiceCommands
             super.init()
+            let headphonesMode = headphonesMode
+            voiceCommands.isPrivateListeningActive = { headphonesMode.deviceId != nil }
+            voiceCommands.stopPrivateListening = { headphonesMode.stop() }
             UNUserNotificationCenter.current().delegate = self
             #if os(iOS)
             TimedMuteActivityBridge.unmute = { await timedMute.handleNotificationResponse() }
@@ -434,6 +443,11 @@ private enum ActivationPolicyCoalescer {
 
             self.networkMonitor.startMonitoring()
             self.timedMute.resumeIfNeeded()
+            #if os(iOS)
+            // Activates the session at launch, so a relayed watch action that
+            // woke the app in the background finds a delegate to answer it.
+            _ = WatchConnectivity.shared
+            #endif
             let hasSentFirstMessage = UserDefaults.standard.bool(forKey: UserDefaultKeys.hasSentFirstMessage)
             if hasSentFirstMessage {
                 UserDefaults.standard.setValue(Date.now.timeIntervalSince1970, forKey: UserDefaultKeys.lastApnsRequestTime)

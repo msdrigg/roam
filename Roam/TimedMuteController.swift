@@ -614,7 +614,8 @@ extension TimedMuteController.Driver {
         guard let url = URL(string: location) else {
             throw URLError(.badURL)
         }
-        try await ECPWebsocketClient(location: url).oneOff { session in
+        let firmware = ecpMonitor.ecpClient.flatMap { $0.location.absoluteString == location ? $0.firmware : nil }
+        try await ECPWebsocketClient(location: url, firmware: firmware).oneOff { session in
             try await session.pressButton(.mute)
         }
     }

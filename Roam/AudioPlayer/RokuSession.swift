@@ -23,7 +23,7 @@ enum HeadphonesModeError: Error, LocalizedError {
     }
 }
 
-func listenContinually(ecpSession: ECPWebsocketClient, location: String, rtcpPort: UInt16?) async throws {
+func listenDatagram(ecpSession: ECPWebsocketClient, location: String, rtcpPort: UInt16?) async throws {
     do {
         try await withThrowingDiscardingTaskGroup { taskGroup in
             Log.headphones.notice("Starting headphones mode")
@@ -688,7 +688,7 @@ actor RTPSession {
     #if !os(macOS)
         /// AudioPlayer only stops the engine when the headphones go away, which would leave the
         /// network running and the toggle on with nothing playing.
-        private static func waitForHeadphonesRemoved() async throws {
+        static func waitForHeadphonesRemoved() async throws {
             let notifications = NotificationCenter.default.notifications(named: AVAudioSession.routeChangeNotification)
             for await notification in notifications {
                 let reason = (notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt)

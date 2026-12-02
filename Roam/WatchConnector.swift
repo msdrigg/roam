@@ -29,6 +29,24 @@
             transferCurrentDevices(session)
         }
 
+        func session(
+            _ session: WCSession,
+            didReceiveMessage message: [String: Any],
+            replyHandler: @escaping ([String: Any]) -> Void
+        ) {
+            nonisolated(unsafe) let replyHandler = replyHandler
+            guard let request = ECPRelayMessage.decode(message) else {
+                Log.watch.notice("WCSession got message from watch to \(message, privacy: .public). Sending devices")
+                transferCurrentDevices(session)
+                replyHandler([:])
+                return
+            }
+            Task {
+                let result = await PhoneECPRelay.shared.perform(request)
+                replyHandler(ECPRelayMessage.encodeReply(result))
+            }
+        }
+
         private func transferCurrentDevices(_ session: WCSession) {
             Task {
                 guard let dataHandler = try? await RoamDataHandler.sharedChecked() else {
@@ -128,6 +146,84 @@
             Task {
                 await RoamDataHandler.shared.resetWatchData()
             }
+        }
+    }
+
+    /// Runs actions the watch relays because the TV refused its plain HTTP ECP.
+    ///
+    /// The message may wake the app in the background, so each action holds a
+    /// background task and is bounded well inside the reply timeout. The client
+    /// stays up briefly so a run of presses reuses one authenticated session.
+    actor PhoneECPRelay {
+        static let shared = PhoneECPRelay()
+        private static let actionTimeout: TimeInterval = 6
+        private static let idleLifetime: Duration = .seconds(30)
+
+        private var client: ECPWebsocketClient?
+        private var idleShutdown: Task<Void, Never>?
+
+        func perform(_ request: ECPRelayRequest) async -> Result<Void, ECPRelayFailure> {
+            let assertion = await MainActor.run { QRunInBackgroundAssertion(name: "roam-watch-relay") }
+            defer { Task { @MainActor in assertion.release() } }
+
+            let device = await (try? RoamDataHandler.sharedChecked())?.requestDevice(id: request.deviceId)
+            guard let url = URL(string: device?.location ?? request.location) else {
+                return .failure(.noBox)
+            }
+            let client = await client(for: url, device: device)
+            scheduleIdleShutdown()
+            do {
+                try await withTimeout(delay: Self.actionTimeout) {
+                    switch request.action {
+                    case let .keypress(key):
+                        if key == RemoteButton.power.apiValue {
+                            try await client.pressButton(.power)
+                        } else {
+                            try await client.sendCommand(.keyPress(KeyPressRequest(key: key, requestId: "")))
+                        }
+                    case let .launch(appId):
+                        try await client.launchApp(appId)
+                    }
+                }
+                Log.watch.notice("Ran a relayed watch action on \(url.absoluteString, privacy: .public)")
+                return .success(())
+            } catch {
+                Log.watch.error("Relayed watch action failed on \(url.absoluteString, privacy: .public): \(error, privacy: .public)")
+                await self.client?.shutdown()
+                self.client = nil
+                return .failure(.needsReconnect)
+            }
+        }
+
+        private func client(for url: URL, device: Device?) async -> ECPWebsocketClient {
+            if let client, client.location == url {
+                return client
+            }
+            let old = client
+            let fresh = ECPWebsocketClient(
+                location: url,
+                macs: device?.macs() ?? [],
+                firmware: device?.softwareVersion,
+                model: device?.modelNumber ?? device?.friendlyModelName
+            )
+            client = fresh
+            await old?.shutdown()
+            await fresh.start()
+            return fresh
+        }
+
+        private func scheduleIdleShutdown() {
+            idleShutdown?.cancel()
+            idleShutdown = Task {
+                try? await Task.sleep(for: Self.idleLifetime)
+                guard !Task.isCancelled else { return }
+                await self.shutdownIdleClient()
+            }
+        }
+
+        private func shutdownIdleClient() async {
+            await client?.shutdown()
+            client = nil
         }
     }
 #endif

@@ -165,6 +165,7 @@ struct RoamApp: App {
             appInfoCommand
             pasteboardCommand
             addDeviceCommand
+            voiceCommand
             refreshMessagesCommand
             windowCommands
             helpCommand
@@ -356,6 +357,19 @@ struct RoamApp: App {
                         appDelegate.navigationPath.showAddDevice = true
                     }
                     .customKeyboardShortcut(.addDevice)
+                }
+            }
+        }
+
+        @CommandsBuilder
+        private var voiceCommand: some Commands {
+            if appDelegate.navigationPath.focusedWindow == .remote, appDelegate.voiceCommands.isSupported {
+                CommandGroup(after: .pasteboard) {
+                    Divider()
+                    Button("Voice Command", systemImage: "mic") {
+                        appDelegate.voiceCommands.toggle()
+                    }
+                    .customKeyboardShortcut(.voiceCommand)
                 }
             }
         }
