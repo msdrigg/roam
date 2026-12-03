@@ -20,7 +20,10 @@ struct DeviceActionsModifier: ViewModifier {
         content
         #if !os(macOS)
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                Button(role: .destructive) {
+                // No destructive role: SwiftUI deletes a destructive swipe's row
+                // on tap, before the alert confirms, and UIKit then raises an
+                // invalid item count because the device is still in the list.
+                Button {
                     showDeleteConfirmation = true
                 } label: {
                     Label(
@@ -28,6 +31,7 @@ struct DeviceActionsModifier: ViewModifier {
                         systemImage: "trash"
                     )
                 }
+                .tint(.red)
 
                 Button {
                     onEdit()

@@ -422,6 +422,14 @@ On iOS 27 the device card's delete `confirmationDialog` is drawn in place of its
 
 **Fix:** the delete confirmation is an alert, so the card's context menu never changes shape while it is open.";
 
+const DEVICE_SWIPE_DELETE_CONFIRMATION_REPLY: &str = ":ninja: **Auto-review: `SIGABRT` - a device row deleted by its swipe action before the delete was confirmed**
+
+`EXC_CRASH (10)` / `SIGABRT (6)` from an uncaught `NSInternalInconsistencyException` (\"invalid number of items in section 0 ... (0 inserted, 1 deleted)\"), raised by `-[UICollectionView _Bug_Detected_In_Client_Of_UICollectionView_Invalid_Number_Of_Items_In_Section:]` under `UICollectionViewListCoordinatorBase.destructiveAction`.
+
+The device list's Delete swipe button had the destructive role. SwiftUI animates a destructive swipe's row out the moment it is tapped, but that button only opened the delete confirmation alert, so the device was still in the list and UIKit's item count no longer added up.
+
+**Fix:** the swipe Delete button is tinted red instead of carrying the destructive role, so the row stays until the alert's Delete removes the device.";
+
 const LOCAL_NETWORK_CANCEL_RACE_REPLY: &str = ":ninja: **Auto-review: `SIGSEGV` - the Bonjour browser was cancelled before it was started**
 
 `EXC_BAD_ACCESS (1)` / `SIGSEGV (11)` on the near-null address `0x54` inside `nw_browser_cancel`, attributed to the local network permission check. Not the `0x8BADF00D` stall that `local-network-cancel-watchdog` describes, which carries a termination reason.
@@ -638,6 +646,23 @@ pub static RULES: &[CrashRule] = &[
         all_of: &["scrollToFirstSignificantAction", "out-of-bounds section"],
         none_of: &[],
         reply: DEVICE_MENU_DELETE_CONFIRMATION_REPLY,
+    },
+    CrashRule {
+        id: "device-swipe-delete-confirmation",
+        title: "SIGABRT from a device row removed by a destructive swipe before the delete was confirmed",
+        fixed_in: Some("1.66"),
+        environmental: false,
+        exception_type: Some(10),
+        signal: Some(6),
+        termination_code: None,
+        min_thermal_level: None,
+        max_app_cpu_percent: None,
+        all_of: &[
+            "Invalid_Number_Of_Items_In_Section",
+            "UICollectionViewListCoordinatorBase.destructiveAction",
+        ],
+        none_of: &[],
+        reply: DEVICE_SWIPE_DELETE_CONFIRMATION_REPLY,
     },
     CrashRule {
         id: "ssdp-socket-double-close",
@@ -1356,6 +1381,52 @@ In-process backtrace of the faulting thread (1)
             assert_ne!(
                 match_rule(report, &facts).map(|m| m.rule.id),
                 Some("device-menu-delete-confirmation")
+            );
+        }
+    }
+
+    // Trimmed from the 1.63 iPad15,3 report (thread 1576054062493737020).
+    const DEVICE_SWIPE_DELETE_CONFIRMATION_REPORT: &str = r#"
+Crash 1 (version 1.0.0)
+Diagnosis: EXC_CRASH (10) / code 0 / SIGABRT (6)
+Metadata:
+  appVersion: 1.63
+  deviceType: iPad15,3
+  exceptionCode: 0
+  exceptionType: 10
+  osVersion: iPhone OS 26.6 (23G71)
+  signal: 6
+Thread 0 (attributed - this is the thread that crashed):
+  11  UIKitCore                    +0xe3b520    -[UICollectionView _Bug_Detected_In_Client_Of_UICollectionView_Invalid_Number_Of_Items_In_Section:] samples=1
+  17  SwiftUI                      +0x9d31f0    closure #1 in UICollectionViewListCoordinatorBase.destructiveAction samples=1
+  25  UIKitCore                    +0x1781c94   -[UIContextualAction executeHandlerWithView:completionHandler:] samples=1
+In-process backtrace of the faulting thread (1)
+  Uncaught exception NSInternalInconsistencyException: Invalid update: invalid number of items in section 0. The number of items contained in an existing section after the update (1) must be equal to the number of items contained in that section before the update (1), plus or minus the number of items inserted or deleted from that section (0 inserted, 1 deleted)
+"#;
+
+    #[test]
+    fn matches_the_device_swipe_delete_confirmation() {
+        let facts = CrashFacts::from_report(DEVICE_SWIPE_DELETE_CONFIRMATION_REPORT);
+        let matched =
+            match_rule(DEVICE_SWIPE_DELETE_CONFIRMATION_REPORT, &facts).expect("a rule matches");
+        assert_eq!(matched.rule.id, "device-swipe-delete-confirmation");
+        assert_eq!(matched.status, FixStatus::Fixed);
+
+        for report in [
+            SETTINGS_DEVICE_LIST_DIFF_REPORT,
+            DEVICE_MENU_DELETE_CONFIRMATION_REPORT,
+            AUDIO_PLAYER_EXCEPTION_REPORT,
+            AUDIO_PLAYER_TIME_EXCEPTION_REPORT,
+            DEAD10CC_REPORT,
+            GUARD_REPORT,
+            WATCHDOG_REPORT,
+            THERMAL_REPORT,
+            STACK_OVERFLOW_REPORT,
+        ] {
+            let facts = CrashFacts::from_report(report);
+            assert_ne!(
+                match_rule(report, &facts).map(|m| m.rule.id),
+                Some("device-swipe-delete-confirmation")
             );
         }
     }
