@@ -29,7 +29,7 @@ public enum KeypressResult {
 }
 
 @discardableResult
-private func powerToggleDeviceStateless(location: String, macs: [String]) async -> KeypressResult {
+private func powerToggleDeviceStateless(location: String, macs: [String], wake: Bool) async -> KeypressResult {
     Log.connection.notice("Toggling power for device \(location, privacy: .public)")
 
     // Attempt checking the device power mode
@@ -40,7 +40,9 @@ private func powerToggleDeviceStateless(location: String, macs: [String]) async 
         rawKey: RemoteButton.power.apiValue!,
         timeout: 1.1
     )
-    if toggleResult != .sent {
+    if toggleResult != .sent && !wake {
+        return toggleResult
+    } else if toggleResult != .sent {
         let interfaces = await allAddressedInterfaces().filter{ iface in
             return (iface.flags & UInt32(IFF_UP) != 0) && (iface.flags & UInt32(IFF_RUNNING) != 0) && iface.nwInterface != nil
         }
@@ -68,10 +70,12 @@ private func powerToggleDeviceStateless(location: String, macs: [String]) async 
     }
 }
 
-public func sendKeyToDeviceRawNotRecommended(location: String, key: String, macs: [String]) async -> KeypressResult {
+/// `wake: false` skips the Wake-on-LAN fallback, so a power press that reached
+/// nothing reports `.failed` rather than `.sent`.
+public func sendKeyToDeviceRawNotRecommended(location: String, key: String, macs: [String], wake: Bool = true) async -> KeypressResult {
     if key == RemoteButton.power.apiValue {
         Log.connection.notice("Toggling power on device \(location, privacy: .public) with mac \(String(describing: macs), privacy: .public)")
-        return await powerToggleDeviceStateless(location: location, macs: macs)
+        return await powerToggleDeviceStateless(location: location, macs: macs, wake: wake)
     } else {
         Log.connection.notice("Sending key to device \(key, privacy: .public)")
         return await internalSendKeyToDevice(location: location, rawKey: key)
@@ -107,7 +111,14 @@ private func internalSendKeyToDevice(location: String, rawKey: String, timeout: 
 func directECPAction(_ action: ECPRelayAction, location: String, macs: [String]) async -> ECPDirectResult {
     switch action {
     case let .keypress(key):
-        switch await sendKeyToDeviceRawNotRecommended(location: location, key: key, macs: macs) {
+        // watchOS only allows the UDP broadcast during an audio session (TN3135),
+        // so the watch app leaves Wake-on-LAN to the phone relay.
+        #if os(watchOS) && !WIDGET
+        let wake = false
+        #else
+        let wake = true
+        #endif
+        switch await sendKeyToDeviceRawNotRecommended(location: location, key: key, macs: macs, wake: wake) {
         case .sent: return .sent
         case .controlBlockedByDevice: return .refused
         case .failed: return .failed

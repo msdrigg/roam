@@ -81,15 +81,19 @@ enum ECPRelayMessage {
     }
 }
 
-/// Remembers, per device, when it last refused direct control with a 403.
+/// Remembers, per device, when it last refused direct control with a 403, and
+/// when the watch last could not reach it while the phone could.
 /// `UserDefaults` is thread-safe but not marked `Sendable` in this SDK.
 struct ECPRestrictionMemory: Sendable {
     /// How long a refusal is trusted before the watch tries direct HTTP again,
     /// in case the user changed the TV's setting back.
     static let reprobeInterval: TimeInterval = 15 * 60
+    /// Shorter, since the watch's Wi-Fi comes back as soon as the wrist is raised.
+    static let unreachableReprobeInterval: TimeInterval = 2 * 60
 
     nonisolated(unsafe) let defaults: UserDefaults
     var prefix = "ecp-restricted-since:"
+    var unreachablePrefix = "ecp-unreachable-since:"
 
     func restrictedSince(_ deviceId: String) -> Date? {
         defaults.object(forKey: prefix + deviceId) as? Date
@@ -99,8 +103,17 @@ struct ECPRestrictionMemory: Sendable {
         defaults.set(date, forKey: prefix + deviceId)
     }
 
+    func unreachableSince(_ deviceId: String) -> Date? {
+        defaults.object(forKey: unreachablePrefix + deviceId) as? Date
+    }
+
+    func markUnreachable(_ deviceId: String, at date: Date) {
+        defaults.set(date, forKey: unreachablePrefix + deviceId)
+    }
+
     func clear(_ deviceId: String) {
         defaults.removeObject(forKey: prefix + deviceId)
+        defaults.removeObject(forKey: unreachablePrefix + deviceId)
     }
 }
 
@@ -119,16 +132,22 @@ enum ECPRouteOutcome: Equatable, Sendable {
 }
 
 /// Decides, for one action, whether the watch talks to the TV directly or
-/// through the phone.
+/// through the phone. The phone is used when the TV refuses plain HTTP (403)
+/// and when the watch cannot reach the TV at all, since the watch is often on
+/// the phone's Bluetooth link rather than the TV's network.
 struct ECPWatchRouter: Sendable {
     let memory: ECPRestrictionMemory
     var now: @Sendable () -> Date = { Date() }
 
-    func prefersRelay(_ deviceId: String) -> Bool {
-        guard let since = memory.restrictedSince(deviceId) else {
-            return false
-        }
+    func isRestricted(_ deviceId: String) -> Bool {
+        guard let since = memory.restrictedSince(deviceId) else { return false }
         return now().timeIntervalSince(since) < ECPRestrictionMemory.reprobeInterval
+    }
+
+    func prefersRelay(_ deviceId: String) -> Bool {
+        if isRestricted(deviceId) { return true }
+        guard let since = memory.unreachableSince(deviceId) else { return false }
+        return now().timeIntervalSince(since) < ECPRestrictionMemory.unreachableReprobeInterval
     }
 
     func perform(
@@ -137,44 +156,59 @@ struct ECPWatchRouter: Sendable {
         relay: @Sendable () async -> Result<Void, ECPRelayFailure>
     ) async -> ECPRouteOutcome {
         let skippedDirect = prefersRelay(deviceId)
+        var refused = isRestricted(deviceId)
+        var unreachable = false
         if !skippedDirect {
             switch await direct() {
             case .sent:
                 memory.clear(deviceId)
                 return .sent
             case .failed:
-                return .failed
+                unreachable = true
             case .refused:
+                refused = true
                 memory.markRestricted(deviceId, at: now())
             }
         }
 
         switch await relay() {
         case .success:
+            if unreachable {
+                memory.markUnreachable(deviceId, at: now())
+            }
             return .sent
         case let .failure(failure):
             // Like Roku's own app, try HTTP when the phone cannot help. Only
-            // worth it if this action has not already been refused.
+            // worth it if this action has not already been tried.
             if skippedDirect {
                 switch await direct() {
                 case .sent:
                     memory.clear(deviceId)
                     return .sent
                 case .refused:
+                    refused = true
                     memory.markRestricted(deviceId, at: now())
                 case .failed:
                     break
                 }
             }
-            return .relayFailed(failure)
+            return refused ? .relayFailed(failure) : .failed
         }
     }
 }
 
 /// The device map the phone sends the watch, keyed by device id. The watch can
 /// only create a device it has never seen when `udn` is present.
+///
+/// Every value stays a string, because watch builds that predate a field cast
+/// the whole map to `[String: [String: String]]` and drop it if one is not.
+/// `apps` is a JSON array of `[id, name, type]` triples from the phone's cache,
+/// for when the watch cannot reach the TV to ask itself.
 enum WatchDeviceSync {
-    static func entry(_ device: Device) -> [String: String] {
+    /// WatchConnectivity messages are capped near 64 KB across every device.
+    static let maxApps = 60
+
+    static func entry(_ device: Device, apps: [AppLink] = []) -> [String: String] {
         var entry = ["location": device.location, "name": device.name, "udn": device.udn]
         if let serial = device.serial {
             entry["serial"] = serial
@@ -182,11 +216,40 @@ enum WatchDeviceSync {
         if let hiddenAt = device.hiddenAt?.ISO8601Format() {
             entry["hiddenAt"] = hiddenAt
         }
+        if let encoded = encodeApps(apps) {
+            entry["apps"] = encoded
+        }
         return entry
     }
 
-    static func map(_ devices: [Device]) -> [String: [String: String]] {
-        Dictionary(devices.map { ($0.id, entry($0)) }, uniquingKeysWith: { first, _ in first })
+    static func map(_ devices: [Device], apps: [String: [AppLink]] = [:]) -> [String: [String: String]] {
+        Dictionary(
+            devices.map { ($0.id, entry($0, apps: apps[$0.id] ?? [])) },
+            uniquingKeysWith: { first, _ in first }
+        )
+    }
+
+    static func encodeApps(_ apps: [AppLink]) -> String? {
+        guard !apps.isEmpty else { return nil }
+        let triples = apps.prefix(maxApps).map { [$0.id, $0.name, $0.type] }
+        guard let data = try? JSONEncoder().encode(triples) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    /// Nil when the entry carries no apps. Icon hashes the watch already has
+    /// for an app are kept.
+    static func decodeApps(_ fields: [String: String], deviceId: String, existing: [AppLink]) -> [AppLink]? {
+        guard let data = fields["apps"]?.data(using: .utf8),
+            let triples = try? JSONDecoder().decode([[String]].self, from: data)
+        else { return nil }
+        let icons = Dictionary(existing.map { ($0.id, $0.iconHash) }, uniquingKeysWith: { first, _ in first })
+        return triples.compactMap { triple in
+            guard triple.count == 3 else { return nil }
+            return AppLink(
+                name: triple[1], deviceId: deviceId, id: triple[0], type: triple[2],
+                iconHash: icons[triple[0]] ?? nil
+            )
+        }
     }
 }
 

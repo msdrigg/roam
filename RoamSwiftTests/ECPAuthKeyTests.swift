@@ -232,6 +232,38 @@ private final class RouteScript: @unchecked Sendable {
     }
 }
 
+struct WatchDeviceSyncTests {
+    private func device() -> Device {
+        Device(name: "TV", location: "http://10.0.0.2:8060/", udn: "udn-1", serial: nil)
+    }
+
+    @Test func appsRoundTripAndKeepWatchIcons() {
+        let apps = [
+            AppLink(name: "Netflix", deviceId: "udn-1", id: "12", type: "appl", iconHash: "phone-hash"),
+            AppLink(name: "\"Quoted\" & ünïcode", deviceId: "udn-1", id: "13", type: "appl"),
+        ]
+        let entry = WatchDeviceSync.entry(device(), apps: apps)
+        let existing = [AppLink(name: "Netflix", deviceId: "udn-1", id: "12", type: "appl", iconHash: "watch-hash")]
+        let decoded = WatchDeviceSync.decodeApps(entry, deviceId: "udn-1", existing: existing)
+        #expect(decoded?.map(\.id) == ["12", "13"])
+        #expect(decoded?.map(\.name) == ["Netflix", "\"Quoted\" & ünïcode"])
+        #expect(decoded?.first?.iconHash == "watch-hash")
+        #expect(decoded?.last?.iconHash == nil)
+    }
+
+    @Test func anEntryWithoutAppsDecodesToNil() {
+        let entry = WatchDeviceSync.entry(device())
+        #expect(entry["apps"] == nil)
+        #expect(WatchDeviceSync.decodeApps(entry, deviceId: "udn-1", existing: []) == nil)
+    }
+
+    @Test func theListIsCapped() {
+        let apps = (0..<200).map { AppLink(name: "App \($0)", deviceId: "udn-1", id: "\($0)", type: "appl") }
+        let entry = WatchDeviceSync.entry(device(), apps: apps)
+        #expect(WatchDeviceSync.decodeApps(entry, deviceId: "udn-1", existing: [])?.count == WatchDeviceSync.maxApps)
+    }
+}
+
 struct ECPWatchRouterTests {
     private func router(at date: Date = Date(timeIntervalSince1970: 1_000_000)) -> ECPWatchRouter {
         let defaults = UserDefaults(suiteName: "ecp-router-tests-\(UUID().uuidString)")!
@@ -261,12 +293,26 @@ struct ECPWatchRouterTests {
         #expect(next.directCalls == 0, "a known-restricted TV skips the doomed HTTP attempt")
     }
 
-    @Test func anOtherFailureDoesNotUseTheRelay() async {
-        let router = router()
+    @Test func anUnreachableTVFallsThroughToTheRelayForAWhile() async {
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        let router = router(at: start)
         let script = RouteScript(direct: [.failed], relay: .success(()))
+        #expect(await run(router, script) == .sent)
+        #expect(script.relayCalls == 1)
+        #expect(router.prefersRelay("tv"))
+        #expect(!router.isRestricted("tv"), "unreachable is not the same as limited")
+
+        let later = self.router(at: start.addingTimeInterval(ECPRestrictionMemory.unreachableReprobeInterval + 1))
+        let next = ECPWatchRouter(memory: router.memory, now: later.now)
+        #expect(!next.prefersRelay("tv"))
+    }
+
+    @Test func unreachableEverywhereIsAPlainFailure() async {
+        let router = router()
+        let script = RouteScript(direct: [.failed], relay: .failure(.phoneUnreachable))
         #expect(await run(router, script) == .failed)
-        #expect(script.relayCalls == 0)
-        #expect(!router.prefersRelay("tv"))
+        #expect(script.directCalls == 1)
+        #expect(!router.prefersRelay("tv"), "nothing worked, so the next press tries the TV first")
     }
 
     @Test func restrictedAndPhoneUnreachableIsReported() async {

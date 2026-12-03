@@ -86,12 +86,13 @@
 
                 let deviceIds = await dataHandler.requestDeviceList()
                 let devices = await dataHandler.requestAllDevices(deviceIds)
-                await transferDevices(session, devices: devices)
+                let apps = await dataHandler.watchSyncApps(for: devices)
+                await transferDevices(session, devices: devices, apps: apps)
             }
         }
 
         @MainActor
-        func transferDevices(_ session: WCSession, devices: [Device]) {
+        func transferDevices(_ session: WCSession, devices: [Device], apps: [String: [AppLink]] = [:]) {
             let tuple = "\(session.activationState == .activated)-\(session.isPaired)-\(session.isWatchAppInstalled)-\(session.isReachable)"
             Log.watch
                 .notice("WCSession with activated-paired-installed-reachable \(tuple, privacy: .public) trying to send devices \(devices.map(\.name), privacy: .public)")
@@ -102,7 +103,7 @@
                 }
                 let sendTimeout = Date(timeIntervalSinceNow: 60 * 60 * 24 * 7)
                 let sending = devices.filter { $0.lastSentToWatch ?? Date.distantPast < sendTimeout }
-                let deviceMap = WatchDeviceSync.map(sending)
+                let deviceMap = WatchDeviceSync.map(sending, apps: apps)
                 let transferingDevices = sending.map(\.id)
                 let completeDeviceMap = deviceMap
                 if completeDeviceMap.isEmpty {
@@ -117,7 +118,7 @@
                 do {
                     try session.updateApplicationContext(completeDeviceMap)
                 } catch {
-                    Log.watch.error("Error transfering app context \(completeDeviceMap, privacy: .public)")
+                    Log.watch.error("Error transfering app context for \(transferingDevices, privacy: .public): \(error, privacy: .public)")
                 }
 
                 session.sendMessage(completeDeviceMap, replyHandler: { @Sendable reply in
@@ -131,7 +132,7 @@
                     }
                     Log.watch.notice("Successfully sent devices to watch with reply \(reply, privacy: .public)")
                 }, errorHandler: { @Sendable error in
-                    Log.watch.error("Error sending message \(completeDeviceMap, privacy: .public). \(error, privacy: .public)")
+                    Log.watch.error("Error sending devices \(transferingDevices, privacy: .public) to the watch: \(error, privacy: .public)")
                 })
 
                 session.transferUserInfo(deviceMap)
@@ -170,6 +171,15 @@
         }
     }
 
+    extension RoamDataHandler {
+        func watchSyncApps(for devices: [Device]) -> [String: [AppLink]] {
+            Dictionary(
+                devices.map { ($0.id, requestDeviceApps(deviceId: $0.id)) },
+                uniquingKeysWith: { first, _ in first }
+            )
+        }
+    }
+
     /// Scans for TVs on the watch's behalf. The message may wake the app in the
     /// background, so the scan holds a background task and stays short.
     enum PhoneWatchDiscovery {
@@ -194,7 +204,7 @@
             for device in devices {
                 await dataHandler.sentToWatch(deviceId: device.id)
             }
-            return WatchDeviceSync.map(devices)
+            return WatchDeviceSync.map(devices, apps: await dataHandler.watchSyncApps(for: devices))
         }
     }
 

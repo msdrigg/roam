@@ -207,7 +207,8 @@ struct RemoteRoot: View {
     @MainActor
     private func transferDevicesToWatch(_ deviceIds: [String]) async {
         let devices = await RoamDataHandler.shared.requestAllDevices(deviceIds)
-        WatchConnectivity.shared.transferDevices(WCSession.default, devices: devices)
+        let apps = await RoamDataHandler.shared.watchSyncApps(for: devices)
+        WatchConnectivity.shared.transferDevices(WCSession.default, devices: devices, apps: apps)
     }
 #endif
 }

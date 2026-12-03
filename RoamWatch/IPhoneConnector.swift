@@ -18,7 +18,7 @@ final class WatchConnectivity: NSObject, WCSessionDelegate, Sendable {
     }
 
     func session(_: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
-        Log.watch.notice("Got application context from iphone \(applicationContext, privacy: .public)")
+        Log.watch.notice("Got application context from iphone for \(Array(applicationContext.keys), privacy: .public)")
         handleAddDevices(applicationContext)
     }
 
@@ -27,14 +27,14 @@ final class WatchConnectivity: NSObject, WCSessionDelegate, Sendable {
         didReceiveMessage message: [String: Any],
         replyHandler: @escaping ([String: Any]) -> Void
     ) {
-        Log.watch.notice("Got message from iphone \(message, privacy: .public)")
+        Log.watch.notice("Got message from iphone for \(Array(message.keys), privacy: .public)")
         handleAddDevices(message)
 
         replyHandler([:])
     }
 
     func session(_: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
-        Log.watch.notice("Got user info from iphone \(userInfo, privacy: .public)")
+        Log.watch.notice("Got user info from iphone for \(Array(userInfo.keys), privacy: .public)")
         handleAddDevices(userInfo)
     }
 
@@ -65,7 +65,7 @@ final class WatchConnectivity: NSObject, WCSessionDelegate, Sendable {
     /// user deleted on the watch stay deleted.
     @MainActor @discardableResult
     func addDevices(_ deviceMap: [String: [String: String]], restoreDeleted: Bool = false) async -> Int {
-        Log.watch.notice("Trying to add devices \(deviceMap, privacy: .public)")
+        Log.watch.notice("Trying to add devices \(deviceMap.mapValues { $0["location"] ?? "" }, privacy: .public)")
         // Delivery returns before these writes finish, and a suspension while
         // one holds the app-group flock is a 0xdead10cc kill. One
         // expiring-activity assertion covers the whole batch, since each parks
@@ -78,6 +78,7 @@ final class WatchConnectivity: NSObject, WCSessionDelegate, Sendable {
             guard let location = fields["location"] else { continue }
             let hiddenAt = fields["hiddenAt"].flatMap { ISO8601DateFormatter().date(from: $0) }
             if var existingDevice = await dataHandler.requestDevice(id: id) {
+                await applySyncedApps(fields, deviceId: id)
                 let name = fields["name"] ?? existingDevice.name
                 // Each write reloads every observer, and the phone repeats the
                 // same map over three channels.
@@ -103,9 +104,30 @@ final class WatchConnectivity: NSObject, WCSessionDelegate, Sendable {
                 serial: fields["serial"],
                 hidden: hiddenAt != nil
             )
-            if newId != nil { added += 1 }
+            if let newId {
+                added += 1
+                await applySyncedApps(fields, deviceId: newId)
+            }
         }
         return added
+    }
+
+    /// Takes the phone's app list when it differs from the watch's, which is
+    /// empty whenever the watch has never reached the TV itself.
+    @MainActor
+    private func applySyncedApps(_ fields: [String: String], deviceId: String) async {
+        let dataHandler = RoamDataHandler.shared
+        let existing = await dataHandler.requestDeviceApps(deviceId: deviceId)
+        guard let apps = WatchDeviceSync.decodeApps(fields, deviceId: deviceId, existing: existing),
+            !apps.isEmpty,
+            apps.map(\.id) != existing.map(\.id) || apps.map(\.name) != existing.map(\.name)
+        else { return }
+        Log.watch.notice("Taking \(apps.count, privacy: .public) apps for \(deviceId, privacy: .public) from the phone")
+        do {
+            try await dataHandler.setDeviceApps(deviceId: deviceId, apps: apps)
+        } catch {
+            Log.watch.error("Failed to save apps from the phone for \(deviceId, privacy: .public): \(error, privacy: .public)")
+        }
     }
 
     func session(_ session: WCSession, activationDidCompleteWith _: WCSessionActivationState, error: (any Error)?) {

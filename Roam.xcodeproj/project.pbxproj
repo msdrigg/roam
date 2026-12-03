@@ -39,7 +39,6 @@
 		0D3F7DA07B00A983502CD356 /* sas-programme-2024.bin in Resources */ = {isa = PBXBuildFile; fileRef = C75D44957B066B615A4D4E34 /* sas-programme-2024.bin */; };
 		9EB83A0396741A3F3947C50A /* MobileSASTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4BACC5B34C8C44787D87E9D /* MobileSASTests.swift */; };
 		06B68047CAF2DA6AF3F767ED /* ECPRelay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80D2DED49845449029EF809D /* ECPRelay.swift */; };
-		F953A1677760FABD92EE5505 /* ECPRelay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80D2DED49845449029EF809D /* ECPRelay.swift */; };
 		4D0878BC939DCCBE593B2745 /* ECPRelay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80D2DED49845449029EF809D /* ECPRelay.swift */; };
 		54590CE245D4EB0A49B400D3 /* ECPRelay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80D2DED49845449029EF809D /* ECPRelay.swift */; };
 		1F664E58FEF0D7AC51A0A816 /* ECPAuthKeyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB5F8EF10ACC86177C726222 /* ECPAuthKeyTests.swift */; };
@@ -1974,7 +1973,6 @@
 				A0C1CE53E606FD031178255B /* VoiceCommandTests.swift in Sources */,
 				A0C1CE0000000000000000C8 /* WifiRemoteTests.swift in Sources */,
 				9EB83A0396741A3F3947C50A /* MobileSASTests.swift in Sources */,
-				F953A1677760FABD92EE5505 /* ECPRelay.swift in Sources */,
 				1F664E58FEF0D7AC51A0A816 /* ECPAuthKeyTests.swift in Sources */,
 				E1A861DC30C349CDB41F2ED5 /* ECPAuthKeys.swift in Sources */,
 				AF7CD4D985FD73DC1DE0F7C3 /* TimedMuteControllerTests.swift in Sources */,
