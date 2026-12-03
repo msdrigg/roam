@@ -7,6 +7,7 @@ struct ButtonGridView: View {
     let controls: [[RemoteButton?]]
 
     @Environment(\.layoutDirection) var layoutDirection
+    @EnvironmentObject private var appDelegate: RoamWatchAppDelegate
 
     @State var buttonPresses: [RemoteButton: Int] = [:]
     @State private var errorMessage: String?
@@ -20,7 +21,9 @@ struct ButtonGridView: View {
                 Log.userInteraction.error(
                     "Error pressing button \(String(describing: button), privacy: .public): \(error, privacy: .public)"
                 )
-                if let message = userVisibleRemoteErrorMessage(error) {
+                if remoteErrorIsControlRestriction(error), let device {
+                    appDelegate.controlRestriction.helpDevice = device
+                } else if let message = userVisibleRemoteErrorMessage(error) {
                     errorMessage = message
                 }
             }

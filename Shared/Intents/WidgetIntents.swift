@@ -361,6 +361,15 @@ public func userVisibleRemoteErrorMessage(_ error: any Error) -> String? {
     }
 }
 
+/// True when the TV refused direct control and changing its network access
+/// setting would let the watch through.
+public func remoteErrorIsControlRestriction(_ error: any Error) -> Bool {
+    switch error as? IntentError {
+    case .relayPhoneUnreachable, .deviceControlBlocked: true
+    default: false
+    }
+}
+
 private enum IntentError: Swift.Error, CustomLocalizedStringResourceConvertible {
     case noSavedDevices
     case deviceNotConnectable

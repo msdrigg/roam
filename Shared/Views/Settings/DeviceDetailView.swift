@@ -368,16 +368,15 @@ struct DeviceDetailView: View {
         Log.userInteraction.notice("Deleting \("device", privacy: .public)")
         let deviceId = deviceId
         Task {
-            // Don't block the dismiss waiting for save
-            DispatchQueue.main.async {
-                dismiss()
-            }
             do {
+                // Popping first would update the list underneath mid-animation.
+                // The delete is a local database write, so the wait is short.
                 try await RoamDataHandler.shared.deleteDevice(id: deviceId)
 
                 Log.userInteraction.notice(
                     "Deleted device with id \(String(describing: deviceId), privacy: .public)"
                 )
+                dismiss()
             } catch {
                 Log.userInteraction.error(
                     "Error deleting device \(error, privacy: .public)")

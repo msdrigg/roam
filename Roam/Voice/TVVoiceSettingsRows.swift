@@ -19,8 +19,7 @@ struct TVVoiceSettingsRows: View {
         URL(string: location)?.host()
     }
 
-    /// `sudo networksetup -setadditionalroutes "Wi-Fi" `, each byte XORed with
-    /// 0x5A so the command is not a string in the binary.
+    /// `sudo networksetup -setadditionalroutes "Wi-Fi" `
     private static let maskedCommand: [UInt8] = [
         41, 47, 62, 53, 122, 52, 63, 46, 45, 53, 40, 49, 41, 63, 46, 47, 42, 122, 119, 41, 63, 46, 59, 62, 62, 51, 46,
         51, 53, 52, 59, 54, 40, 53, 47, 46, 63, 41, 122, 120, 13, 51, 119, 28, 51, 120, 122,

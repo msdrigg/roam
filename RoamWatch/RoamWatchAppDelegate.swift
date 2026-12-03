@@ -7,6 +7,7 @@ final class RoamWatchAppDelegate: NSObject, ObservableObject {
     @Published var navigationPath: NavigationManager
     @Published var networkMonitor: NetworkMonitor
     let privateListening = WatchPrivateListening()
+    let controlRestriction = WatchControlRestriction()
 
     override init() {
         self.navigationPath = NavigationManager()

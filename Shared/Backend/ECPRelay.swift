@@ -1,4 +1,5 @@
 import Foundation
+import Network
 
 /// A remote action the watch can hand to the phone.
 ///
@@ -166,6 +167,192 @@ struct ECPWatchRouter: Sendable {
                 }
             }
             return .relayFailed(failure)
+        }
+    }
+}
+
+/// The device map the phone sends the watch, keyed by device id. The watch can
+/// only create a device it has never seen when `udn` is present.
+enum WatchDeviceSync {
+    static func entry(_ device: Device) -> [String: String] {
+        var entry = ["location": device.location, "name": device.name, "udn": device.udn]
+        if let serial = device.serial {
+            entry["serial"] = serial
+        }
+        if let hiddenAt = device.hiddenAt?.ISO8601Format() {
+            entry["hiddenAt"] = hiddenAt
+        }
+        return entry
+    }
+
+    static func map(_ devices: [Device]) -> [String: [String: String]] {
+        Dictionary(devices.map { ($0.id, entry($0)) }, uniquingKeysWith: { first, _ in first })
+    }
+}
+
+/// Asks the phone to scan its network for TVs, since the watch cannot send the
+/// SSDP multicast itself. The reply is a `WatchDeviceSync` map of every device
+/// the phone knows once the scan ends.
+enum WatchDiscoveryMessage {
+    static let marker = "discoverDevices"
+    /// Well inside the WatchConnectivity reply window.
+    static let scanDuration: TimeInterval = 6
+
+    static func request() -> [String: Any] {
+        [marker: 1]
+    }
+
+    static func isRequest(_ message: [String: Any]) -> Bool {
+        message[marker] != nil
+    }
+}
+
+/// Devices the user deleted on the watch, so a phone sync does not bring them back.
+enum WatchDeletedDevices {
+    private static let key = "watch-deleted-device-ids"
+
+    static func contains(_ id: String) -> Bool {
+        UserDefaults.standard.stringArray(forKey: key)?.contains(id) ?? false
+    }
+
+    static func remember(_ id: String) {
+        var ids = UserDefaults.standard.stringArray(forKey: key) ?? []
+        guard !ids.contains(id) else { return }
+        ids.append(id)
+        UserDefaults.standard.set(ids, forKey: key)
+    }
+
+    static func forget(_ id: String) {
+        let ids = (UserDefaults.standard.stringArray(forKey: key) ?? []).filter { $0 != id }
+        UserDefaults.standard.set(ids, forKey: key)
+    }
+}
+
+/// Headphones mode on the watch, relayed by the phone.
+///
+/// The watch's own Wi-Fi goes idle when the wrist drops, so the TV cannot
+/// stream to it directly. The phone runs the mobile SAS session and forwards
+/// the audio over TCP on the watch's default route, which crosses the phone.
+///
+/// Start: `{"audioRelay": "start", "deviceId", "location"}`, answered with
+/// `{"host", "port", "token"}` or `{"error"}`. Stop: `{"audioRelay": "stop"}`.
+/// Check: `{"audioRelay": "check", "deviceId", "location"}`.
+///
+/// Stream: frames of a big-endian UInt16 length and a payload. The phone sends
+/// one 10 ms Opus packet (48 kHz stereo) per frame. The watch sends the token
+/// first, then its playback latency in milliseconds as a UInt16 payload.
+enum WatchAudioRelayMessage {
+    static let marker = "audioRelay"
+    static let tokenLength = 16
+
+    struct Endpoint: Sendable {
+        let host: String
+        let port: UInt16
+        let token: Data
+    }
+
+    static func start(deviceId: String, location: String) -> [String: Any] {
+        [marker: "start", "deviceId": deviceId, "location": location]
+    }
+
+    static func stop() -> [String: Any] {
+        [marker: "stop"]
+    }
+
+    /// Asks whether the TV can be relayed, answered with `{"supported": Bool}` or `{"error"}`.
+    static func check(deviceId: String, location: String) -> [String: Any] {
+        [marker: "check", "deviceId": deviceId, "location": location]
+    }
+
+    static func endpointReply(_ endpoint: Endpoint) -> [String: Any] {
+        ["host": endpoint.host, "port": Int(endpoint.port), "token": endpoint.token]
+    }
+
+    static func errorReply(_ message: String) -> [String: Any] {
+        ["error": message]
+    }
+
+    static func decodeReply(_ reply: [String: Any]) -> Result<Endpoint, WatchAudioRelayError> {
+        if let host = reply["host"] as? String,
+           let port = (reply["port"] as? Int).flatMap(UInt16.init(exactly:)),
+           let token = reply["token"] as? Data, token.count == tokenLength
+        {
+            return .success(Endpoint(host: host, port: port, token: token))
+        }
+        return .failure(.phoneFailed(reply["error"] as? String))
+    }
+
+    static func frame(_ payload: some Collection<UInt8>) -> Data {
+        var data = Data(capacity: payload.count + 2)
+        data.append(UInt8(truncatingIfNeeded: payload.count >> 8))
+        data.append(UInt8(truncatingIfNeeded: payload.count))
+        data.append(contentsOf: payload)
+        return data
+    }
+
+    static func latencyPayload(milliseconds: Int) -> [UInt8] {
+        let clamped = UInt16(clamping: milliseconds)
+        return [UInt8(clamped >> 8), UInt8(clamped & 0xFF)]
+    }
+}
+
+enum WatchAudioRelayError: Error, LocalizedError, Equatable {
+    case phoneUnreachable
+    case phoneFailed(String?)
+    case connectFailed
+    case streamEnded
+    case stalled
+
+    var errorDescription: String? {
+        switch self {
+        case .phoneUnreachable:
+            String(
+                localized: "Headphones mode needs your iPhone nearby with Roam installed.",
+                comment: "Error when the watch can't reach the phone to start headphones mode"
+            )
+        case let .phoneFailed(reason):
+            reason ?? String(
+                localized: "Your iPhone couldn't start headphones mode.",
+                comment: "Error when the phone fails to start headphones mode for the watch"
+            )
+        case .connectFailed:
+            String(
+                localized: "Couldn't connect to the audio stream from your iPhone.",
+                comment: "Error when the watch can't open the headphones mode stream from the phone"
+            )
+        case .streamEnded:
+            String(
+                localized: "Your iPhone stopped sending audio.",
+                comment: "Error when the phone ends the headphones mode audio stream"
+            )
+        case .stalled:
+            String(
+                localized: "Lost the audio stream from your iPhone.",
+                comment: "Error when the watch stops receiving headphones mode audio from the phone"
+            )
+        }
+    }
+}
+
+extension NWConnection {
+    /// Reads one relay frame: a big-endian UInt16 length, then that many bytes.
+    func receiveRelayFrame() async throws -> [UInt8] {
+        let header = try await receiveExactly(2)
+        let length = Int(header[0]) << 8 | Int(header[1])
+        return length == 0 ? [] : try await receiveExactly(length)
+    }
+
+    private func receiveExactly(_ count: Int) async throws -> [UInt8] {
+        try await withCheckedThrowingContinuation { continuation in
+            receive(minimumIncompleteLength: count, maximumLength: count) { data, _, _, error in
+                if let error {
+                    continuation.resume(throwing: error)
+                } else if let data, data.count == count {
+                    continuation.resume(returning: Array(data))
+                } else {
+                    continuation.resume(throwing: WatchAudioRelayError.streamEnded)
+                }
+            }
         }
     }
 }

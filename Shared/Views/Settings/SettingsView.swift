@@ -28,6 +28,7 @@ struct SettingsView: View {
     @State private var hiddenDeviceListLoader = HiddenDeviceListLoader(dataHandler: .shared)
     @State private var messageLoader = MessageListLoader(dataHandler: .shared)
     @State private var allDevices: [Device]?
+    @State private var deletingIds: Set<String> = []
     @Binding var path: [NavigationDestination]
     let destination: SettingsDestination
 
@@ -37,6 +38,7 @@ struct SettingsView: View {
 
     #if os(watchOS)
     @State private var showingAddDeviceSheet: Bool = false
+    @AppStorage(UserDefaultKeys.watchPrivateListeningEnabled) private var watchPrivateListeningEnabled = false
     #endif
 
     private var runningInPreview: Bool {
@@ -119,7 +121,8 @@ struct SettingsView: View {
     }
 
     var devices: [Device] {
-        (deviceListLoader.devices ?? []).compactMap { allDevicesById[$0] }.filter { $0.visible }
+        (deviceListLoader.devices ?? []).compactMap { allDevicesById[$0] }
+            .filter { $0.visible && !deletingIds.contains($0.id) }
     }
 
     var hiddenDevices: [Device] {
@@ -227,22 +230,25 @@ struct SettingsView: View {
                     }
 #endif
                     .onDelete { indexSet in
-                        let devicesToDelete = indexSet.compactMap { devices[safe: $0] }
+                        // The list drops the rows at once, so the data source
+                        // must too, or UIKit throws on the mismatched row count.
+                        let ids = indexSet.compactMap { devices[safe: $0]?.id }
+                        deletingIds.formUnion(ids)
                         Task {
-                            for model in devicesToDelete {
+                            for id in ids {
                                 do {
-                                    try await RoamDataHandler.shared.deleteDevice(id: model.id)
-                                } catch let error as DataHandlerError {
-                                    Log.userInteraction.error("Error deleting device \(error, privacy: .public)")
-                                    deviceError = error
-                                    return
+                                    try await RoamDataHandler.shared.deleteDevice(id: id)
                                 } catch {
                                     Log.userInteraction.error("Error deleting device \(error, privacy: .public)")
+                                    deletingIds.subtract(ids)
                                     deviceError = error
                                     return
                                 }
                             }
                         }
+                    }
+                    .onChange(of: deviceListLoader.devices) { _, ids in
+                        deletingIds.formIntersection(ids ?? [])
                     }
                 }
 #if os(watchOS)
@@ -302,6 +308,18 @@ struct SettingsView: View {
             }
 
 #if os(watchOS)
+            Section {
+                Toggle(
+                    String(localized: "Headphones mode", comment: "Label on a watch settings toggle that shows the private listening button"),
+                    isOn: $watchPrivateListeningEnabled
+                )
+            } footer: {
+                Text(
+                    "Listen to the TV on headphones paired with your watch. Roam on your iPhone relays the audio, so keep it nearby. Shown only for devices that support it.",
+                    comment: "Footer under the watch headphones mode toggle"
+                )
+            }
+
             Button(String(localized: "WatchOS Note", comment: "Description on a button to see info about watchOS limitations"), systemImage: "info.circle.fill", action: { showWatchOSNote = true })
                 .sheet(isPresented: $showWatchOSNote) {
                     NavigationStack {

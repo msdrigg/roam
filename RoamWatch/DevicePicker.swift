@@ -15,6 +15,28 @@ struct DevicePicker: View {
     @Binding var showingPicker: Bool
     @State var navPath: [NavigationDestination] = []
     @State private var deviceError: Error?
+    @State private var search = PhoneDeviceSearch()
+    /// Hidden the moment the swipe fires: the list removes the row at once, and
+    /// a data source that still holds it until the async delete lands makes
+    /// UIKit throw an inconsistent-update exception.
+    @State private var deletingIds: Set<String> = []
+
+    private var visibleDevices: [String] {
+        (deviceListLoader.devices ?? []).filter { !deletingIds.contains($0) }
+    }
+
+    private func delete(_ id: String) {
+        deletingIds.insert(id)
+        Task {
+            do {
+                try await RoamDataHandler.shared.deleteDevice(id: id)
+            } catch {
+                Log.connection.error("Error deleting device \(error, privacy: .public)")
+                deletingIds.remove(id)
+                deviceError = error
+            }
+        }
+    }
 
     var deviceStatusColor: Color {
         DeviceLivenessMonitor.shared.isOnline(device) ? Color.green : Color.secondary
@@ -42,7 +64,7 @@ struct DevicePicker: View {
                 SettingsNavigationWrapper(path: $navPath) {
                     List {
                         Section("Devices") {
-                            ForEach(deviceListLoader.devices ?? [], id: \.self) { listItemDevice in
+                            ForEach(visibleDevices, id: \.self) { listItemDevice in
                                 DevicePickerItem(
                                     id: listItemDevice,
                                     isSelected: listItemDevice == device?.id,
@@ -63,43 +85,34 @@ struct DevicePicker: View {
                                 )
                                 .swipeActions(edge: .trailing) {
                                     Button(role: .destructive) {
-                                        Task {
-                                            do {
-                                                try await RoamDataHandler.shared.deleteDevice(
-                                                    id: listItemDevice)
-                                            } catch {
-                                                Log.connection.error(
-                                                    "Error deleting device \(error, privacy: .public)"
-                                                )
-                                                deviceError = error
-                                            }
-                                        }
+                                        delete(listItemDevice)
                                     } label: {
                                         Label("Delete", systemImage: "trash")
                                     }
                                 }
                             }
-                            .onDelete { indexSet in
-                                for index in indexSet {
-                                    if let pid = deviceListLoader.devices?[safe: index] {
-                                        Task {
-                                            do {
-                                                try await RoamDataHandler.shared.deleteDevice(
-                                                    id: pid)
-                                            } catch {
-                                                Log.connection.error(
-                                                    "Error deleting device \(error, privacy: .public)"
-                                                )
-                                                deviceError = error
-                                            }
-                                        }
-                                    }
-                                }
-                            }
 
-                            if deviceListLoader.devices?.isEmpty ?? true {
+                            if visibleDevices.isEmpty {
                                 Text("No devices")
                                     .foregroundStyle(.secondary)
+                            }
+                        }
+
+                        Section {
+                            PhoneSearchButton(search: search)
+                        } footer: {
+                            PhoneSearchStatus(search: search)
+                        }
+
+                        if let device, appDelegate.controlRestriction.needsFix(device.id) {
+                            NavigationLink {
+                                ControlLimitedHelp(device: device)
+                            } label: {
+                                Label {
+                                    Text("Watch control is limited", comment: "Title of the watch card shown when the TV refuses direct control")
+                                } icon: {
+                                    Image(systemName: "lock.shield.fill").foregroundStyle(.orange)
+                                }
                             }
                         }
 
@@ -110,6 +123,9 @@ struct DevicePicker: View {
                         .accessibilityIdentifier("SettingsButton")
                     }
                 }
+            }
+            .onChange(of: deviceListLoader.devices) { _, devices in
+                deletingIds.formIntersection(devices ?? [])
             }
             .alertingError(message: "Device Selection Failed", error: $deviceError)
     }

@@ -1,34 +1,26 @@
 import AVFoundation
 import Foundation
+import Network
 import Observation
 import os
 
 enum WatchPrivateListeningError: Error, LocalizedError {
-    case badURL
     case noAudioRoute
-    case notConnected
 
     var errorDescription: String? {
         switch self {
-        case .badURL:
-            return String(localized: "Invalid device address for headphones mode.", comment: "Error when the TV address can't be parsed")
         case .noAudioRoute:
             return String(
                 localized: "Connect Bluetooth headphones to listen privately on your watch.",
                 comment: "Error when no headphones were picked for watch private listening"
             )
-        case .notConnected:
-            return String(
-                localized: "Couldn't reach the TV from your watch. Make sure the watch is on the same Wi-Fi network as the TV.",
-                comment: "Error when the watch can't open a connection to the TV for private listening"
-            )
         }
     }
 }
 
-/// Private listening on the watch. TN3135 only lets watchOS apps use the Network framework while
-/// a long-form audio session is active, so the session comes up before the ECP websocket and the
-/// RTP listeners open, and stays up until the stream ends.
+/// Private listening on the watch, relayed by the phone (see `WatchAudioRelayMessage`).
+/// TN3135 only lets watchOS apps use the Network framework while a long-form audio session
+/// is active, so the session comes up before the relay connection and stays up until it ends.
 @MainActor @Observable
 final class WatchPrivateListening {
     private(set) var deviceId: String?
@@ -60,18 +52,18 @@ final class WatchPrivateListening {
 
     private func start(device: Device?) {
         guard let device else { return }
-        // The previous stream must release the audio session and port 6970 before this one claims them.
+        // The previous stream must release the audio session before this one claims it.
         let previous = task
         stop()
         let generation = generation
+        let id = device.id
         let location = device.location
-        let rtcpPort = device.rtcpPort
-        deviceId = device.id
+        deviceId = id
         task = Task {
             await previous?.value
             do {
                 try Task.checkCancellation()
-                try await Self.stream(location: location, rtcpPort: rtcpPort)
+                try await Self.stream(deviceId: id, location: location)
             } catch {
                 Log.headphones.warning("Watch private listening ended: \(error, privacy: .public)")
                 if !(error is CancellationError), generation == self.generation {
@@ -85,47 +77,185 @@ final class WatchPrivateListening {
         }
     }
 
-    private nonisolated static func stream(location: String, rtcpPort: UInt16?) async throws {
-        guard let url = URL(string: location) else {
-            throw WatchPrivateListeningError.badURL
-        }
+    private nonisolated static func stream(deviceId: String, location: String) async throws {
         let session = WatchAudioSession()
         try await session.activate()
 
-        let (states, stateContinuation) = AsyncStream<ECPWebsocketState>.makeStream()
-        let ecpSession = ECPWebsocketClient(location: url, websocketStateUpdated: { stateContinuation.yield($0) })
-        await ecpSession.start()
-
+        let output = SASEngineOutput()
         let result: Result<Void, Error>
         do {
-            // `requestHeadphonesMode` reads the local address off the connection's path, which a
-            // connection that is still coming up doesn't have yet.
-            try await withTimeout(delay: 10) {
-                for await state in states where state == .connected {
-                    return
-                }
-                throw WatchPrivateListeningError.notConnected
-            }
+            try output.start()
             try await withThrowingDiscardingTaskGroup { group in
                 group.addTask { await session.keepNetworkGranted() }
                 group.addTask { try await session.waitForHeadphonesRemoved() }
-                group.addTask {
-                    try await listenContinually(ecpSession: ecpSession, location: location, rtcpPort: rtcpPort)
-                }
+                group.addTask { try await relayWithReconnect(deviceId: deviceId, location: location, output: output) }
             }
             result = .success(())
-        } catch is TimeoutError {
-            result = .failure(WatchPrivateListeningError.notConnected)
         } catch {
             result = .failure(error)
         }
 
         // Outside the cancelled task, so deactivate's retry delay still waits.
         await Task {
-            await ecpSession.shutdown()
+            WatchConnectivity.shared.stopAudioRelay()
+            output.stop()
             await session.deactivate()
         }.value
         try result.get()
+    }
+
+    /// iOS can suspend the phone app mid-stream, which drops the socket. Asking again
+    /// wakes it, so a drop costs a short gap. Three drops inside 30 s end the session.
+    private nonisolated static func relayWithReconnect(deviceId: String, location: String, output: SASEngineOutput) async throws {
+        var drops: [Date] = []
+        while true {
+            do {
+                let endpoint = try await WatchConnectivity.shared.startAudioRelay(deviceId: deviceId, location: location).get()
+                Log.headphones.notice("Phone relay at \(endpoint.host, privacy: .public):\(endpoint.port, privacy: .public)")
+                try await WatchRelayReceiver.play(endpoint, into: output)
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                drops = drops.filter { -$0.timeIntervalSinceNow < 30 } + [Date()]
+                guard drops.count < 3 else { throw error }
+                Log.headphones.warning("Phone relay dropped (\(error, privacy: .public)), reconnecting")
+                try await Task.sleep(for: .seconds(1))
+            }
+        }
+    }
+}
+
+/// Plays the phone's relay stream through a small jitter buffer in the output ring.
+enum WatchRelayReceiver {
+    /// Buffered ahead of the render position, to ride out Bluetooth bursts.
+    private static let target = Int64(SAS.sampleRate) * 25 / 100
+    /// Past this, incoming frames are dropped. Stays below the ring's 20480 samples.
+    private static let ceiling = Int64(SAS.sampleRate) * 38 / 100
+
+    struct Stats {
+        var frames = 0
+        var lateRestarts = 0
+        var dropped = 0
+        var maxGapMs = 0
+    }
+    private static let stallSeconds: Double = 5
+
+    static func play(_ endpoint: WatchAudioRelayMessage.Endpoint, into output: SASEngineOutput) async throws {
+        guard let port = NWEndpoint.Port(rawValue: endpoint.port) else { throw WatchAudioRelayError.connectFailed }
+        // The default route, not Wi-Fi: near the phone it crosses Bluetooth, which stays up
+        // with the wrist down.
+        let params = NWParameters.tcp
+        if let tcp = params.defaultProtocolStack.transportProtocol as? NWProtocolTCP.Options {
+            tcp.noDelay = true
+        }
+        let connection = NWConnection(host: NWEndpoint.Host(endpoint.host), port: port, using: params)
+        try await withTaskCancellationHandler {
+            try await connect(connection)
+            Log.headphones.notice("Connected to the phone relay")
+            connection.send(content: WatchAudioRelayMessage.frame(endpoint.token), completion: .idempotent)
+
+            let lastFrame = OSAllocatedUnfairLock(initialState: Date.now)
+            try await withThrowingTaskGroup(of: Void.self) { group in
+                group.addTask {
+                    guard let decoder = SASOpusDecoder() else { throw MobileSASError.decoderUnavailable }
+                    var cursor: Int64?
+                    var stats = Stats()
+                    var previous: Date?
+                    var lastReport = Date()
+                    while true {
+                        let packet = try await connection.receiveRelayFrame()
+                        let now = Date()
+                        lastFrame.withLock { $0 = now }
+                        if let previous {
+                            stats.maxGapMs = max(stats.maxGapMs, Int(now.timeIntervalSince(previous) * 1000))
+                        }
+                        previous = now
+                        guard let pcm = decoder.decode(packet) else { continue }
+                        stats.frames += 1
+                        cursor = write(pcm, to: output.ring, cursor: cursor, stats: &stats)
+                        if stats.frames == 1 {
+                            Log.headphones.notice("First audio frame from the phone relay")
+                        }
+                        if now.timeIntervalSince(lastReport) >= 10 {
+                            lastReport = now
+                            Log.headphones.notice(
+                                "Relay stats: \(stats.frames, privacy: .public) frames, \(stats.lateRestarts, privacy: .public) late restarts, \(stats.dropped, privacy: .public) dropped, max gap \(stats.maxGapMs, privacy: .public) ms"
+                            )
+                            stats = Stats()
+                        }
+                    }
+                }
+                group.addTask {
+                    var reported: Int?
+                    while !Task.isCancelled {
+                        let milliseconds = Int(((output.latency + Double(target) / Double(SAS.sampleRate)) * 1000).rounded())
+                        if milliseconds != reported {
+                            reported = milliseconds
+                            connection.send(
+                                content: WatchAudioRelayMessage.frame(WatchAudioRelayMessage.latencyPayload(milliseconds: milliseconds)),
+                                completion: .idempotent
+                            )
+                        }
+                        try await Task.sleep(for: .seconds(1))
+                        if lastFrame.withLock({ -$0.timeIntervalSinceNow }) > stallSeconds {
+                            throw WatchAudioRelayError.stalled
+                        }
+                    }
+                }
+                try await group.next()
+                group.cancelAll()
+            }
+        } onCancel: {
+            connection.cancel()
+        }
+        connection.cancel()
+    }
+
+    private static func connect(_ connection: NWConnection) async throws {
+        let queue = DispatchQueue(label: "watch-audio-relay")
+        try await withTimeout(delay: 8) {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                let resumed = OSAllocatedUnfairLock(initialState: false)
+                let finish: @Sendable (Result<Void, Error>) -> Void = { result in
+                    guard resumed.withLock({ done in defer { done = true }; return !done }) else { return }
+                    continuation.resume(with: result)
+                }
+                connection.stateUpdateHandler = { state in
+                    switch state {
+                    case .ready: finish(.success(()))
+                    case let .waiting(error), let .failed(error):
+                        Log.headphones.notice("Phone relay connection \(String(describing: state), privacy: .public): \(error, privacy: .public)")
+                        if case .failed = state { finish(.failure(WatchAudioRelayError.connectFailed)) }
+                    case .cancelled: finish(.failure(CancellationError()))
+                    default: break
+                    }
+                }
+                connection.start(queue: queue)
+            }
+        }
+    }
+
+    /// Writes one decoded frame and returns the next write position. A late frame restarts
+    /// the buffer at `target`; a full buffer drops the frame.
+    private static func write(_ pcm: [Float], to ring: SASOutputRing, cursor: Int64?, stats: inout Stats) -> Int64 {
+        let render = ring.renderPosition(atTicks: mach_absolute_time()) ?? 0
+        let frame = Int64(SAS.frameSamples)
+        var position = cursor ?? render + target
+        if position < render {
+            // Silence over the gap, or the ring would replay its previous lap there.
+            let restart = render + target
+            let gap = [Float](repeating: 0, count: Int(restart - render) * SAS.channels)
+            ring.write(gap[...], at: render)
+            position = restart
+            if cursor != nil {
+                stats.lateRestarts += 1
+            }
+        } else if position - render > ceiling {
+            stats.dropped += 1
+            return position
+        }
+        ring.write(pcm[...], at: position)
+        return position + frame
     }
 }
 

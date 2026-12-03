@@ -633,7 +633,7 @@ actor RoamDataHandler {
 
     // MARK: - Public Update Functions
     func addDevice(
-        location: String, friendlyDeviceName: String, udn: String, serial: String,
+        location: String, friendlyDeviceName: String, udn: String, serial: String?,
         hidden: Bool = false
     ) async throws -> String {
         let device = Device(
@@ -729,6 +729,9 @@ actor RoamDataHandler {
 
         try await updateDeviceListsAfterDelete(udn: id)
 
+        #if os(watchOS)
+        WatchDeletedDevices.remember(id)
+        #endif
         self.notifyDeviceUpdated(deviceId: id, device: nil)
     }
 

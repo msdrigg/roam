@@ -38,8 +38,11 @@ final class WatchConnectivity: NSObject, WCSessionDelegate, Sendable {
         handleAddDevices(userInfo)
     }
 
+    static let reachabilityChanged = Notification.Name("RoamPhoneReachabilityChanged")
+
     func sessionReachabilityDidChange(_ session: WCSession) {
         Log.watch.notice("WCSession reachablilty changed from watchOS to: \(session.isReachable, privacy: .public)")
+        NotificationCenter.default.post(name: Self.reachabilityChanged, object: nil)
         // Send message to iphone
         session.sendMessage(["message": "please send devices"], replyHandler: { reply in
             self.handleAddDevices(reply)
@@ -49,57 +52,60 @@ final class WatchConnectivity: NSObject, WCSessionDelegate, Sendable {
     }
 
     func handleAddDevices(_ devices: [String: Any]) {
-        if let deviceMap = devices as? [String: [String: String]] {
-            Log.watch.notice("Trying to add devices \(deviceMap, privacy: .public)")
-            // Delivery returns before these writes finish, and a suspension
-            // while one holds the app-group flock is a 0xdead10cc kill. One
-            // expiring-activity assertion covers the whole batch, since each
-            // parks a Dispatch worker.
-            Task { @MainActor in
-                let dontKillAssertion = QRunInBackgroundAssertion(name: "roam-watch-device-sync")
-                defer { dontKillAssertion.release() }
-                let dataHandler = RoamDataHandler.shared
-                for device in deviceMap {
-                    if var existingDevice = await dataHandler.requestDevice(id: device.key) {
-                        Log.watch
-                            .notice("Device aleady exists, only updating name, location \(device.key, privacy: .public)")
-                        if let location = device.value["location"] {
-                            let name = device.value["name"] ?? existingDevice.name
-                            let hiddenAtIso8601 = device.value["hiddenAt"]
-                            let hiddenAt = hiddenAtIso8601.flatMap {
-                                let formatter = ISO8601DateFormatter()
-                                return formatter.date(from: $0)
-                            }
-                            existingDevice.name = name
-                            existingDevice.location = location
-                            existingDevice.hiddenAt = hiddenAt
-                            try? await dataHandler.setDeviceDetails(
-                                device: existingDevice
-                            )
-                        }
-                        continue
-                    }
-                    if let location = device.value["location"], let udn = device.value["udn"], let serial = device.value["serial"] {
-                        let hiddenAtIso8601 = device.value["hiddenAt"]
-                        let hiddenAt = hiddenAtIso8601.flatMap {
-                            let formatter = ISO8601DateFormatter()
-                            return formatter.date(from: $0)
-                        }
-                        let name = device.value["name"] ?? getGlobalNewDeviceName()
-                        _ = try? await dataHandler.addDevice(
-                            location: location,
-                            friendlyDeviceName: name,
-                            udn: udn,
-                            serial: serial,
-                            hidden: hiddenAt != nil
-                        )
-                    }
-                }
-            }
-        } else {
+        guard let deviceMap = devices as? [String: [String: String]] else {
             Log.watch
                 .warning("Error parsing devices as [String: [String: String]]: \(String(describing: devices))")
+            return
         }
+        Task { @MainActor in await addDevices(deviceMap) }
+    }
+
+    /// Returns how many of the devices were new to the watch. The phone resends
+    /// every device it knows, so unless `restoreDeleted` is set, devices the
+    /// user deleted on the watch stay deleted.
+    @MainActor @discardableResult
+    func addDevices(_ deviceMap: [String: [String: String]], restoreDeleted: Bool = false) async -> Int {
+        Log.watch.notice("Trying to add devices \(deviceMap, privacy: .public)")
+        // Delivery returns before these writes finish, and a suspension while
+        // one holds the app-group flock is a 0xdead10cc kill. One
+        // expiring-activity assertion covers the whole batch, since each parks
+        // a Dispatch worker.
+        let dontKillAssertion = QRunInBackgroundAssertion(name: "roam-watch-device-sync")
+        defer { dontKillAssertion.release() }
+        let dataHandler = RoamDataHandler.shared
+        var added = 0
+        for (id, fields) in deviceMap {
+            guard let location = fields["location"] else { continue }
+            let hiddenAt = fields["hiddenAt"].flatMap { ISO8601DateFormatter().date(from: $0) }
+            if var existingDevice = await dataHandler.requestDevice(id: id) {
+                let name = fields["name"] ?? existingDevice.name
+                // Each write reloads every observer, and the phone repeats the
+                // same map over three channels.
+                guard name != existingDevice.name || location != existingDevice.location
+                    || (hiddenAt == nil) != (existingDevice.hiddenAt == nil)
+                else { continue }
+                Log.watch.notice("Device already exists, only updating name, location \(id, privacy: .public)")
+                existingDevice.name = name
+                existingDevice.location = location
+                existingDevice.hiddenAt = hiddenAt
+                try? await dataHandler.setDeviceDetails(device: existingDevice)
+                continue
+            }
+            if WatchDeletedDevices.contains(id) {
+                guard restoreDeleted else { continue }
+                WatchDeletedDevices.forget(id)
+            }
+            // Phones older than this build send neither field; the id is the udn.
+            let newId = try? await dataHandler.addDevice(
+                location: location,
+                friendlyDeviceName: fields["name"] ?? getGlobalNewDeviceName(),
+                udn: fields["udn"] ?? id,
+                serial: fields["serial"],
+                hidden: hiddenAt != nil
+            )
+            if newId != nil { added += 1 }
+        }
+        return added
     }
 
     func session(_ session: WCSession, activationDidCompleteWith _: WCSessionActivationState, error: (any Error)?) {
@@ -108,6 +114,7 @@ final class WatchConnectivity: NSObject, WCSessionDelegate, Sendable {
         } else {
             Log.watch.notice("WCSession activated from watchOS successfully!")
         }
+        NotificationCenter.default.post(name: Self.reachabilityChanged, object: nil)
         // Send message to iphone
         session.sendMessage(["message": "please send devices"], replyHandler: { reply in
             self.handleAddDevices(reply)
@@ -134,6 +141,104 @@ extension WatchConnectivity {
                 continuation.resume(returning: .failure(.phoneUnreachable))
             })
         }
+    }
+}
+
+extension WatchConnectivity {
+    /// Asks the phone to start headphones mode for `deviceId` and returns where to connect.
+    func startAudioRelay(deviceId: String, location: String) async -> Result<WatchAudioRelayMessage.Endpoint, WatchAudioRelayError> {
+        let session = WCSession.default
+        guard session.activationState == .activated, session.isReachable else {
+            Log.watch.notice("Cannot start the audio relay: the phone is not reachable")
+            return .failure(.phoneUnreachable)
+        }
+        return await withCheckedContinuation { continuation in
+            session.sendMessage(WatchAudioRelayMessage.start(deviceId: deviceId, location: location), replyHandler: { reply in
+                continuation.resume(returning: WatchAudioRelayMessage.decodeReply(reply))
+            }, errorHandler: { error in
+                Log.watch.notice("Starting the audio relay failed: \(error, privacy: .public)")
+                continuation.resume(returning: .failure(.phoneUnreachable))
+            })
+        }
+    }
+
+    /// Asks the phone whether the TV supports the relayed headphones mode. Nil when unknown.
+    func checkAudioRelaySupport(deviceId: String, location: String) async -> Bool? {
+        let session = WCSession.default
+        guard session.activationState == .activated, session.isReachable else { return nil }
+        return await withCheckedContinuation { continuation in
+            session.sendMessage(WatchAudioRelayMessage.check(deviceId: deviceId, location: location), replyHandler: { reply in
+                continuation.resume(returning: reply["supported"] as? Bool)
+            }, errorHandler: { error in
+                Log.watch.notice("Checking audio relay support failed: \(error, privacy: .public)")
+                continuation.resume(returning: nil)
+            })
+        }
+    }
+
+    func stopAudioRelay() {
+        WCSession.default.sendMessage(WatchAudioRelayMessage.stop(), replyHandler: { _ in }, errorHandler: { error in
+            Log.watch.notice("Stopping the audio relay failed: \(error, privacy: .public)")
+        })
+    }
+}
+
+/// The phone's last answer on relay support, per TV. Rechecked after a day when
+/// unsupported and a week when supported, since firmware updates change it.
+enum WatchRelaySupport {
+    private static let key = "watchRelaySupport"
+
+    static func cached(_ deviceId: String) -> Bool? {
+        entry(deviceId)?.supported
+    }
+
+    static func isStale(_ deviceId: String) -> Bool {
+        guard let entry = entry(deviceId) else { return true }
+        let lifetime: TimeInterval = entry.supported ? 7 * 86400 : 86400
+        return -entry.checkedAt.timeIntervalSinceNow > lifetime
+    }
+
+    static func record(_ deviceId: String, supported: Bool) {
+        var all = UserDefaults.standard.dictionary(forKey: key) ?? [:]
+        all[deviceId] = ["supported": supported, "checkedAt": Date()]
+        UserDefaults.standard.set(all, forKey: key)
+    }
+
+    private static func entry(_ deviceId: String) -> (supported: Bool, checkedAt: Date)? {
+        guard let fields = UserDefaults.standard.dictionary(forKey: key)?[deviceId] as? [String: Any],
+              let supported = fields["supported"] as? Bool,
+              let checkedAt = fields["checkedAt"] as? Date
+        else { return nil }
+        return (supported, checkedAt)
+    }
+}
+
+enum PhoneDiscoveryOutcome: Equatable, Sendable {
+    /// `known` counts every TV the phone has saved, `added` those new to the watch.
+    case finished(known: Int, added: Int)
+    case phoneUnreachable
+}
+
+extension WatchConnectivity {
+    func discoverThroughPhone() async -> PhoneDiscoveryOutcome {
+        let session = WCSession.default
+        guard session.activationState == .activated, session.isReachable else {
+            Log.watch.notice("Cannot search through the phone: it is not reachable")
+            return .phoneUnreachable
+        }
+        let reply: [String: [String: String]]? = await withCheckedContinuation { continuation in
+            session.sendMessage(WatchDiscoveryMessage.request(), replyHandler: { reply in
+                continuation.resume(returning: reply as? [String: [String: String]])
+            }, errorHandler: { error in
+                Log.watch.notice("Search through the phone failed: \(error, privacy: .public)")
+                continuation.resume(returning: nil)
+            })
+        }
+        guard let deviceMap = reply else {
+            return .phoneUnreachable
+        }
+        let added = await addDevices(deviceMap, restoreDeleted: true)
+        return .finished(known: deviceMap.count, added: added)
     }
 }
 

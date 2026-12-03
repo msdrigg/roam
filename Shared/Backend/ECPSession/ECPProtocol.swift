@@ -109,7 +109,8 @@ final class ECPProtocol: NWProtocolFramerImplementation {
 
         framer.writeOutput(data: formattedRequest)
         framer.scheduleWakeup(wakeupTime: .milliseconds(500))
-        self.needProgressBy = .now.addingTimeInterval(0.5)
+        // A watch on power-saving Wi-Fi takes 0.4 s or more for the TV's 101 to arrive.
+        self.needProgressBy = .now.addingTimeInterval(3)
         return .willMarkReady
     }
 

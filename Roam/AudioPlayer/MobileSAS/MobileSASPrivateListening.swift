@@ -43,15 +43,20 @@ private enum MobileSASFallback {
 extension ECPWebsocketClient {
     nonisolated func supportsMobileSAS() async -> Bool {
         do {
-            let result = try await sendCommand(.queryDeviceCapabilities(QueryAudioDevice(requestId: "")))
-            guard case let .base(response) = result, let data = response.contentData else { return false }
-            let device = try XMLStreamDecoder().decode(AudioDevice.self, from: data)
-            let destinations = device.capabilities.allDestinations?.split(separator: ",") ?? []
-            return destinations.contains { $0.trimmingCharacters(in: .whitespaces) == "mobile-sas" }
+            return try await mobileSASSupport()
         } catch {
             Log.headphones.warning("Could not read audio capabilities: \(error, privacy: .public)")
             return false
         }
+    }
+
+    /// Whether the TV lists the mobile SAS destination; throws when it can't be asked.
+    nonisolated func mobileSASSupport() async throws -> Bool {
+        let result = try await sendCommand(.queryDeviceCapabilities(QueryAudioDevice(requestId: "")))
+        guard case let .base(response) = result, let data = response.contentData else { return false }
+        let device = try XMLStreamDecoder().decode(AudioDevice.self, from: data)
+        let destinations = device.capabilities.allDestinations?.split(separator: ",") ?? []
+        return destinations.contains { $0.trimmingCharacters(in: .whitespaces) == "mobile-sas" }
     }
 }
 
@@ -78,10 +83,15 @@ private func osVersionParameter() -> String {
 
 /// Streams mobile SAS until cancelled. Every exit sends `mobile-sas-disconnect`
 /// first, since the TV keeps its own speakers muted until it gets one.
-func listenMobileSAS(ecpSession: ECPWebsocketClient) async throws {
+/// `output` plays the stream; `followsHeadphones` ends it when this device's own
+/// headphones go away, which a relay to the watch does not want.
+func listenMobileSAS(
+    ecpSession: ECPWebsocketClient,
+    output: SASAudioOutputDevice = SASEngineOutput(),
+    followsHeadphones: Bool = true
+) async throws {
     let address = try await ecpSession.privateListeningAddress()
     guard let decoder = SASOpusDecoder() else { throw MobileSASError.decoderUnavailable }
-    let output = SASEngineOutput()
     let session = MobileSASSession(output: output, decoder: decoder) { message in
         Log.headphones.notice("\(message, privacy: .public)")
     }
@@ -121,8 +131,10 @@ func listenMobileSAS(ecpSession: ECPWebsocketClient) async throws {
                 await syncHeadsetDelay(ecpSession: ecpSession, session: session, guid: guid)
             }
             #if !os(macOS)
-                group.addTask {
-                    try await RTPSession.waitForHeadphonesRemoved()
+                if followsHeadphones {
+                    group.addTask {
+                        try await RTPSession.waitForHeadphonesRemoved()
+                    }
                 }
             #endif
             group.addTask {
