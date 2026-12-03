@@ -740,6 +740,33 @@ actor RoamDataHandler {
         publishDeviceApps(deviceId: deviceId, apps: apps)
     }
 
+    /// Points apps at icons another device sent, for each icon whose file is
+    /// already on disk. `icons` maps app id to icon hash.
+    func adoptAppIcons(deviceId: String, icons: [String: String]) async {
+        var apps = requestDeviceApps(deviceId: deviceId)
+        var adopted: [(appId: String, hash: String)] = []
+        for index in apps.indices {
+            guard let hash = icons[apps[index].id], apps[index].iconHash != hash,
+                iconFileExists(hash: hash)
+            else { continue }
+            apps[index].iconHash = hash
+            apps[index].iconIsPending = false
+            apps[index].lastSyncAt = .now
+            adopted.append((apps[index].id, hash))
+        }
+        guard !adopted.isEmpty else { return }
+        do {
+            try await setDeviceApps(deviceId: deviceId, apps: apps)
+        } catch {
+            Log.data.error("Failed to save adopted icons for \(deviceId, privacy: .public): \(error, privacy: .public)")
+            publishDeviceApps(deviceId: deviceId, apps: apps)
+        }
+        for (appId, hash) in adopted {
+            notifyAppIconUpdated(deviceId: deviceId, appId: appId, iconDataHash: hash)
+        }
+        Log.data.notice("Adopted \(adopted.count, privacy: .public) app icons for \(deviceId, privacy: .public)")
+    }
+
     private func publishDeviceApps(deviceId: String, apps: [AppLink]) {
         cachedDeviceApps[deviceId] = apps
 

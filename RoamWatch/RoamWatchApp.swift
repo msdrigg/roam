@@ -255,6 +255,7 @@ struct WatchAppView: View {
                             await handler?.refreshDevice(
                                 client: WatchOSRefreshClient(
                                     id: selectedDevice.id, location: selectedDevice.location))
+                            await WatchConnectivity.shared.fetchIconsFromPhone(device: selectedDevice)
                         } else {
                             Log.connection.info("No selected device to refresh")
                             return

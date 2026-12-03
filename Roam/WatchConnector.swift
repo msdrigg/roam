@@ -1,8 +1,10 @@
 #if os(iOS)
     @preconcurrency import AVFoundation
     import Copus
+    import ImageIO
     import Network
     import UIKit
+    import UniformTypeIdentifiers
     import os
     import os.log
     @preconcurrency import WatchConnectivity
@@ -59,6 +61,14 @@
                 }
                 return
             }
+            if WatchIconMessage.isRequest(message), let deviceId = message["deviceId"] as? String {
+                let location = message["location"] as? String
+                let missing = message["missing"] as? [String] ?? []
+                Task {
+                    replyHandler(await PhoneWatchIcons.answer(deviceId: deviceId, location: location, missing: missing))
+                }
+                return
+            }
             if WatchDiscoveryMessage.isRequest(message) {
                 Task {
                     replyHandler(await PhoneWatchDiscovery.scan())
@@ -88,7 +98,16 @@
                 let devices = await dataHandler.requestAllDevices(deviceIds)
                 let apps = await dataHandler.watchSyncApps(for: devices)
                 await transferDevices(session, devices: devices, apps: apps)
+                PhoneWatchIcons.push(session, apps: apps)
             }
+        }
+
+        func session(_: WCSession, didFinish fileTransfer: WCSessionFileTransfer, error: (any Error)?) {
+            guard let error, let info = WatchIconMessage.decodeFileMetadata(fileTransfer.file.metadata),
+                let original = fileTransfer.file.metadata?["original"] as? String
+            else { return }
+            Log.watch.notice("Icon transfer to the watch failed for \(info.appId, privacy: .public): \(error, privacy: .public)")
+            PhoneWatchIcons.forget(deviceId: info.deviceId, appId: info.appId, original: original)
         }
 
         @MainActor
@@ -145,6 +164,7 @@
         func session(_ session: WCSession, activationDidCompleteWith _: WCSessionActivationState, error: (any Error)?) {
             if let error {
                 Log.watch.error("WCSession activated with error: \(error, privacy: .public)")
+                PhoneWatchIcons.forgetAll()
                 Task {
                     await RoamDataHandler.shared.resetWatchData()
                 }
@@ -156,6 +176,7 @@
 
         func sessionDidBecomeInactive(_: WCSession) {
             Log.watch.notice("WatchConnectivity session became inactive")
+            PhoneWatchIcons.forgetAll()
 
             Task {
                 await RoamDataHandler.shared.resetWatchData()
@@ -164,6 +185,7 @@
 
         func sessionDidDeactivate(_: WCSession) {
             Log.watch.notice("WatchConnectivity session deactivated")
+            PhoneWatchIcons.forgetAll()
 
             Task {
                 await RoamDataHandler.shared.resetWatchData()
@@ -177,6 +199,147 @@
                 devices.map { ($0.id, requestDeviceApps(deviceId: $0.id)) },
                 uniquingKeysWith: { first, _ in first }
             )
+        }
+    }
+
+    /// Sends app icons to the watch. See `WatchIconMessage`.
+    enum PhoneWatchIcons {
+        private static let sentKey = "watch-sent-icons"
+        private static let refreshTimeout: TimeInterval = 8
+        /// The watch draws app icons at 32 pt.
+        private static let watchPixelSize = 96
+
+        private static func key(deviceId: String, appId: String, hash: String) -> String {
+            "\(deviceId)/\(appId)/\(hash)"
+        }
+
+        /// The icon scaled down for the watch, cached by the original's hash.
+        /// The scaled copy's own hash names it on the watch.
+        static func watchIcon(_ hash: String) -> (hash: String, url: URL, data: Data)? {
+            guard let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else { return nil }
+            let directory = caches.appendingPathComponent("watch-icons", isDirectory: true)
+            let url = directory.appendingPathComponent(hash)
+            if let data = try? Data(contentsOf: url), !data.isEmpty {
+                return (fastHashData(data: data), url, data)
+            }
+            guard let original = iconFileURL(hash: hash).flatMap({ try? Data(contentsOf: $0) }) else { return nil }
+            // The original can be WebP, which watchOS cannot decode, so the
+            // re-encoded copy is sent even when it is larger.
+            guard let data = downscale(original) else { return nil }
+            do {
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                try data.write(to: url, options: .atomic)
+            } catch {
+                Log.watch.error("Failed to cache a watch icon: \(error, privacy: .public)")
+                return nil
+            }
+            return (fastHashData(data: data), url, data)
+        }
+
+        private static func downscale(_ data: Data) -> Data? {
+            let options: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: watchPixelSize,
+            ]
+            guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+                let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+            else { return nil }
+            let opaque = [.none, .noneSkipFirst, .noneSkipLast].contains(image.alphaInfo)
+            let output = NSMutableData()
+            let type = (opaque ? UTType.jpeg : UTType.png).identifier as CFString
+            guard let destination = CGImageDestinationCreateWithData(output, type, 1, nil) else { return nil }
+            let properties: [CFString: Any] = opaque ? [kCGImageDestinationLossyCompressionQuality: 0.8] : [:]
+            CGImageDestinationAddImage(destination, image, properties as CFDictionary)
+            guard CGImageDestinationFinalize(destination) else { return nil }
+            return output as Data
+        }
+
+        /// Queues every icon not yet sent. Icons in `alreadySent` (app ids per
+        /// device) are recorded as sent without a transfer.
+        static func push(_ session: WCSession, apps: [String: [AppLink]], alreadySent: [String: Set<String>] = [:]) {
+            guard session.activationState == .activated, session.isPaired, session.isWatchAppInstalled else { return }
+            var sent = Set(UserDefaults.standard.stringArray(forKey: sentKey) ?? [])
+            var queued = 0
+            for (deviceId, deviceApps) in apps {
+                for app in deviceApps.prefix(WatchDeviceSync.maxApps) {
+                    guard let original = app.iconHash,
+                        sent.insert(key(deviceId: deviceId, appId: app.id, hash: original)).inserted,
+                        alreadySent[deviceId]?.contains(app.id) != true,
+                        let icon = watchIcon(original)
+                    else { continue }
+                    let info = WatchIconMessage.FileInfo(hash: icon.hash, deviceId: deviceId, appId: app.id)
+                    var metadata = WatchIconMessage.fileMetadata(info)
+                    metadata["original"] = original
+                    session.transferFile(icon.url, metadata: metadata)
+                    queued += 1
+                }
+            }
+            UserDefaults.standard.set(Array(sent), forKey: sentKey)
+            if queued > 0 {
+                Log.watch.notice("Queued \(queued, privacy: .public) app icons for the watch")
+            }
+        }
+
+        static func forget(deviceId: String, appId: String, original: String) {
+            let sentKey = key(deviceId: deviceId, appId: appId, hash: original)
+            let sent = (UserDefaults.standard.stringArray(forKey: Self.sentKey) ?? []).filter { $0 != sentKey }
+            UserDefaults.standard.set(sent, forKey: Self.sentKey)
+        }
+
+        static func forgetAll() {
+            UserDefaults.standard.removeObject(forKey: sentKey)
+        }
+
+        /// The message may wake the app in the background, so this holds a
+        /// background task and bounds the TV refresh inside the reply window.
+        static func answer(deviceId: String, location requestLocation: String?, missing: [String]) async -> [String: Any] {
+            let assertion = await MainActor.run { QRunInBackgroundAssertion(name: "roam-watch-icons") }
+            defer { Task { @MainActor in assertion.release() } }
+
+            guard let dataHandler = try? await RoamDataHandler.sharedChecked() else { return [:] }
+            let device = await dataHandler.requestDevice(id: deviceId)
+            let location = device?.location ?? requestLocation ?? ""
+
+            var apps = await dataHandler.requestDeviceApps(deviceId: deviceId)
+            let lacking = apps.isEmpty || apps.contains {
+                missing.contains($0.id) && $0.iconHash == nil && ($0.lastSyncAt ?? .distantPast) < Date(timeIntervalSinceNow: -3600)
+            }
+            if lacking, let url = URL(string: location) {
+                Log.watch.notice("Refreshing \(deviceId, privacy: .public) for the watch's icons")
+                let client = ECPWebsocketClient(location: url, firmware: device?.softwareVersion)
+                await client.start()
+                let refreshClient = ECPWebsocketRefreshClient(id: deviceId, client: client, location: location)
+                _ = try? await withTimeout(delay: refreshTimeout) {
+                    await dataHandler.refreshDevice(client: refreshClient)
+                }
+                await client.cancel()
+                apps = await dataHandler.requestDeviceApps(deviceId: deviceId)
+            }
+
+            var icons: [String: String] = [:]
+            var iconData: [String: Data] = [:]
+            var inline: Set<String> = []
+            var budget = WatchIconMessage.inlineBudget
+            for app in apps.prefix(WatchDeviceSync.maxApps) {
+                guard let original = app.iconHash, let icon = watchIcon(original) else { continue }
+                icons[app.id] = icon.hash
+                guard missing.contains(app.id) else { continue }
+                if iconData[icon.hash] == nil {
+                    guard icon.data.count <= budget else { continue }
+                    iconData[icon.hash] = icon.data
+                    budget -= icon.data.count
+                }
+                inline.insert(app.id)
+            }
+            var reply: [String: Any] = ["iconData": iconData]
+            reply["apps"] = WatchDeviceSync.encodeApps(apps)
+            reply["icons"] = WatchIconMessage.encodeIcons(icons)
+            push(WCSession.default, apps: [deviceId: apps], alreadySent: [deviceId: inline])
+            Log.watch.notice(
+                "Sending \(iconData.count, privacy: .public) icons (\(WatchIconMessage.inlineBudget - budget, privacy: .public) bytes) for \(inline.count, privacy: .public) of \(missing.count, privacy: .public) missing apps on \(deviceId, privacy: .public)"
+            )
+            return reply
         }
     }
 

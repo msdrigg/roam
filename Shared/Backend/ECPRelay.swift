@@ -253,6 +253,67 @@ enum WatchDeviceSync {
     }
 }
 
+/// App icons for the watch, which often cannot query the TV itself.
+///
+/// The phone pushes each icon once as a `transferFile` carrying
+/// `fileMetadata`, which reaches the watch even while its app is closed.
+/// When the watch still lacks icons it asks for one TV's:
+/// `{"appIcons": 1, "deviceId", "location", "missing": [appId]}`. The phone
+/// refreshes that TV over its own session if its cache lacks them too, and
+/// answers `{"apps", "icons", "iconData"}`: a `WatchDeviceSync` app list, a
+/// JSON `{appId: hash}` map, and `{hash: Data}` for as many missing icons as fit.
+/// The watch asks again for those that did not fit. Icons are scaled down to
+/// watch size first, so their hashes differ from the phone's.
+enum WatchIconMessage {
+    static let marker = "appIcons"
+    static let fileMarker = "roamIcon"
+    /// WatchConnectivity replies are capped near 64 KB.
+    static let inlineBudget = 48_000
+
+    struct FileInfo: Equatable, Sendable {
+        let hash: String
+        let deviceId: String
+        let appId: String
+    }
+
+    static func request(deviceId: String, location: String, missing: [String]) -> [String: Any] {
+        [marker: 1, "deviceId": deviceId, "location": location, "missing": missing]
+    }
+
+    static func isRequest(_ message: [String: Any]) -> Bool {
+        message[marker] != nil
+    }
+
+    static func fileMetadata(_ info: FileInfo) -> [String: Any] {
+        [fileMarker: info.hash, "deviceId": info.deviceId, "appId": info.appId]
+    }
+
+    static func decodeFileMetadata(_ metadata: [String: Any]?) -> FileInfo? {
+        guard let hash = metadata?[fileMarker] as? String,
+            let deviceId = metadata?["deviceId"] as? String,
+            let appId = metadata?["appId"] as? String
+        else { return nil }
+        return FileInfo(hash: hash, deviceId: deviceId, appId: appId)
+    }
+
+    static func encodeIcons(_ icons: [String: String]) -> String? {
+        guard !icons.isEmpty, let data = try? JSONEncoder().encode(icons) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    static func decodeIcons(_ string: String?) -> [String: String] {
+        guard let data = string?.data(using: .utf8),
+            let icons = try? JSONDecoder().decode([String: String].self, from: data)
+        else { return [:] }
+        return icons
+    }
+
+    /// Icon bytes the watch can trust: the hash names the file.
+    static func verified(_ data: Data, hash: String) -> Bool {
+        !data.isEmpty && fastHashData(data: data) == hash
+    }
+}
+
 /// Asks the phone to scan its network for TVs, since the watch cannot send the
 /// SSDP multicast itself. The reply is a `WatchDeviceSync` map of every device
 /// the phone knows once the scan ends.

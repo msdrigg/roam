@@ -333,6 +333,17 @@ func storeIconToDisk(iconData: Data, hash: String) throws -> URL {
     return try storeUserFileToDisk(data: iconData, filename: hash, path: ["roku-icons"])
 }
 
+func iconFileURL(hash: String) -> URL? {
+    roamAppGroupContainerURL()?
+        .appendingPathComponent("roku-icons", isDirectory: true)
+        .appendingPathComponent(hash)
+}
+
+func iconFileExists(hash: String) -> Bool {
+    guard let url = iconFileURL(hash: hash) else { return false }
+    return FileManager.default.fileExists(atPath: url.path)
+}
+
 @discardableResult
 func storeAttachmentToDisk(attachmentData: Data, hash: String, filename: String) throws -> URL {
     return try storeUserFileToDisk(data: attachmentData, filename: filename, path: ["message-attachments", hash])
