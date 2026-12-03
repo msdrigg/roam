@@ -1,5 +1,1 @@
--   Busca por voz: diga o que você quer assistir e o Roam encontra na sua TV
--   Melhor fluxo de áudio no modo fones de ouvido
--   Apple Watch: modo fones de ouvido
--   Apple Watch: correções nas mensagens
--   Apple Watch: conexão melhor com a TV pelo iPhone
+-   Melhorias de desempenho e correções de bugs

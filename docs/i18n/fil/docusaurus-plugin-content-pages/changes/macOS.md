@@ -1,2 +1,1 @@
--   Voice search: sabihin kung ano ang gusto mong panoorin at hahanapin ito ng Roam sa iyong TV
--   Mas mahusay na audio throughput sa headphones mode
+-   Mga pagpapahusay sa performance at pag-aayos ng mga bug

@@ -1,2 +1,1 @@
--   Busca por voz: diga o que você quer assistir e o Roam encontra na sua TV
--   Melhor fluxo de áudio no modo fones de ouvido
+-   Melhorias de performance e correções de bugs

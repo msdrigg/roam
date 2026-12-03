@@ -1,5 +1,1 @@
--   Ricerca vocale: di' cosa vuoi guardare e Roam lo trova sulla tua TV
--   Migliore flusso audio in modalità cuffie
--   Apple Watch: modalità cuffie
--   Apple Watch: correzioni alla messaggistica
--   Apple Watch: connessione alla TV migliorata tramite iPhone
+-   Miglioramenti delle prestazioni e correzioni di bug

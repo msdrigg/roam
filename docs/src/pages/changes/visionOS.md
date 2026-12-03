@@ -1,2 +1,1 @@
--   Voice search: say what you want to watch and Roam finds it on your TV
--   Better audio throughput in headphones mode
+-   Performance improvements and bug fixes

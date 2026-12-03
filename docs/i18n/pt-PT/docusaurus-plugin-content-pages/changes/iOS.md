@@ -1,5 +1,1 @@
--   Pesquisa por voz: diga o que quer ver e o Roam encontra-o na sua TV
--   Melhor débito de áudio no modo auscultadores
--   Apple Watch: modo auscultadores
--   Apple Watch: correções nas mensagens
--   Apple Watch: melhor ligação à TV através do iPhone
+-   Melhorias de desempenho e correção de bugs

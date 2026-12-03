@@ -1,2 +1,1 @@
--   Tìm kiếm bằng giọng nói: hãy nói điều bạn muốn xem và Roam sẽ tìm trên TV của bạn
--   Cải thiện luồng âm thanh ở chế độ tai nghe
+-   Cải thiện hiệu suất và sửa lỗi

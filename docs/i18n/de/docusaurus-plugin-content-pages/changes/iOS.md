@@ -1,5 +1,1 @@
--   Sprachsuche: Sag, was du sehen möchtest, und Roam findet es auf deinem Fernseher
--   Besserer Audiodurchsatz im Kopfhörermodus
--   Apple Watch: Kopfhörermodus
--   Apple Watch: Fehlerbehebungen bei Nachrichten
--   Apple Watch: Bessere Verbindung zum Fernseher über dein iPhone
+-   Leistungsverbesserungen und Fehlerbehebungen

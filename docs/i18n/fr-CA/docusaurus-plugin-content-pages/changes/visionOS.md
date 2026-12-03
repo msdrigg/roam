@@ -1,2 +1,1 @@
--   Recherche vocale : dites ce que vous voulez regarder et Roam le trouve sur votre télé
--   Meilleur débit audio en mode écouteurs
+-   Améliorations de la performance et corrections de bogues

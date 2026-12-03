@@ -1,5 +1,1 @@
--   Búsqueda por voz: di lo que quieres ver y Roam lo encuentra en tu TV
--   Mejor rendimiento de audio en el modo audífonos
--   Apple Watch: modo audífonos
--   Apple Watch: correcciones en la mensajería
--   Apple Watch: mejor conexión con la TV a través del iPhone
+-   Mejoras de rendimiento y corrección de errores
