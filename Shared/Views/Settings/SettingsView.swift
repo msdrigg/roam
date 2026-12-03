@@ -126,7 +126,8 @@ struct SettingsView: View {
     }
 
     var hiddenDevices: [Device] {
-        (hiddenDeviceListLoader.devices ?? []).compactMap { allDevicesById[$0] }.filter { $0.hiddenAt != nil }
+        (hiddenDeviceListLoader.devices ?? []).compactMap { allDevicesById[$0] }
+            .filter { $0.hiddenAt != nil && !deletingIds.contains($0.id) }
     }
 
     private var allDeviceIds: [String] {
@@ -247,8 +248,8 @@ struct SettingsView: View {
                             }
                         }
                     }
-                    .onChange(of: deviceListLoader.devices) { _, ids in
-                        deletingIds.formIntersection(ids ?? [])
+                    .onChange(of: allDeviceIds) { _, ids in
+                        deletingIds.formIntersection(ids)
                     }
                 }
 #if os(watchOS)
@@ -508,16 +509,17 @@ struct SettingsView: View {
                                 HiddenDeviceListItem(device: device)
                             }
                             .onDelete { indexSet in
-                                for index in indexSet {
-                                    if let model = hiddenDevices[safe: index] {
-                                        let pid = model.id
-                                        Task {
-                                            do {
-                                                try await RoamDataHandler.shared.deleteDevice(id: pid)
-                                            } catch {
-                                                Log.userInteraction.error("Error deleting device \(error, privacy: .public)")
-                                                deviceError = error
-                                            }
+                                let ids = indexSet.compactMap { hiddenDevices[safe: $0]?.id }
+                                deletingIds.formUnion(ids)
+                                Task {
+                                    for id in ids {
+                                        do {
+                                            try await RoamDataHandler.shared.deleteDevice(id: id)
+                                        } catch {
+                                            Log.userInteraction.error("Error deleting device \(error, privacy: .public)")
+                                            deletingIds.subtract(ids)
+                                            deviceError = error
+                                            return
                                         }
                                     }
                                 }
