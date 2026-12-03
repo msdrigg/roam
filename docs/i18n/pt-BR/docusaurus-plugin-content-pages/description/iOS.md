@@ -1,5 +1,6 @@
 Roam é um aplicativo gratuito e sem anúncios!
 
+-   Novo: busca por voz. Diga o que você quer assistir e o Roam procura na sua TV
 -   Compatível com Mac, iPhone, iPad, Apple Watch, VisionOS e (em breve) Apple TV!
 -   Integração inteligente com a plataforma, com atalhos de teclado no Mac e controle por teclado/volume no iOS
 -   Use atalhos, widgets ou Siri para controlar sua TV sem precisar abrir o app

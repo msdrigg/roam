@@ -1,1 +1,2 @@
--   Melhorias de desempenho e correções de bugs
+-   Pesquisa por voz: diga o que quer ver e o Roam encontra-o na sua TV
+-   Melhor débito de áudio no modo auscultadores

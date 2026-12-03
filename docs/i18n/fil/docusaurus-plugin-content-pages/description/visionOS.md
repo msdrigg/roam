@@ -1,5 +1,6 @@
 Ang Roam ay isang libreng app na walang mga ad!
 
+-   Bago: voice search. Sabihin kung ano ang gusto mong panoorin at hahanapin ito ng Roam sa iyong TV
 -   Tumatakbo sa Mac, iPhone, iPad, Apple Watch, Apple TV at ngayon pati Vision Pro
 -   Katutubong integrasyon sa visionOS platform para sa madaling paggamit
 -   Suporta sa Headphones mode (pwede mong patugtugin ang audio mula sa iyong TV gamit ang headphones mo)

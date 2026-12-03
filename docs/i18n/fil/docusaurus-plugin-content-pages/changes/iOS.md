@@ -1,1 +1,5 @@
--   Mga pagpapabuti sa performance at pag-aayos ng mga bug
+-   Voice search: sabihin kung ano ang gusto mong panoorin at hahanapin ito ng Roam sa iyong TV
+-   Mas mahusay na audio throughput sa headphones mode
+-   Apple Watch: headphones mode
+-   Apple Watch: mga ayos sa messaging
+-   Apple Watch: mas maayos na koneksyon sa TV sa pamamagitan ng iyong iPhone

@@ -1,5 +1,6 @@
 Roam 是一款免费无广告的应用！
 
+-   新功能：语音搜索。说出你想看的内容，Roam 会在电视上为你搜索
 -   支持 Mac、iPhone、iPad、Apple Watch、VisionOS 以及（即将支持）Apple TV
 -   智能平台集成：在 Mac 上支持键盘快捷键，在 iOS 上支持键盘和音量控制
 -   可通过快捷指令、小组件或 Siri 控制电视，无需打开应用

@@ -1,1 +1,2 @@
--   Leistungsverbesserungen und Fehlerbehebungen
+-   Sprachsuche: Sag, was du sehen möchtest, und Roam findet es auf deinem Fernseher
+-   Besserer Audiodurchsatz im Kopfhörermodus

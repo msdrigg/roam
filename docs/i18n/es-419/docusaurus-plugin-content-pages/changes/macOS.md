@@ -1,1 +1,2 @@
--   Mejoras de rendimiento y corrección de errores
+-   Búsqueda por voz: di lo que quieres ver y Roam lo encuentra en tu TV
+-   Mejor rendimiento de audio en el modo audífonos

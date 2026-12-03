@@ -1,1 +1,2 @@
--   Miglioramenti delle prestazioni e correzione di bug
+-   Ricerca vocale: di' cosa vuoi guardare e Roam lo trova sulla tua TV
+-   Migliore flusso audio in modalità cuffie

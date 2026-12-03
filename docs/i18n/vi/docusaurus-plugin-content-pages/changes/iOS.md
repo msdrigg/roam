@@ -1,1 +1,5 @@
--   Cải thiện hiệu suất và sửa lỗi
+-   Tìm kiếm bằng giọng nói: hãy nói điều bạn muốn xem và Roam sẽ tìm trên TV của bạn
+-   Cải thiện luồng âm thanh ở chế độ tai nghe
+-   Apple Watch: chế độ tai nghe
+-   Apple Watch: sửa lỗi nhắn tin
+-   Apple Watch: kết nối TV tốt hơn qua iPhone
