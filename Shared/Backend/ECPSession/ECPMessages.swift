@@ -19,6 +19,8 @@ enum ECPNotification: Decodable {
     case texteditChanged(TextEditState)
     case texteditOpened(TextEditState)
     case texteditClosed
+    /// Any other event, such as `power-mode-changed`, with its fields as text.
+    case other(type: String, fields: [String: String])
 
     enum NotifyCodingKey: String, CodingKey {
         case notify
@@ -29,20 +31,37 @@ enum ECPNotification: Decodable {
         case texteditChanged = "textedit-changed"
     }
 
-    var notifyType: NotifyType {
+    var notifyName: String {
         switch self {
         case .texteditChanged:
-            return .texteditChanged
+            return NotifyType.texteditChanged.rawValue
         case .texteditOpened:
-            return .texteditOpened
+            return NotifyType.texteditOpened.rawValue
         case .texteditClosed:
-            return .texteditClosed
+            return NotifyType.texteditClosed.rawValue
+        case .other(let type, _):
+            return type
         }
     }
 
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: NotifyCodingKey.self)
-        let notify = try container.decode(NotifyType.self, forKey: .notify)
+        let name = try container.decode(String.self, forKey: .notify)
+        guard let notify = NotifyType(rawValue: name) else {
+            let fields = try decoder.container(keyedBy: AnyKey.self)
+            var values: [String: String] = [:]
+            for key in fields.allKeys where key.stringValue != "notify" {
+                if let text = try? fields.decode(String.self, forKey: key) {
+                    values[key.stringValue] = text
+                } else if let number = try? fields.decode(Double.self, forKey: key) {
+                    values[key.stringValue] = number == number.rounded() ? String(Int(number)) : String(number)
+                } else if let flag = try? fields.decode(Bool.self, forKey: key) {
+                    values[key.stringValue] = String(flag)
+                }
+            }
+            self = .other(type: name, fields: values)
+            return
+        }
 
         switch notify {
         case .texteditChanged:

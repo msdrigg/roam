@@ -45,7 +45,7 @@
             // so reading it never triggers the system paste notice.
             @State private var lastHandledPasteboardChangeCount: Int = -1
             @AppStorage(UserDefaultKeys.disablePastedUrlSuggestions) private
-                var disablePastedUrlSuggestions: Bool = false
+                var disablePastedUrlSuggestions: Bool = true
             private let pastedUrlOfferTip = PastedUrlOfferTip()
         #endif
         @State private var bottomBannerVisible: Bool = false

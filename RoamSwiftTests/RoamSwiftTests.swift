@@ -237,3 +237,50 @@ struct DiagnosticsSummaryPackingTests {
         #expect(only.count <= discordMessageContentLimit)
     }
 }
+
+struct PastedUrlTests {
+    private func parse(_ url: String) -> [String]? {
+        parsePastedUrl(url).map { [$0.0, $0.1["contentId"] ?? "", $0.1["mediaType"] ?? ""] }
+    }
+
+    @Test func youTube() {
+        let video = ["837", "dQw4w9WgXcQ", "episode"]
+        #expect(parse("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42") == video)
+        #expect(parse("https://youtu.be/dQw4w9WgXcQ?si=abc123") == video)
+        #expect(parse("https://youtu.be/dQw4w9WgXcQ") == video)
+        #expect(parse("https://m.youtube.com/shorts/dQw4w9WgXcQ?feature=share") == video)
+        #expect(parse("https://www.youtube.com/live/dQw4w9WgXcQ") == video)
+        #expect(parse("https://www.youtube.com/@channel") == ["837", "", ""])
+        #expect(parse("https://notyoutube.com/watch?v=dQw4w9WgXcQ") == nil)
+    }
+
+    @Test func youTubeTV() {
+        #expect(parse("https://tv.youtube.com/watch/AbCdEfGhIjK?vp=0gEEEgIwAQ") == ["195316", "AbCdEfGhIjK", "episode"])
+        #expect(parse("https://tv.youtube.com/browse/UC123") == ["195316", "", ""])
+    }
+
+    @Test func primeVideo() {
+        let gti = "amzn1.dv.gti.0ab1c2d3-e4f5-6789-0abc-def123456789"
+        #expect(parse("https://www.amazon.com/gp/video/detail/B0CXYZ1234/ref=atv_dp_share") == ["13", "B0CXYZ1234", "movie"])
+        #expect(parse("https://www.amazon.com/gp/video/detail/\(gti)/ref=x") == ["13", gti, "movie"])
+        #expect(parse("https://www.primevideo.com/detail/0QXYZ123ABC/ref=atv_sr_def") == ["13", "0QXYZ123ABC", "movie"])
+        #expect(parse("https://www.primevideo.com/region/na/detail/Some-Title/0QXYZ123ABC") == ["13", "0QXYZ123ABC", "movie"])
+        #expect(parse("https://watch.amazon.com/detail?gti=\(gti)") == ["13", gti, "movie"])
+        #expect(parse("https://www.amazon.com/dp/B08N5WRWNW") == nil)
+        #expect(parse("https://www.amazon.com/Echo-Dot/dp/B09B8V1LZ3/ref=sr_1_1") == nil)
+    }
+
+    @Test func appleTV() {
+        #expect(parse("https://tv.apple.com/us/movie/f1-the-movie/umc.cmc.3t6dvnnr87zwd4wmvpdx5came?l=en-US") == ["551012", "umc.cmc.3t6dvnnr87zwd4wmvpdx5came", "movie"])
+        #expect(parse("https://tv.apple.com/us/show/severance/umc.cmc.1srk2goyh2q2zdxcx605w8vtx") == ["551012", "umc.cmc.1srk2goyh2q2zdxcx605w8vtx", "series"])
+        #expect(parse("https://tv.apple.com/us/episode/good-news-about-hell/umc.cmc.4ttl8z7sglzcbfyvkm9xq5qa?showId=umc.cmc.1srk2goyh2q2zdxcx605w8vtx") == ["551012", "umc.cmc.4ttl8z7sglzcbfyvkm9xq5qa", "episode"])
+        #expect(parse("https://tv.apple.com/us") == ["551012", "", ""])
+    }
+
+    @Test func plex() {
+        #expect(parse("https://watch.plex.tv/movie/the-matrix") == ["13535", "the-matrix", "movie"])
+        #expect(parse("https://watch.plex.tv/en-GB/show/the-office-us") == ["13535", "the-office-us", "series"])
+        #expect(parse("https://watch.plex.tv/show/the-office-us/season/2/episode/1") == ["13535", "the-office-us", "episode"])
+        #expect(parse("https://app.plex.tv/desktop") == ["13535", "", ""])
+    }
+}

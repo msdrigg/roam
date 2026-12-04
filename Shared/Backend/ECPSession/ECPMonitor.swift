@@ -149,6 +149,8 @@ final class ECPMonitor {
             textEditStatus = .editing(state)
         case .texteditClosed:
             textEditStatus = .off
+        case .other:
+            break
         }
     }
 

@@ -716,9 +716,9 @@ actor ECPWebsocketClient {
 
         switch response {
         case .notify(let notify):
-            Log.connection.notice("Getting notify \(notify.notifyType.rawValue, privacy: .public)")
+            Log.connection.notice("Getting notify \(notify.notifyName, privacy: .public)")
             if Self.PrintAllTraffic {
-                Log.connection.notice("[TRAFFIC] IN notify type=\(notify.notifyType.rawValue, privacy: .public): \(String(describing: notify), privacy: .public)")
+                Log.connection.notice("[TRAFFIC] IN notify type=\(notify.notifyName, privacy: .public): \(String(describing: notify), privacy: .public)")
             }
             self.notificationhandler(notify)
         case .response(let response):

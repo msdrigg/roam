@@ -61,7 +61,7 @@ struct SettingsView: View {
     @AppStorage(UserDefaultKeys.shouldScanIPRangeAutomatically) private var scanIpAutomatically: Bool = true
     @AppStorage(UserDefaultKeys.shouldControlVolumeWithHWButtons) private var controlVolumeWithHWButtons: Bool = true
 #if os(iOS)
-    @AppStorage(UserDefaultKeys.disablePastedUrlSuggestions) private var disablePastedUrlSuggestions: Bool = false
+    @AppStorage(UserDefaultKeys.disablePastedUrlSuggestions) private var disablePastedUrlSuggestions: Bool = true
 #endif
     @AppStorage(UserDefaultKeys.showMenuBar) private var showMenuBar: Bool = false
     @AppStorage(UserDefaultKeys.userMajorActionCount) private var majorActionsCount: Int = 0
@@ -455,6 +455,9 @@ struct SettingsView: View {
                 .buttonStyle(.plain)
 #endif
 #endif
+#if os(macOS)
+                CommandLineToolRow()
+#endif
                 if majorActionsCount > 5 {
                     ShareLink(
                         item: URL(string: "https://apps.apple.com/us/app/roam-a-better-remote-for-roku/id6469834197")!
@@ -648,5 +651,41 @@ struct MacSettings: View {
 ) {
     @Previewable @State var path: [NavigationDestination] = []
     return SettingsView(path: $path, destination: .global)
+}
+#endif
+
+#if os(macOS)
+/// The app is sandboxed and cannot write to /usr/local/bin, so the user runs the link command.
+struct CommandLineToolRow: View {
+    @State private var copied = false
+
+    private var installCommand: String {
+        let binary = Bundle.main.executablePath ?? "/Applications/Roam.app/Contents/MacOS/Roam"
+        return "sudo mkdir -p /usr/local/bin && sudo ln -sf '\(binary)' /usr/local/bin/roam"
+    }
+
+    var body: some View {
+        Button {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(installCommand, forType: .string)
+            copied = true
+            Task {
+                try? await Task.sleep(for: .seconds(2))
+                copied = false
+            }
+        } label: {
+            HStack {
+                Label(
+                    String(localized: "Copy command line tool install command", comment: "Label on a settings button that copies a Terminal command installing the roam command line tool"),
+                    systemImage: copied ? "checkmark" : "terminal"
+                )
+                Spacer()
+            }
+        }
+        .help(installCommand)
+        .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
+        .buttonStyle(.plain)
+    }
 }
 #endif

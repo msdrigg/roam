@@ -7,6 +7,12 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		00AFC11C00000000000000D2 /* CLIStreams.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00AFC11C00000000000000D1 /* CLIStreams.swift */; };
+		00AFC11C0000000000000002 /* RoamMain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00AFC11C0000000000000001 /* RoamMain.swift */; };
+		00AFC11C0000000000000004 /* RoamCLI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00AFC11C0000000000000003 /* RoamCLI.swift */; };
+		00AFC11C0000000000000006 /* CLIRemote.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00AFC11C0000000000000005 /* CLIRemote.swift */; };
+		00AFC11C0000000000000008 /* CLICommands.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00AFC11C0000000000000007 /* CLICommands.swift */; };
+		00AFC11C000000000000000A /* CLIOutput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00AFC11C0000000000000009 /* CLIOutput.swift */; };
 		A0C1CE8D2929EE2EB3012AFA /* VoiceCommandSnapshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C1CEA3DA1F07681623AA03 /* VoiceCommandSnapshotTests.swift */; };
 		A0C1CEFC198408A96DFEC3AD /* VoiceLiveTVTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C1CEF2788BD78A9E5AC0D7 /* VoiceLiveTVTests.swift */; };
 		A0C1CE53E606FD031178255B /* VoiceCommandTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C1CEA0405D045D52815A9A /* VoiceCommandTests.swift */; };
@@ -525,6 +531,12 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		00AFC11C00000000000000D1 /* CLIStreams.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CLIStreams.swift; sourceTree = "<group>"; };
+		00AFC11C0000000000000001 /* RoamMain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoamMain.swift; sourceTree = "<group>"; };
+		00AFC11C0000000000000003 /* RoamCLI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoamCLI.swift; sourceTree = "<group>"; };
+		00AFC11C0000000000000005 /* CLIRemote.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CLIRemote.swift; sourceTree = "<group>"; };
+		00AFC11C0000000000000007 /* CLICommands.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CLICommands.swift; sourceTree = "<group>"; };
+		00AFC11C0000000000000009 /* CLIOutput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CLIOutput.swift; sourceTree = "<group>"; };
 		A0C1CEA3DA1F07681623AA03 /* VoiceCommandSnapshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceCommandSnapshotTests.swift; sourceTree = "<group>"; };
 		A0C1CEF2788BD78A9E5AC0D7 /* VoiceLiveTVTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceLiveTVTests.swift; sourceTree = "<group>"; };
 		A0C1CEA0405D045D52815A9A /* VoiceCommandTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceCommandTests.swift; sourceTree = "<group>"; };
@@ -805,6 +817,18 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		00AFC11C0000000000000064 /* CLI */ = {
+			isa = PBXGroup;
+			children = (
+				00AFC11C0000000000000003 /* RoamCLI.swift */,
+				00AFC11C0000000000000005 /* CLIRemote.swift */,
+				00AFC11C0000000000000007 /* CLICommands.swift */,
+				00AFC11C0000000000000009 /* CLIOutput.swift */,
+				00AFC11C00000000000000D1 /* CLIStreams.swift */,
+			);
+			path = CLI;
+			sourceTree = "<group>";
+		};
 		A0C1CE0000000000000000A0 /* Voice */ = {
 			isa = PBXGroup;
 			children = (
@@ -1198,6 +1222,7 @@
 				AFC0FFEE1A2B3C4D5E6F7081 /* HeadphonesModeController.swift */,
 				AFA4ECF6875139375470B831 /* TimedMuteController.swift */,
 				AFC24EFE2AD0E5A1002AB66C /* RoamApp.swift */,
+				00AFC11C0000000000000001 /* RoamMain.swift */,
 				AF65A8892BB5ABF9005ECF7F /* RoamAppDelegate.swift */,
 				AF250517A05AA05CA05A0AB0 /* ScreenshotCapture.swift */,
 				AFC4A6592AE88411005DAC6C /* LatencyListener.swift */,
@@ -1208,6 +1233,7 @@
 				AF0C82862AEB3AA500CBE7F8 /* Views */,
 				AF95B74D2ADF43A4005FC338 /* AudioPlayer */,
 				A0C1CE0000000000000000A0 /* Voice */,
+				00AFC11C0000000000000064 /* CLI */,
 			);
 			path = Roam;
 			sourceTree = "<group>";
@@ -1801,6 +1827,12 @@
 		AFC24EF72AD0E5A1002AB66C /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			files = (
+				00AFC11C0000000000000002 /* RoamMain.swift in Sources */,
+				00AFC11C0000000000000004 /* RoamCLI.swift in Sources */,
+				00AFC11C0000000000000006 /* CLIRemote.swift in Sources */,
+				00AFC11C0000000000000008 /* CLICommands.swift in Sources */,
+				00AFC11C00000000000000D2 /* CLIStreams.swift in Sources */,
+				00AFC11C000000000000000A /* CLIOutput.swift in Sources */,
 				A0C1CE29AED262C19210058E /* VoiceCommandViews.swift in Sources */,
 				A0C1CEF91D88FC32F833FF6C /* VoiceCommandController.swift in Sources */,
 				A0C1CE2D1A65C430404106F5 /* VoiceCommandBackend.swift in Sources */,

@@ -61,6 +61,7 @@ struct VoiceLiveTVTests {
                 switch notification {
                 case .texteditOpened(let state), .texteditChanged(let state): notified.set(state.texteditId)
                 case .texteditClosed: notified.set(nil)
+                case .other: break
                 }
             }
         )

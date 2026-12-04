@@ -7,7 +7,6 @@ import UniformTypeIdentifiers
     import AppKit
 #endif
 
-@main
 struct RoamApp: App {
     #if os(macOS)
         @Environment(\.openWindow) private var openWindow

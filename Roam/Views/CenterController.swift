@@ -60,6 +60,7 @@ struct CenterController: View {
                                     }
                                 })
                                 .accessibilityIdentifier(button.2)
+                                .buttonRepeatBehavior(button.1 == .select ? .automatic : .enabled)
                                 #if !os(watchOS)
                                 .modifier(CustomKeyboardShortcutModifier(title: button.3))
                                 #endif

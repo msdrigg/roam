@@ -99,6 +99,15 @@ public func parsePastedUrl(_ input: String) -> (String, [String: String])? {
     if let pattern = parseSlingUrl(url, host: host) {
         return pattern
     }
+    if let pattern = parseYouTubeTVUrl(url, host: host) {
+        return pattern
+    }
+    if let pattern = parseAppleTVUrl(url, host: host) {
+        return pattern
+    }
+    if let pattern = parsePlexUrl(url, host: host) {
+        return pattern
+    }
     if let pattern = parseYouTubeUrl(url, host: host) {
         return pattern
     }
@@ -141,31 +150,18 @@ private func parseSlingUrl(_ url: URL, host: String) -> (String, [String: String
 }
 
 private func parseAmazonPrimeUrl(_ url: URL, host: String) -> (String, [String: String])? {
-    var parsedData: [String: String] = [:]
     let appId = "13"
-
-    if host.contains("amazon.com") {
-        Log.connection.notice("Parsing amazon url\(url, privacy: .public)")
-        let pathComponents = url.pathComponents
-        // swiftlint:disable:next force_try
-        if pathComponents.last?.starts(with: try! Regex("amzn.?\\.dv")) == true {
-            if let lastComponent = pathComponents.last {
-                Log.connection.notice("Parsing 'amzn' amazon url \(lastComponent, privacy: .public)")
-                parsedData["contentId"] = lastComponent
-            }
-            parsedData["mediaType"] = "movie"
-        } else {
-            Log.connection.notice("Parsing standard amazon url \(pathComponents, privacy: .public)")
-            parsedData["contentId"] = pathComponents.last{ piece in
-                // swiftlint:disable:next force_try
-                !piece.starts(with: try! Regex("ref"))
-            }
-            parsedData["mediaType"] = "movie"
-        }
-        return (appId, parsedData)
+    let path = pathSegments(url)
+    let isPrimeHost = hostMatches(host, "primevideo.com") || hostMatches(host, "watch.amazon.com")
+    // Shopping links share amazon.com with Prime Video, and only /gp/video/ paths are videos.
+    guard isPrimeHost || (hostMatches(host, "amazon.com") && path.starts(with: ["gp", "video"])) else {
+        return nil
     }
 
-    return nil
+    let detailId = path.last { $0.hasPrefix("amzn1.dv.") }
+        ?? path.drop { $0 != "detail" }.dropFirst().last { !$0.hasPrefix("ref=") }
+    guard let contentId = queryValue(url, "gti") ?? detailId else { return (appId, [:]) }
+    return (appId, ["contentId": contentId, "mediaType": "movie"])
 }
 
 private func parseParamountUrl(_ url: URL, host: String) -> (String, [String: String])? {
@@ -310,23 +306,82 @@ private func parseMaxUrl(_ url: URL, host: String) -> (String, [String: String])
 }
 
 private func parseYouTubeUrl(_ url: URL, host: String) -> (String, [String: String])? {
-    var parsedData: [String: String] = [:]
-    let youtubeId = "837"
-
-    if host.contains("youtube.com") || host.contains("youtu.be") {
-        if let queryItems = URLComponents(string: url.absoluteString)?.queryItems {
-            for item in queryItems where item.name == "v" {
-                parsedData["contentId"] = item.value
-                break
-            }
-        } else if host.contains("youtu.be"), let contentId = url.lastPathComponent as String? {
-            parsedData["contentId"] = contentId
+    let appId = "837"
+    let path = pathSegments(url)
+    let videoId: String?
+    if hostMatches(host, "youtu.be") {
+        videoId = path.first
+    } else if hostMatches(host, "youtube.com") || hostMatches(host, "youtube-nocookie.com") {
+        if let value = queryValue(url, "v") {
+            videoId = value
+        } else if path.count >= 2, ["shorts", "live", "embed", "v"].contains(path[0]) {
+            videoId = path[1]
+        } else {
+            videoId = nil
         }
-        parsedData["mediaType"] = "episode"
-        return (youtubeId, parsedData)
+    } else {
+        return nil
     }
 
-    return nil
+    guard let videoId, !videoId.isEmpty else { return (appId, [:]) }
+    return (appId, ["contentId": videoId, "mediaType": "episode"])
+}
+
+private func parseYouTubeTVUrl(_ url: URL, host: String) -> (String, [String: String])? {
+    let appId = "195316"
+    guard hostMatches(host, "tv.youtube.com") else { return nil }
+    let path = pathSegments(url)
+    guard path.count >= 2, path[0] == "watch" else { return (appId, [:]) }
+    return (appId, ["contentId": path[1], "mediaType": "episode"])
+}
+
+/// tv.apple.com/us/movie/<slug>/umc.cmc.<id>, with show and episode in place of movie.
+private func parseAppleTVUrl(_ url: URL, host: String) -> (String, [String: String])? {
+    let appId = "551012"
+    guard hostMatches(host, "tv.apple.com") else { return nil }
+    let path = pathSegments(url)
+    guard let contentId = path.last(where: { $0.hasPrefix("umc.") }) else { return (appId, [:]) }
+    let mediaType = if path.contains("episode") {
+        "episode"
+    } else if path.contains("show") {
+        "series"
+    } else {
+        "movie"
+    }
+    return (appId, ["contentId": contentId, "mediaType": mediaType])
+}
+
+/// watch.plex.tv/movie/<slug> and /show/<slug>[/season/<n>/episode/<n>], optionally under a locale.
+private func parsePlexUrl(_ url: URL, host: String) -> (String, [String: String])? {
+    let appId = "13535"
+    guard hostMatches(host, "plex.tv") else { return nil }
+    let path = pathSegments(url)
+    guard let kind = path.firstIndex(where: { $0 == "movie" || $0 == "show" }), kind + 1 < path.count
+    else { return (appId, [:]) }
+    let mediaType = if path[kind] == "movie" {
+        "movie"
+    } else if path.contains("episode") {
+        "episode"
+    } else if path.contains("season") {
+        "season"
+    } else {
+        "series"
+    }
+    return (appId, ["contentId": path[kind + 1], "mediaType": mediaType])
+}
+
+private func hostMatches(_ host: String, _ domain: String) -> Bool {
+    let host = host.lowercased()
+    return host == domain || host.hasSuffix("." + domain)
+}
+
+private func pathSegments(_ url: URL) -> [String] {
+    url.pathComponents.filter { $0 != "/" }
+}
+
+private func queryValue(_ url: URL, _ name: String) -> String? {
+    URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?
+        .first { $0.name == name }?.value
 }
 
 public func kebabParamDecodingStrategy() -> JSONDecoder.KeyDecodingStrategy {
