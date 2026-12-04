@@ -29,6 +29,7 @@ use axum::{
 use base64::{Engine, prelude::BASE64_STANDARD};
 use rand::{TryRng, rngs::SysRng};
 use sha2::{Digest, Sha256};
+use subtle::ConstantTimeEq;
 
 use crate::{
     AppContext,
@@ -638,7 +639,7 @@ fn authenticate_legacy(
         ));
     };
     let presented = header(headers, "x-api-key").unwrap_or_default();
-    if presented.is_empty() || presented != expected {
+    if !api_key_matches(&presented, expected) {
         return Err(ApiError::Unauthorized("Unauthorized".to_string()));
     }
 
@@ -659,6 +660,16 @@ fn authenticate_legacy(
     })
 }
 
+/// Hashing first keeps the comparison constant-time in the key's length too.
+fn api_key_matches(presented: &str, expected: &str) -> bool {
+    if presented.is_empty() || expected.is_empty() {
+        return false;
+    }
+    let presented = Sha256::digest(presented.as_bytes());
+    let expected = Sha256::digest(expected.as_bytes());
+    presented.as_slice().ct_eq(expected.as_slice()).into()
+}
+
 /// Guards the crash and symbolication routes, which no app build ever calls.
 pub async fn crash_auth(
     State(app_context): State<AppContext>,
@@ -666,7 +677,7 @@ pub async fn crash_auth(
     next: Next,
 ) -> Result<Response, ApiError> {
     let presented = header(request.headers(), "x-api-key").unwrap_or_default();
-    if presented.is_empty() || presented != app_context.crash_api_key() {
+    if !api_key_matches(&presented, app_context.crash_api_key()) {
         return Err(ApiError::Unauthorized("Unauthorized".to_string()));
     }
     Ok(next.run(request).await)
@@ -675,6 +686,15 @@ pub async fn crash_auth(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn api_key_matches_only_the_exact_key() {
+        assert!(api_key_matches("secret-key", "secret-key"));
+        assert!(!api_key_matches("secret-kez", "secret-key"));
+        assert!(!api_key_matches("secret-key-longer", "secret-key"));
+        assert!(!api_key_matches("", "secret-key"));
+        assert!(!api_key_matches("", ""));
+    }
 
     #[test]
     fn a_bound_session_may_only_address_its_own_user() {
