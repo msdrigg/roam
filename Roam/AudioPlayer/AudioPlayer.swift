@@ -418,11 +418,25 @@ actor AudioPlayer {
         private func handleRouteChange(reason: AVAudioSession.RouteChangeReason) {
             switch reason {
             case .oldDeviceUnavailable:
-                stop()
+                if HeadphonesOutputGate.shared.isArmed {
+                    // Keeps playing into a muted mixer so playback can resume in sync.
+                    HeadphonesOutputGate.shared.evaluateRoute()
+                    applyOutputGate()
+                    restartAudio()
+                } else {
+                    stop()
+                }
             case .newDeviceAvailable, .routeConfigurationChange:
                 restartAudio()
             default:
                 break
+            }
+        }
+
+        private func applyOutputGate() {
+            let volume: Float = HeadphonesOutputGate.shared.isPaused ? 0 : 1
+            if engine.mainMixerNode.outputVolume != volume {
+                engine.mainMixerNode.outputVolume = volume
             }
         }
 
@@ -453,6 +467,9 @@ actor AudioPlayer {
         // between the two calls; otherwise it takes the early return and costs a
         // format comparison.
         try prepareGraph()
+        #if !os(macOS)
+            applyOutputGate()
+        #endif
         try catchingAVFAudioExceptions { streamAudioNode.play() }
         Log.headphones
             .notice(
@@ -514,6 +531,9 @@ actor AudioPlayer {
             return
         }
 
+        #if !os(macOS)
+            applyOutputGate()
+        #endif
         scheduledCount += 1
         if scheduledCount % 100 == 1 {
             Log.headphones

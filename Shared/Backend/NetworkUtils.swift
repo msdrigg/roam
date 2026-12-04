@@ -281,6 +281,66 @@ func isUnsupportedDiscoveryInterfaceName(_ name: String) -> Bool {
         name.hasPrefix("ipsec")
 }
 
+/// `ipsec` is left out: iOS brings those up for Wi-Fi calling, not only for VPNs.
+func isVPNInterfaceName(_ name: String) -> Bool {
+    name.hasPrefix("utun") || name.hasPrefix("ppp") || name.hasPrefix("tun") || name.hasPrefix("tap")
+}
+
+/// The phone's own IPv4 subnets and whether a VPN tunnel holds an address,
+/// read from `getifaddrs` so it needs no location permission.
+struct LocalNetworkSnapshot: Equatable, Sendable {
+    var ranges: [Range<IP4Address>] = []
+    var vpnActive = false
+
+    static func read() -> LocalNetworkSnapshot {
+        let up = UInt32(IFF_UP | IFF_RUNNING)
+        let interfaces = listInterfacesDarwin().filter { $0.isIPv4 && $0.flags & up == up && !$0.isLoopback }
+        return LocalNetworkSnapshot(
+            ranges: interfaces
+                .filter { !isUnsupportedDiscoveryInterfaceName($0.name) }
+                .map { $0.address.localNetworkRange(subnetMask: $0.netmask) },
+            vpnActive: interfaces.contains { isVPNInterfaceName($0.name) }
+        )
+    }
+
+    func contains(_ address: IP4Address) -> Bool {
+        ranges.contains { $0.contains(address) }
+    }
+}
+
+enum DevicePresence: Equatable, Sendable {
+    case online
+    case offline
+    /// Last seen on another network. Carries the Wi-Fi name the TV reported, when it reported one.
+    case otherNetwork(lastNetwork: String?)
+    /// Unreachable while a VPN is up, which often hides the local network.
+    case vpn
+
+    var isOnline: Bool { self == .online }
+
+    /// A device counts as elsewhere when its address is outside every subnet
+    /// the phone is on, or when none of the Wi-Fi names it has reported match
+    /// one a reachable TV reports now. A device seen on several networks
+    /// stays local on any of them. Nothing here stops a connection attempt.
+    static func classify(
+        isOnline: Bool,
+        deviceAddress: IP4Address?,
+        seenNetworks: [String],
+        local: LocalNetworkSnapshot,
+        currentNetworkNames: Set<String>
+    ) -> DevicePresence {
+        if isOnline { return .online }
+        let elsewhere = .otherNetwork(lastNetwork: seenNetworks.first) as DevicePresence
+        if let deviceAddress, !local.ranges.isEmpty, !local.contains(deviceAddress) {
+            return elsewhere
+        }
+        if !seenNetworks.isEmpty, !currentNetworkNames.isEmpty, currentNetworkNames.isDisjoint(with: seenNetworks) {
+            return elsewhere
+        }
+        return local.vpnActive ? .vpn : .offline
+    }
+}
+
 private func describeDarwinInterfaces(_ interfaces: [Addressed4NetworkInterface]) -> String {
     interfaces.map {
         "\($0.name) \($0.familyDescription) \($0.address.addressString)/\($0.netmask.addressString) flags=\($0.getFlagList().joined(separator: ","))"
@@ -349,7 +409,7 @@ private func uInt32ToIP(_ intVal: UInt32) -> String {
     return segments.map(String.init).joined(separator: ".")
 }
 
-private func listInterfacesDarwin() -> [Addressed4NetworkInterface] {
+func listInterfacesDarwin() -> [Addressed4NetworkInterface] {
     var addrList: UnsafeMutablePointer<ifaddrs>?
     var networkInterfaces: [Addressed4NetworkInterface] = []
 

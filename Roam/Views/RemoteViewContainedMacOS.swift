@@ -94,8 +94,8 @@
             !(selectedDevice?.supportsDatagram ?? true)
         }
 
-        private var isDeviceOnline: Bool {
-            DeviceLivenessMonitor.shared.isOnline(selectedDevice)
+        private var devicePresence: DevicePresence {
+            DeviceLivenessMonitor.shared.presence(selectedDevice)
         }
 
         /// True when the device tells us it isn't a TV, i.e. a stick or Express
@@ -546,9 +546,7 @@
         private var deviceTitleHeader: some View {
             if let deviceName = selectedDevice?.name {
                 HStack(spacing: 8) {
-                    Circle()
-                        .fill(isDeviceOnline ? Color.green : Color.secondary.opacity(0.5))
-                        .frame(width: 8, height: 8)
+                    DevicePresenceIndicator(presence: devicePresence)
                     Text(deviceName)
                         .font(.headline)
                         .foregroundStyle(.secondary)
@@ -599,7 +597,7 @@
                         .padding(.top, 12)
                     }
 
-                    NetworkConnectivityBanner()
+                    NetworkConnectivityBanner(device: selectedDevice)
                         .padding(.top, unreadMessages > 0 ? 6 : 12)
 
                     Spacer(minLength: 0)
@@ -829,10 +827,12 @@
                 }
             }
             #if DEBUG
-                // Deliberate crash-recovery exercise - never during UI/
-                // screenshot capture, where a random fatalError corrupts the
-                // run (the app launches dozens of times per locale sweep).
-                if Int.random(in: 1...100_000_000) == 1, !inUITestingContext() {
+                // Crash-recovery exercise, on only with `-SimulateDebugCrashes`
+                // and never during UI or screenshot capture, where a random
+                // fatalError corrupts the run.
+                if CommandLine.arguments.contains("-SimulateDebugCrashes"),
+                    Int.random(in: 1...100_000_000) == 1, !inUITestingContext()
+                {
                     fatalError("Debug crash simulation")
                 }
             #endif

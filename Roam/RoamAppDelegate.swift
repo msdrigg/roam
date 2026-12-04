@@ -489,7 +489,6 @@ private enum ActivationPolicyCoalescer {
                 "Opening database, launch guard \(dontKillAssertion.isReleased() ? "not held" : "held", privacy: .public)"
             )
             RoamDataHandler.initializeSharedAtLaunch()
-            migrateOffSwiftData()
             return true
         }
 

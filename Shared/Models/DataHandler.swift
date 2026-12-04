@@ -683,6 +683,19 @@ actor RoamDataHandler {
         self.notifyDeviceUpdated(deviceId: id, device: device)
     }
 
+    /// Writes only when `name` is not already the device's newest network.
+    func recordSeenNetwork(id: String, name: String) async throws {
+        guard var device = try cachedDeviceData[id] ?? loadDeviceFromDisk(id: id) else {
+            throw DataHandlerError.deviceNotFound
+        }
+        guard device.recordSeenNetwork(name) else { return }
+
+        try await saveDeviceToDisk(device)
+        cachedDeviceData[id] = device
+
+        self.notifyDeviceUpdated(deviceId: id, device: device)
+    }
+
     func updateDeviceName(id: String, name: String) async throws {
         guard var device = try cachedDeviceData[id] ?? loadDeviceFromDisk(id: id) else {
             throw DataHandlerError.deviceNotFound
@@ -792,11 +805,6 @@ actor RoamDataHandler {
         }
 
         self.notifyDeviceUpdated(deviceId: device.id, device: device)
-    }
-
-    func saveMessageFromMigration(_ message: Message) async throws {
-        try await database.saveMessage(message)
-        refreshMessageCache()
     }
 
     func markMessagesViewed() async throws {
@@ -1876,6 +1884,7 @@ protocol RefreshClient: Sendable {
             device.ethernetMAC = deviceInfo.ethernetMac
             device.wifiMAC = deviceInfo.wifiMac
             device.networkType = deviceInfo.networkType
+            device.recordSeenNetwork(deviceInfo.networkName)
             device.powerMode = deviceInfo.powerMode
 
             device.vendorName = deviceInfo.vendorName
@@ -2203,7 +2212,6 @@ protocol RefreshClient: Sendable {
 #endif
 
 // MARK: - Constants
-public let legacyContainerAppGroup = "group.com.msdrigg.roam.models"
 public let mainAppGroup = roamAppGroup
 
 // MARK: - Testing Support

@@ -25,9 +25,7 @@ struct DeviceListItem: View {
 
                 VStack(alignment: .leading) {
                     HStack(alignment: .center, spacing: 8) {
-                        Circle()
-                            .foregroundColor(DeviceLivenessMonitor.shared.isOnline(device) ? Color.green : Color.gray)
-                            .frame(width: circleSize, height: circleSize)
+                        DevicePresenceIndicator(presence: DeviceLivenessMonitor.shared.presence(device), size: circleSize)
                         Text(device.name)
                         #if os(watchOS)
                             .lineLimit(2)
@@ -39,7 +37,8 @@ struct DeviceListItem: View {
                         alignment: .bottom,
                         spacing: 12,
                     ) {
-                        Text(getHostPortDisplay(from: device.location)).foregroundStyle(Color.secondary).lineLimit(1)
+                        Text(DeviceLivenessMonitor.shared.presence(device).statusText ?? getHostPortDisplay(from: device.location))
+                            .foregroundStyle(Color.secondary).lineLimit(1)
 #if !os(watchOS)
                         if device.supportsDatagram == true {
                             Label(String(localized: "Supported", comment: "Label indicating headphones mode is supported"), systemImage: "headphones").labelStyle(.badge(.green, iconOnly: true))

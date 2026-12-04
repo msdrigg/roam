@@ -32,6 +32,11 @@ enum UserDefaultKeys {
     // Timed mute
     static let pendingTimedMute = "pendingTimedMute"
 
+    // Touch pad
+    static let touchPadEnabled = "touchPadEnabled"
+    static let touchPadCoachShown = "touchPadCoachShown"
+    static let touchPadSwipeCount = "touchPadSwipeCount"
+
     // Tip jar / cosmetic unlocks
     static let cosmeticsGrandfathered = "cosmeticsGrandfathered"
     static let didEvaluateCosmeticsGrandfathering = "didEvaluateCosmeticsGrandfathering"
@@ -51,6 +56,5 @@ enum UserDefaultKeys {
     // Records
     static let firstInstallVersion: String = "firstInstallVersion"
     static let alreadyResetHideShortcut: String = "alreadyResetHideShortcut"
-    static let didMigrateOffSwiftData: String = "didMigrateOffSwiftData"
     static let didMigrateFileDataToGRDB: String = "didMigrateFileDataToGRDB"
 }

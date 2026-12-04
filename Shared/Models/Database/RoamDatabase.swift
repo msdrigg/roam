@@ -670,6 +670,9 @@ private extension RoamDatabase {
             try db.execute(
                 sql: "ALTER TABLE messages ADD COLUMN send_attempt_count INTEGER NOT NULL DEFAULT 0")
         }
+        migrator.registerMigration("v6") { db in
+            try db.execute(sql: "ALTER TABLE devices ADD COLUMN seen_networks TEXT")
+        }
         return migrator
     }
 
@@ -684,9 +687,9 @@ private extension RoamDatabase {
                     is_tv, is_stick, is_powered_by_tv, ui_resolution, software_version,
                     build_number, supports_audio_settings, supports_private_listening,
                     supports_find_remote, supports_suspend, supports_airplay, supports_ethernet,
-                    supports_wake_on_wlan, headphones_connected, country, time_zone
+                    supports_wake_on_wlan, headphones_connected, country, time_zone, seen_networks
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-                          ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                          ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(udn) DO UPDATE SET
                     name = excluded.name,
                     location = excluded.location,
@@ -724,7 +727,8 @@ private extension RoamDatabase {
                     supports_wake_on_wlan = excluded.supports_wake_on_wlan,
                     headphones_connected = excluded.headphones_connected,
                     country = excluded.country,
-                    time_zone = excluded.time_zone
+                    time_zone = excluded.time_zone,
+                    seen_networks = excluded.seen_networks
                 """,
             arguments: [
                 device.udn,
@@ -765,6 +769,7 @@ private extension RoamDatabase {
                 device.headphonesConnected,
                 device.country,
                 device.timeZone,
+                encodeSeenNetworks(device.seenNetworks),
             ])
     }
 
@@ -837,7 +842,18 @@ private extension RoamDatabase {
             timeZone: row["time_zone"]
         )
         device.lastSyncAt = row["last_sync_at"]
+        device.seenNetworks = decodeSeenNetworks(row["seen_networks"])
         return device
+    }
+
+    static func encodeSeenNetworks(_ networks: [String]?) -> String? {
+        guard let networks, !networks.isEmpty, let data = try? JSONEncoder().encode(networks) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    static func decodeSeenNetworks(_ text: String?) -> [String]? {
+        guard let data = text?.data(using: .utf8) else { return nil }
+        return try? JSONDecoder().decode([String].self, from: data)
     }
 
     static func decodeAppLink(_ row: Row) -> AppLink {

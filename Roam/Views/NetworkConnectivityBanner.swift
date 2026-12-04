@@ -4,6 +4,9 @@ import SwiftUI
 #endif
 
 struct NetworkConnectivityBanner: View {
+    /// The TV this screen controls, for the other-network and VPN warnings.
+    var device: Device?
+
     @Environment(\.openURL) private var openURL
 #if os(watchOS)
     @EnvironmentObject private var appDelegate: RoamWatchAppDelegate
@@ -46,6 +49,14 @@ struct NetworkConnectivityBanner: View {
         #else
         false
         #endif
+    }
+
+    /// Only the screen's own TV gets the other-network warning; without one, a VPN alone is enough.
+    var presence: DevicePresence? {
+        if let device {
+            return DeviceLivenessMonitor.shared.presence(device)
+        }
+        return DeviceLivenessMonitor.shared.localNetwork.vpnActive ? .vpn : nil
     }
 
     var connectedForSure: Bool {
@@ -107,6 +118,23 @@ struct NetworkConnectivityBanner: View {
                 ), onDismiss: {
                     self.networkExpensiveBannerDismissed = true
                 }, level: .warning)
+                .padding(.bottom, 8)
+            } else if case let .otherNetwork(lastNetwork) = presence {
+                NotificationBanner(message: lastNetwork.map {
+                    String(
+                        localized: "This TV isn't on your current WiFi network. It was last seen on \($0).",
+                        comment: "Warning banner when the TV was last seen on a different WiFi network, with that network's name"
+                    )
+                } ?? String(
+                    localized: "This TV isn't on your current network.",
+                    comment: "Warning banner when the TV was last seen on a different network"
+                ), level: .warning)
+                .padding(.bottom, 8)
+            } else if presence == .vpn {
+                NotificationBanner(message: String(
+                    localized: "A VPN is on, which can stop Roam from reaching your TV. Turn it off or allow local network access in the VPN app.",
+                    comment: "Warning banner when the TV can't be reached while a VPN is on"
+                ), level: .warning)
                 .padding(.bottom, 8)
             } else if self.localNetworkPermissionGranted == false && !self.networkPermissionBannerDismissed {
 #if os(macOS)

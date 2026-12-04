@@ -46,6 +46,8 @@ public struct Device: AppEntity, Equatable, Identifiable, Hashable, Codable {
     public var headphonesConnected: Bool?
     public var country: String?
     public var timeZone: String?
+    /// Wi-Fi names the TV has reported, newest first.
+    public var seenNetworks: [String]?
 
     public var id: String {
         udn
@@ -133,6 +135,24 @@ public struct Device: AppEntity, Equatable, Identifiable, Hashable, Codable {
 
     var visible: Bool {
         return self.hiddenAt == nil
+    }
+
+    static let maxSeenNetworks = 8
+
+    /// Moves `name` to the front of `seenNetworks`. Returns whether anything changed.
+    @discardableResult
+    mutating func recordSeenNetwork(_ name: String?) -> Bool {
+        guard let name = name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return false }
+        var networks = seenNetworks ?? []
+        guard networks.first != name else { return false }
+        networks.removeAll { $0 == name }
+        networks.insert(name, at: 0)
+        seenNetworks = Array(networks.prefix(Self.maxSeenNetworks))
+        return true
+    }
+
+    var ipv4Address: IP4Address? {
+        URL(string: location)?.host().flatMap { IP4Address(string: $0) }
     }
 
     public static let typeDisplayRepresentation = TypeDisplayRepresentation(name: LocalizedStringResource("Device", comment: "TV Device Selection Option"))

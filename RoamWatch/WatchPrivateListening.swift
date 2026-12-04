@@ -3,6 +3,7 @@ import Foundation
 import Network
 import Observation
 import os
+import RokuSAS
 
 enum WatchPrivateListeningError: Error, LocalizedError {
     case noAudioRoute

@@ -48,6 +48,13 @@
                 var disablePastedUrlSuggestions: Bool = true
             private let pastedUrlOfferTip = PastedUrlOfferTip()
         #endif
+        #if os(iOS)
+            @AppStorage(UserDefaultKeys.touchPadEnabled) private var touchPadEnabled = false
+            @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+            @Environment(\.accessibilitySwitchControlEnabled) private var switchControlEnabled
+            @State private var mediaPlayerActive = false
+            @State private var volumeActivity = 0
+        #endif
         @State private var bottomBannerVisible: Bool = false
         @State private var errorTrigger: Int = 0
         @AppStorage(UserDefaultKeys.localNetworkPermissionGranted) private
@@ -61,6 +68,8 @@
         private let hidesKeyboardToolbarButton: Bool
         private let isActive: Bool
         private let preloads: Bool
+        /// The host's bottom bar carries the touch pad's Back button.
+        private let touchPadBackInBar: Bool
 
         // Whether the app row loads its icons. Set once and kept, so paging
         // back to a page doesn't load them again.
@@ -126,7 +135,8 @@
             externalShowKeyboard: Binding<Bool>? = nil,
             hidesKeyboardToolbarButton: Bool = false,
             isActive: Bool = true,
-            preloads: Bool = false
+            preloads: Bool = false,
+            touchPadBackInBar: Bool = false
         ) {
             self.device = device
             self.unreadMessages = unreadMessages
@@ -135,6 +145,7 @@
             self.hidesKeyboardToolbarButton = hidesKeyboardToolbarButton
             self.isActive = isActive
             self.preloads = preloads
+            self.touchPadBackInBar = touchPadBackInBar
             self._iconsLoaded = State(initialValue: isActive)
         }
 
@@ -204,8 +215,8 @@
             device
         }
 
-        private var isDeviceOnline: Bool {
-            DeviceLivenessMonitor.shared.isOnline(selectedDevice)
+        private var devicePresence: DevicePresence {
+            DeviceLivenessMonitor.shared.presence(selectedDevice)
         }
 
         private var runningInPreview: Bool {
@@ -450,6 +461,9 @@
                     // Re-check whenever the page becomes the active pager page,
                     // the app foregrounds, or the device changes.
                     .task(id: pasteboardCheckTaskId) { await checkForPastedUrl() }
+                    .task(id: "\(usesTouchPad),\(isActive),\(scenePhase == .active),\(selectedDevice?.location ?? "--")") {
+                        await mediaPlayerPollTask()
+                    }
                 #endif
                 .onChange(of: focusKeyboardMonitor) { restoreFocusIfNeeded() }
                 .onChange(of: showKeyboardEntry) { handleShowKeyboardChange() }
@@ -668,6 +682,7 @@
                 Log.connection.notice(
                     "Pressing button \(String(describing: key), privacy: .public) with volume \(volume, privacy: .public) after volume event \(String(describing: volumeEvent), privacy: .public)"
                 )
+                volumeActivity += 1
                 pressButton(key)
             }
 
@@ -888,7 +903,7 @@
         #if os(iOS)
             @ViewBuilder
             private var iOSDeviceNameHeader: some View {
-                if selectedDevice?.name != nil {
+                if selectedDevice?.name != nil, !usesTouchPad || showsHeaderMic {
                     if isHorizontal {
                         Spacer()
                     }
@@ -917,9 +932,7 @@
         private var deviceTitleHeader: some View {
             if let deviceName = selectedDevice?.name {
                 HStack(spacing: 8) {
-                    Circle()
-                        .fill(isDeviceOnline ? Color.green : Color.secondary.opacity(0.5))
-                        .frame(width: 8, height: 8)
+                    DevicePresenceIndicator(presence: devicePresence)
                     Text(deviceName)
                         .font(.headline)
                         .foregroundStyle(.secondary)
@@ -955,6 +968,14 @@
             #if os(iOS)
                 pastedUrlBanner
             #endif
+            if headphonesModeEnabled && headphonesMode.isPaused {
+                NotificationBanner(
+                    message: String(
+                        localized: "Headphones disconnected. The TV stays quiet. Tap to keep listening on this device's speaker.",
+                        comment: "Banner when headphones disconnect during headphones mode; tapping resumes playback on the speaker"
+                    ), onClick: headphonesMode.resume, level: .info, systemImage: "headphones")
+                .padding(.bottom, 8)
+            }
             // Suppress the unread-developer-message banner under
             // screenshot tests - it's data-driven by an untrusted
             // count from the testing data fixture and clutters
@@ -968,7 +989,7 @@
                     ), onClick: openMessages, level: .info, systemImage: "bubble.left.fill")
                 .padding(.bottom, 8)
             }
-            NetworkConnectivityBanner()
+            NetworkConnectivityBanner(device: selectedDevice)
         }
 
         private var directionalBody: some View {
@@ -1002,6 +1023,7 @@
                 topHeader
                 directionalBody
                 banners
+                    .padding(.horizontal, edgeInset)
                 #if !os(iOS)
                     if showKeyboardEntry {
                         Spacer()
@@ -1047,17 +1069,35 @@
             .defaultFocus($focusKeyboardMonitor, .monitor, priority: .userInitiated)
         }
 
+        /// The side padding the app row and banners take on themselves when the
+        /// touch pad runs edge to edge. Zero while the whole page is padded.
+        private var edgeInset: CGFloat {
+            #if os(iOS)
+                fullBleedPad ? 20 : 0
+            #else
+                0
+            #endif
+        }
+
+        private var compactApps: Bool {
+            #if os(iOS)
+                usesTouchPad
+            #else
+                false
+            #endif
+        }
+
         private var remoteStack: some View {
             ZStack {
-                HStack(alignment: .top) {
-                    Spacer()
+                HStack(alignment: .top, spacing: edgeInset == 0 ? nil : 0) {
+                    Spacer(minLength: edgeInset == 0 ? nil : 0)
                     mainColumn
                         .frame(maxHeight: .infinity)
-                    Spacer()
+                    Spacer(minLength: edgeInset == 0 ? nil : 0)
                 }
                 .frame(maxHeight: .infinity)
                 .overlay { mobileOverlays }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, edgeInset == 0 ? 20 : 0)
                 #if os(visionOS)
                     .applyBuilder {
                         if #available(macOS 15.0, *) {
@@ -1069,7 +1109,7 @@
                         }
                     }
                 #else
-                    .padding(.top, 20)
+                    .padding(.top, edgeInset == 0 ? 20 : 0)
                 #endif
                 #if os(iOS)
                     .padding(.bottom, iOSBottomPadding)
@@ -1093,52 +1133,72 @@
             }
         }
 
+        @ViewBuilder
+        private var horizontalControls: some View {
+            #if os(iOS)
+                if usesTouchPad {
+                    touchPad(minHeight: 150)
+                        .frame(maxWidth: fullBleedPad ? .infinity : 560, maxHeight: fullBleedPad ? .infinity : 520)
+                        .layoutPriority(1)
+                } else {
+                    horizontalButtons
+                }
+            #else
+                horizontalButtons
+            #endif
+        }
+
+        private var horizontalButtons: some View {
+            HStack(alignment: .center, spacing: globalButtonSpacing * 2) {
+                Spacer()
+                VStack {
+                    Spacer().frame(maxHeight: 100)
+                    // Center Controller with directional buttons
+                    CenterController(pressCounter: buttonPressCount, action: pressButton)
+                        .transition(.scale.combined(with: .opacity))
+                        .matchedGeometryEffect(id: "centerController", in: animation)
+                    Spacer().frame(maxHeight: 100)
+                }
+                Spacer()
+
+                VStack(alignment: .center) {
+
+                    // Row with Back and Home buttons
+                    TopBar(pressCounter: buttonPressCount, action: pressButton)
+                        .matchedGeometryEffect(id: "topBar", in: animation)
+
+                    Spacer().frame(maxHeight: 60)
+
+                    // Grid of 9 buttons
+                    ButtonGrid(
+                        pressCounter: buttonPressCount,
+                        action: pressButton,
+                        enabled: headphonesModeEnabled ? Set([.headphonesMode]) : Set([]),
+                        disabled: Set([]),
+                        volumeRoutedOverHDMI: volumeRoutedOverHDMI,
+                        headphonesModeUnsupported: headphonesModeDisabled,
+                        onTimedMute: startTimedMute
+                    )
+                    .transition(.scale.combined(with: .opacity))
+                    .matchedGeometryEffect(id: "buttonGrid", in: animation)
+                    .zIndex(1)
+                }
+                Spacer()
+            }
+            .frame(maxWidth: 600)
+        }
+
         func horizontalBody() -> some View {
             VStack(alignment: .center) {
-                HStack(alignment: .center, spacing: globalButtonSpacing * 2) {
-                    Spacer()
-                    VStack {
-                        Spacer().frame(maxHeight: 100)
-                        // Center Controller with directional buttons
-                        CenterController(pressCounter: buttonPressCount, action: pressButton)
-                            .transition(.scale.combined(with: .opacity))
-                            .matchedGeometryEffect(id: "centerController", in: animation)
-                        Spacer().frame(maxHeight: 100)
-                    }
-                    Spacer()
-
-                    VStack(alignment: .center) {
-
-                        // Row with Back and Home buttons
-                        TopBar(pressCounter: buttonPressCount, action: pressButton)
-                            .matchedGeometryEffect(id: "topBar", in: animation)
-
-                        Spacer().frame(maxHeight: 60)
-
-                        // Grid of 9 buttons
-                        ButtonGrid(
-                            pressCounter: buttonPressCount,
-                            action: pressButton,
-                            enabled: headphonesModeEnabled ? Set([.headphonesMode]) : Set([]),
-                            disabled: Set([]),
-                            volumeRoutedOverHDMI: volumeRoutedOverHDMI,
-                            headphonesModeUnsupported: headphonesModeDisabled,
-                            onTimedMute: startTimedMute
-                        )
-                        .transition(.scale.combined(with: .opacity))
-                        .matchedGeometryEffect(id: "buttonGrid", in: animation)
-                        .zIndex(1)
-                    }
-                    Spacer()
-                }
-                .frame(maxWidth: 600)
+                horizontalControls
 
                 if !hideAppsForKeyboardEntry && selectedDevice != nil {
                     Spacer()
                     AppLinksView(
                         deviceId: selectedDevice?.udn, rows: appLinkRows, showsIcons: iconsLoaded,
-                        handleOpenApp: launchApp
+                        compact: compactApps, handleOpenApp: launchApp
                     )
+                    .padding(.horizontal, edgeInset)
                     .matchedGeometryEffect(id: "appLinksBar", in: animation)
                     // The voice card sits here; the apps step aside rather than show half-covered.
                     .opacity(hidesAppsForVoice ? 0 : 1)
@@ -1154,7 +1214,7 @@
             }
             // Landscape iPhone otherwise crowds the buttons + app row against
             // each other; visually shrink the whole horizontal layout 10%.
-            .scaleEffect(0.9)
+            .scaleEffect(edgeInset == 0 ? 0.9 : 1)
         }
 
         func verticalBody() -> some View {
@@ -1198,41 +1258,15 @@
                 .fixedSize()
             #else
                 VStack(alignment: .center, spacing: 0) {
-                    Spacer()
-                        .frame(maxHeight: 30)
-
-                    // Row with Back and Home buttons
-                    TopBar(pressCounter: buttonPressCount, action: pressButton)
-                        .matchedGeometryEffect(id: "topBar", in: animation)
-
-                    Spacer()
-
-                    // Center Controller with directional buttons
-                    CenterController(pressCounter: buttonPressCount, action: pressButton)
-                        .transition(.scale.combined(with: .opacity))
-                        .matchedGeometryEffect(id: "centerController", in: animation)
-
-                    Spacer()
-                    // Grid of 9 buttons
-                    ButtonGrid(
-                        pressCounter: buttonPressCount,
-                        action: pressButton,
-                        enabled: headphonesModeEnabled ? Set([.headphonesMode]) : Set([]),
-                        disabled: Set([]),
-                        volumeRoutedOverHDMI: volumeRoutedOverHDMI,
-                        headphonesModeUnsupported: headphonesModeDisabled,
-                        onTimedMute: startTimedMute
-                    )
-                    .transition(.scale.combined(with: .opacity))
-                    .matchedGeometryEffect(id: "buttonGrid", in: animation)
-                    .zIndex(1)
+                    verticalControls
 
                     if !hideAppsForKeyboardEntry && selectedDevice != nil {
                         Spacer()
                         AppLinksView(
                             deviceId: selectedDevice?.udn, rows: appLinkRows, showsIcons: iconsLoaded,
-                            handleOpenApp: launchApp
+                            compact: compactApps, handleOpenApp: launchApp
                         )
+                        .padding(.horizontal, edgeInset)
                         .matchedGeometryEffect(id: "appLinksBar", in: animation)
                         // The voice card sits here; the apps step aside rather than show half-covered.
                         .opacity(hidesAppsForVoice ? 0 : 1)
@@ -1249,6 +1283,118 @@
                 }
             #endif
         }
+
+        #if !os(macOS)
+            @ViewBuilder
+            private var verticalControls: some View {
+                #if os(iOS)
+                    if usesTouchPad {
+                        touchPad(minHeight: 300)
+                            .frame(maxWidth: fullBleedPad ? .infinity : 460, maxHeight: fullBleedPad ? .infinity : 640)
+                            .layoutPriority(1)
+                            .padding(.bottom, 10)
+                    } else {
+                        verticalButtons
+                    }
+                #else
+                    verticalButtons
+                #endif
+            }
+
+            @ViewBuilder
+            private var verticalButtons: some View {
+                Spacer()
+                    .frame(maxHeight: 30)
+
+                // Row with Back and Home buttons
+                TopBar(pressCounter: buttonPressCount, action: pressButton)
+                    .matchedGeometryEffect(id: "topBar", in: animation)
+
+                Spacer()
+
+                // Center Controller with directional buttons
+                CenterController(pressCounter: buttonPressCount, action: pressButton)
+                    .transition(.scale.combined(with: .opacity))
+                    .matchedGeometryEffect(id: "centerController", in: animation)
+
+                Spacer()
+                // Grid of 9 buttons
+                ButtonGrid(
+                    pressCounter: buttonPressCount,
+                    action: pressButton,
+                    enabled: headphonesModeEnabled ? Set([.headphonesMode]) : Set([]),
+                    disabled: Set([]),
+                    volumeRoutedOverHDMI: volumeRoutedOverHDMI,
+                    headphonesModeUnsupported: headphonesModeDisabled,
+                    onTimedMute: startTimedMute
+                )
+                .transition(.scale.combined(with: .opacity))
+                .matchedGeometryEffect(id: "buttonGrid", in: animation)
+                .zIndex(1)
+            }
+        #endif
+
+        #if os(iOS)
+            private var usesTouchPad: Bool {
+                touchPadEnabled && !voiceOverEnabled && !switchControlEnabled
+            }
+
+            /// In the phone pager the pad runs edge to edge and up to the status bar.
+            private var fullBleedPad: Bool {
+                usesTouchPad && touchPadBackInBar
+            }
+
+            private func touchPad(minHeight: CGFloat) -> some View {
+                TouchPadView(
+                    isActive: isActive,
+                    showsBackZone: !touchPadBackInBar,
+                    fullBleed: fullBleedPad,
+                    mediaActive: mediaPlayerActive,
+                    volumeActivity: volumeActivity,
+                    headphonesModeEnabled: headphonesModeEnabled,
+                    headphonesModeUnsupported: headphonesModeDisabled,
+                    volumeRoutedOverHDMI: volumeRoutedOverHDMI,
+                    action: pressButton,
+                    onTimedMute: startTimedMute
+                ) {
+                    // Where the header carries the mic, the host header stays
+                    // in place and the pad leaves its title slot empty.
+                    if !showsHeaderMic {
+                        deviceTitleHeader
+                    }
+                }
+                .frame(minHeight: minHeight)
+            }
+
+            /// Polls `query-media-player` while the touch pad is on screen, so a
+            /// sideways swipe-and-rest can scan instead of repeating the arrow.
+            private func mediaPlayerPollTask() async {
+                mediaPlayerActive = false
+                guard usesTouchPad, isActive, scenePhase == .active else { return }
+                while !Task.isCancelled {
+                    if let ecpSession, ecpSession.location.absoluteString == selectedDevice?.location {
+                        let active: Bool
+                        do {
+                            let response = try await ecpSession.sendCommand(
+                                .custom(CustomRequest(request: "query-media-player", requestId: "", customParams: [:])),
+                                timeout: 3)
+                            if case .base(let base) = response, let data = base.contentData {
+                                active = TouchPadEngine.mediaPlayerIsActive(data)
+                            } else {
+                                active = false
+                            }
+                        } catch {
+                            active = false
+                        }
+                        if !Task.isCancelled, active != mediaPlayerActive {
+                            Log.userInteraction.info("Media player active \(active, privacy: .public)")
+                            mediaPlayerActive = active
+                        }
+                    }
+                    try? await Task.sleep(for: .seconds(2))
+                }
+            }
+        #endif
 
         func shouldRequestReview() -> Bool {
             let userActionCount = UserDefaults.standard.integer(
@@ -1366,10 +1512,12 @@
                 }
             }
             #if DEBUG
-                // Deliberate crash-recovery exercise - never during UI/
-                // screenshot capture, where a random fatalError corrupts the
-                // run (the app launches dozens of times per locale sweep).
-                if Int.random(in: 1...100) == 1, !inUITestingContext() {
+                // Crash-recovery exercise, on only with `-SimulateDebugCrashes`
+                // and never during UI or screenshot capture, where a random
+                // fatalError corrupts the run.
+                if CommandLine.arguments.contains("-SimulateDebugCrashes"),
+                    Int.random(in: 1...100) == 1, !inUITestingContext()
+                {
                     fatalError("Debug crash simulation")
                 }
             #endif

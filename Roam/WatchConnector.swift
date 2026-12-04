@@ -3,6 +3,7 @@
     import Copus
     import ImageIO
     import Network
+    import RokuSAS
     import UIKit
     import UniformTypeIdentifiers
     import os

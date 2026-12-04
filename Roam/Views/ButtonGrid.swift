@@ -22,9 +22,6 @@ struct ButtonGrid: View {
     @State private var showHeadphonesTip = false
     @State private var showHeadphonesUnsupportedTip = false
     @State private var pendingVolumeTipButton: RemoteButton?
-    @AppStorage(UserDefaultKeys.headphonesModeUsed) private var headphonesModeUsed: Bool = false
-    @AppStorage(UserDefaultKeys.audioInteractionCount) private var audioInteractionCount: Int = 0
-    @AppStorage(UserDefaultKeys.volumeOverHDMIHintShown) private var volumeOverHDMIHintShown: Bool = false
 #endif
 #if os(iOS) || os(visionOS)
     @State private var muteHold = MuteHoldState()
@@ -62,33 +59,21 @@ struct ButtonGrid: View {
             }
             #endif
             #if !os(watchOS)
-            if button.2 == .headphonesMode {
-                if isHeadphonesNoOp {
-                    showHeadphonesUnsupportedTip = true
-                    return
-                }
-                headphonesModeUsed = true
-                showHeadphonesTip = false
-                HeadphonesModeTip.toggledHeadphonesMode.sendDonation()
+            let outcome = RemoteTipBookkeeping.record(
+                button.2,
+                headphonesModeUnsupported: headphonesModeUnsupported,
+                volumeRoutedOverHDMI: volumeRoutedOverHDMI
+            )
+            if outcome.showsUnsupportedTip {
+                showHeadphonesUnsupportedTip = true
             }
-            if button.2 == .mute || button.2 == .playPause {
-                HeadphonesModeTip.toggledMuteOrPlayPause.sendDonation()
-                if !headphonesModeUnsupported {
-                    audioInteractionCount += 1
-                    if !headphonesModeUsed && audioInteractionCount > 2 {
-                        showHeadphonesTip = true
-                    }
-                }
+            if let promo = outcome.headphonesPromo {
+                showHeadphonesTip = promo
             }
-            // Advisory only, and only the once - CEC either works on this setup
-            // or the user needs to go turn it on. Either way the press is sent.
-            if isVolumeOverHDMI {
-                VolumeOverHDMITip.attemptedVolume.sendDonation()
-                if !volumeOverHDMIHintShown {
-                    volumeOverHDMIHintShown = true
-                    pendingVolumeTipButton = button.2
-                }
+            if outcome.showsVolumeHint {
+                pendingVolumeTipButton = button.2
             }
+            guard outcome.sendsPress else { return }
             #endif
             action(button.2)
         }, label: {
@@ -184,7 +169,61 @@ struct ButtonGrid: View {
 }
 
 #if !os(watchOS)
-private struct HeadphonesModeTipContent: View {
+struct RemoteTipOutcome: Equatable {
+    var sendsPress = true
+    var showsUnsupportedTip = false
+    /// Show or hide the headphones mode promo, or nil to leave it alone.
+    var headphonesPromo: Bool?
+    var showsVolumeHint = false
+}
+
+/// The tip bookkeeping a press of an audio button does, shared by the button
+/// grid and the touch pad.
+@MainActor
+enum RemoteTipBookkeeping {
+    static let volumeButtons: Set<RemoteButton> = [.volumeUp, .volumeDown, .mute]
+
+    static func record(
+        _ button: RemoteButton,
+        headphonesModeUnsupported: Bool,
+        volumeRoutedOverHDMI: Bool,
+        defaults: UserDefaults = .standard
+    ) -> RemoteTipOutcome {
+        var outcome = RemoteTipOutcome()
+        if button == .headphonesMode {
+            if headphonesModeUnsupported {
+                outcome.sendsPress = false
+                outcome.showsUnsupportedTip = true
+                return outcome
+            }
+            defaults.set(true, forKey: UserDefaultKeys.headphonesModeUsed)
+            outcome.headphonesPromo = false
+            HeadphonesModeTip.toggledHeadphonesMode.sendDonation()
+        }
+        if button == .mute || button == .playPause {
+            HeadphonesModeTip.toggledMuteOrPlayPause.sendDonation()
+            if !headphonesModeUnsupported {
+                let count = defaults.integer(forKey: UserDefaultKeys.audioInteractionCount) + 1
+                defaults.set(count, forKey: UserDefaultKeys.audioInteractionCount)
+                if !defaults.bool(forKey: UserDefaultKeys.headphonesModeUsed) && count > 2 {
+                    outcome.headphonesPromo = true
+                }
+            }
+        }
+        // Advisory only, and only the once - CEC either works on this setup
+        // or the user needs to go turn it on. Either way the press is sent.
+        if volumeRoutedOverHDMI && volumeButtons.contains(button) {
+            VolumeOverHDMITip.attemptedVolume.sendDonation()
+            if !defaults.bool(forKey: UserDefaultKeys.volumeOverHDMIHintShown) {
+                defaults.set(true, forKey: UserDefaultKeys.volumeOverHDMIHintShown)
+                outcome.showsVolumeHint = true
+            }
+        }
+        return outcome
+    }
+}
+
+struct HeadphonesModeTipContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Label(
@@ -235,7 +274,7 @@ private struct HeadphonesModeTipContent: View {
     }
 }
 
-private struct HeadphonesUnsupportedTipContent: View {
+struct HeadphonesUnsupportedTipContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Label(
@@ -262,7 +301,7 @@ private struct HeadphonesUnsupportedTipContent: View {
     }
 }
 
-private struct VolumeOverHDMITipContent: View {
+struct VolumeOverHDMITipContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Label(

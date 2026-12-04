@@ -7,6 +7,9 @@ struct PhoneDeviceDetailPager: View {
     @EnvironmentObject private var appDelegate: RoamAppDelegate
     @Environment(\.layoutDirection) private var layoutDirection
     @AppStorage(UserDefaultKeys.phoneSidebarHidden) private var sidebarHidden = false
+    @AppStorage(UserDefaultKeys.touchPadEnabled) private var touchPadEnabled = false
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+    @Environment(\.accessibilitySwitchControlEnabled) private var switchControlEnabled
 
     let allDeviceIds: [String]
     let unreadMessages: Int
@@ -102,6 +105,7 @@ struct PhoneDeviceDetailPager: View {
                 }
             }
             .overlay { verticalBarDots }
+            .overlay(alignment: .top) { touchPadStatusStrip }
             // An AppStorage write lands through UserDefaults observation,
             // outside the toggle's withAnimation transaction, so the
             // animation is keyed to the value instead.
@@ -403,6 +407,11 @@ struct PhoneDeviceDetailPager: View {
     @available(iOS 26.0, *)
     @ToolbarContentBuilder
     private var pagerToolbar: some ToolbarContent {
+        if showsTouchPadBack {
+            ToolbarItem(placement: .bottomBar) {
+                TouchPadBackButton(style: .toolbar, press: pressOnActiveDevice)
+            }
+        }
         if sidebarAvailable {
             ToolbarItem(placement: .bottomBar) {
                 Button {
@@ -442,23 +451,26 @@ struct PhoneDeviceDetailPager: View {
             .sharedBackgroundVisibility(.hidden)
             ToolbarSpacer(.flexible, placement: .bottomBar)
         }
-        if !usesSidebar, pagerDeviceIds.count > 1, !toolbarIsVertical {
-            ToolbarItem(placement: .bottomBar) {
-                pageDots
-                    .padding(.horizontal, 6)
-            }
-            ToolbarSpacer(.fixed, placement: .bottomBar)
-        }
         ToolbarItem(placement: .bottomBar) {
             if usesSidebar {
                 settingsButton
             } else {
+                // One item for the dots and the grid, so the bar never runs
+                // out of room and moves this into its overflow menu.
                 Button {
                     onBackToHome?()
                 } label: {
-                    Label(allDevicesTitle, systemImage: "square.grid.2x2")
+                    HStack(spacing: 10) {
+                        if pagerDeviceIds.count > 1, !toolbarIsVertical {
+                            pageDots
+                        }
+                        Image(systemName: "square.grid.2x2")
+                    }
+                    .padding(.horizontal, 4)
                 }
                 .accessibilityIdentifier("AllDevicesButton")
+                .accessibilityLabel(allDevicesTitle)
+                .accessibilityValue(pageIndicatorAccessibility)
                 .tint(.primary)
             }
         }
@@ -536,27 +548,49 @@ struct PhoneDeviceDetailPager: View {
         .accessibilityLabel(pageIndicatorAccessibility)
     }
 
+    /// Carries the touch pad's surface up behind the status bar.
+    @ViewBuilder
+    private var touchPadStatusStrip: some View {
+        if showsTouchPadBack, !usesSidebar {
+            Color.clear
+                .frame(maxWidth: .infinity)
+                .frame(height: 0)
+                .background(.regularMaterial, ignoresSafeAreaEdges: .top)
+                .allowsHitTesting(false)
+        }
+    }
+
+    /// Matches `RemoteViewContained`, which shows the pad's own buttons under
+    /// VoiceOver and Switch Control.
+    private var showsTouchPadBack: Bool {
+        touchPadEnabled && !voiceOverEnabled && !switchControlEnabled
+    }
+
+    /// Back and Home from the bar, sent to the device the active page controls.
+    private func pressOnActiveDevice(_ button: RemoteButton) {
+        guard let client = appDelegate.ecpMonitor.ecpClient else { return }
+        Task {
+            do {
+                try await client.pressButton(button)
+            } catch {
+                Log.connection.notice("Error sending \(button.rawValue, privacy: .public) from the bar: \(error, privacy: .public)")
+            }
+        }
+    }
+
     private var floatingButtonBar: some View {
         HStack(spacing: 12) {
+            if showsTouchPadBack {
+                TouchPadBackButton(style: .floating, press: pressOnActiveDevice)
+            }
             keyboardButton
             Spacer()
-            if !usesSidebar, pagerDeviceIds.count > 1 {
-                pageIndicator
-            }
             if usesSidebar {
                 settingsButton
             } else {
                 allDevicesButton
             }
         }
-    }
-
-    private var pageIndicator: some View {
-        pageDots
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .background(.regularMaterial, in: Capsule())
-            .glassEffectIfSupported(in: Capsule())
     }
 
     private var pageDotsOverlay: some View {
@@ -600,15 +634,22 @@ struct PhoneDeviceDetailPager: View {
         Button {
             onBackToHome?()
         } label: {
-            Image(systemName: "square.grid.2x2")
-                .font(.title3)
-                .frame(width: 44, height: 44)
-                .background(.regularMaterial, in: Circle())
-                .glassEffectIfSupported(tint: Color.accentColor.opacity(0.18), in: Circle())
+            HStack(spacing: 10) {
+                if pagerDeviceIds.count > 1 {
+                    pageDots
+                }
+                Image(systemName: "square.grid.2x2")
+                    .font(.title3)
+            }
+            .padding(.horizontal, 12)
+            .frame(minWidth: 44, minHeight: 44)
+            .background(.regularMaterial, in: Capsule())
+            .glassEffectIfSupported(tint: Color.accentColor.opacity(0.18), in: Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("AllDevicesButton")
         .accessibilityLabel(allDevicesTitle)
+        .accessibilityValue(pageIndicatorAccessibility)
     }
 }
 
@@ -640,7 +681,8 @@ private struct PhoneDetailPage: View {
             externalShowKeyboard: $externalShowKeyboard,
             hidesKeyboardToolbarButton: true,
             isActive: isActive,
-            preloads: preloads
+            preloads: preloads,
+            touchPadBackInBar: true
         )
     }
 }

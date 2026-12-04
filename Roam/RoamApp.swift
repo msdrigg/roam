@@ -58,7 +58,6 @@ struct RoamApp: App {
         // after UIApplication exists and can grant a background task.
         #if os(macOS)
             RoamDataHandler.initializeSharedAtLaunch()
-            migrateOffSwiftData()
         #endif
     }
 

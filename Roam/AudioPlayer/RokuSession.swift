@@ -2,6 +2,7 @@
 import Foundation
 import Network
 import os
+import RokuSAS
 
 enum HeadphonesModeError: Error, LocalizedError {
     case badURL
@@ -701,7 +702,7 @@ actor RTPSession {
             for await notification in notifications {
                 let reason = (notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt)
                     .flatMap(AVAudioSession.RouteChangeReason.init(rawValue:))
-                if reason == .oldDeviceUnavailable {
+                if reason == .oldDeviceUnavailable, !HeadphonesOutputGate.shared.isArmed {
                     throw HeadphonesModeError.headphonesDisconnected
                 }
             }
@@ -795,5 +796,155 @@ actor RtcpInbox {
         }
         let waiter = waiters.remove(at: idx)
         waiter.continuation.resume(throwing: CancellationError())
+    }
+}
+
+#if !os(macOS)
+    /// Silences headphones mode, without ending it, once the route it started
+    /// on (headphones, Bluetooth, AirPlay) falls back to the built-in speaker.
+    /// The stream and the TV's mute carry on, so playback resumes in sync. The
+    /// headphones coming back, or `resume()`, lets the sound through again.
+    ///
+    /// Outputs read `isPaused` on every buffer. Route changes are handled
+    /// synchronously, and outputs also call `evaluateRoute()` before restarting
+    /// after a configuration change, so a restart never plays out loud first.
+    final class HeadphonesOutputGate: @unchecked Sendable {
+        static let shared = HeadphonesOutputGate()
+
+        private struct State {
+            var armed = false
+            var paused = false
+            var onPrivateRoute = false
+            var onChange: (@Sendable (Bool) -> Void)?
+        }
+
+        private let state = OSAllocatedUnfairLock(initialState: State())
+
+        private init() {
+            NotificationCenter.default.addObserver(
+                forName: AVAudioSession.routeChangeNotification, object: nil, queue: nil
+            ) { [weak self] _ in
+                self?.evaluateRoute()
+            }
+        }
+
+        var isArmed: Bool { state.withLock { $0.armed } }
+        var isPaused: Bool { state.withLock { $0.armed && $0.paused } }
+
+        /// Called with the new paused state whenever it changes.
+        func setOnChange(_ onChange: (@Sendable (Bool) -> Void)?) {
+            state.withLock { $0.onChange = onChange }
+        }
+
+        func arm() {
+            let onPrivateRoute = Self.routeIsPrivate()
+            update { $0 = State(armed: true, paused: false, onPrivateRoute: onPrivateRoute, onChange: $0.onChange) }
+        }
+
+        func disarm() {
+            update { $0.armed = false; $0.paused = false }
+        }
+
+        func resume() {
+            update { $0.paused = false }
+        }
+
+        func evaluateRoute() {
+            guard isArmed else { return }
+            let nowPrivate = Self.routeIsPrivate()
+            update { state in
+                if state.onPrivateRoute, !nowPrivate {
+                    state.paused = true
+                } else if !state.onPrivateRoute, nowPrivate {
+                    state.paused = false
+                }
+                state.onPrivateRoute = nowPrivate
+            }
+        }
+
+        private func update(_ body: (inout State) -> Void) {
+            let (changed, paused, onChange) = state.withLockUnchecked { state in
+                let before = state.armed && state.paused
+                body(&state)
+                let after = state.armed && state.paused
+                return (before != after, after, state.onChange)
+            }
+            if changed {
+                Log.headphones.notice("Headphones output \(paused ? "paused" : "resumed", privacy: .public)")
+                onChange?(paused)
+            }
+        }
+
+        private static func routeIsPrivate() -> Bool {
+            AVAudioSession.sharedInstance().currentRoute.outputs.contains {
+                $0.portType != .builtInSpeaker && $0.portType != .builtInReceiver
+            }
+        }
+    }
+#endif
+
+/// `SASEngineOutput` with the headphones gate applied: the ring keeps being
+/// drained, so the TV's clock stays in step, and silence goes out instead.
+final class GatedSASEngineOutput: SASAudioOutputDevice, @unchecked Sendable {
+    let ring = SASOutputRing()
+    private let engine = AVAudioEngine()
+    private var source: AVAudioSourceNode?
+    private var configurationObserver: NSObjectProtocol?
+
+    var latency: TimeInterval {
+        #if os(macOS)
+            engine.outputNode.presentationLatency
+        #else
+            AVAudioSession.sharedInstance().outputLatency + AVAudioSession.sharedInstance().ioBufferDuration
+        #endif
+    }
+
+    func start() throws {
+        // On watchOS WatchPrivateListening owns the session and its long-form policy.
+        #if !os(macOS) && !os(watchOS)
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.playback, mode: .default, options: [])
+            try session.setActive(true)
+        #endif
+        let format = AVAudioFormat(standardFormatWithSampleRate: Double(SAS.sampleRate), channels: AVAudioChannelCount(SAS.channels))!
+        let ring = ring
+        let node = AVAudioSourceNode(format: format) { _, _, frameCount, bufferList in
+            let buffers = UnsafeMutableAudioBufferListPointer(bufferList)
+            guard buffers.count >= 2,
+                  let left = buffers[0].mData?.assumingMemoryBound(to: Float.self),
+                  let right = buffers[1].mData?.assumingMemoryBound(to: Float.self)
+            else { return noErr }
+            ring.render(left: left, right: right, frames: Int(frameCount), ticks: mach_absolute_time())
+            #if !os(macOS)
+                if HeadphonesOutputGate.shared.isPaused {
+                    left.update(repeating: 0, count: Int(frameCount))
+                    right.update(repeating: 0, count: Int(frameCount))
+                }
+            #endif
+            return noErr
+        }
+        source = node
+        engine.attach(node)
+        engine.connect(node, to: engine.mainMixerNode, format: format)
+        configurationObserver = NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil
+        ) { [weak self] _ in
+            #if !os(macOS)
+                HeadphonesOutputGate.shared.evaluateRoute()
+            #endif
+            try? self?.engine.start()
+        }
+        try engine.start()
+    }
+
+    func stop() {
+        if let configurationObserver {
+            NotificationCenter.default.removeObserver(configurationObserver)
+        }
+        engine.stop()
+        if let source {
+            engine.detach(source)
+        }
+        source = nil
     }
 }

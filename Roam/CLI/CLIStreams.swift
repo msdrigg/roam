@@ -3,6 +3,7 @@
 import Foundation
 import ImageIO
 import os
+import RokuSAS
 import UniformTypeIdentifiers
 
 /// Waits for Ctrl-C, SIGTERM, or `limit` seconds, whichever comes first.

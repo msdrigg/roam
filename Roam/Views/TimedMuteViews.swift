@@ -135,11 +135,28 @@ struct TimedMuteHoldModifier: ViewModifier {
     }
 }
 
-private struct TimedMuteMenu: View {
+extension VerticalAlignment {
+    private enum TimedMuteMiddleChip: AlignmentID {
+        static func defaultValue(in context: ViewDimensions) -> CGFloat {
+            context[VerticalAlignment.center]
+        }
+    }
+
+    /// The centre of the middle chip in a vertical `TimedMuteMenu`.
+    static let timedMuteMiddleChip = VerticalAlignment(TimedMuteMiddleChip.self)
+}
+
+struct TimedMuteMenu: View {
+    enum CaretEdge {
+        case top, leading, trailing
+    }
+
     let durations: [Int]
     let highlighted: Int?
     let chipWidth: CGFloat
     let chipSpacing: CGFloat
+    var axis: Axis = .horizontal
+    var caretEdge: CaretEdge = .top
     let onSelect: (Int) -> Void
 
     var body: some View {
@@ -149,9 +166,13 @@ private struct TimedMuteMenu: View {
                 .textCase(.uppercase)
                 .foregroundStyle(.secondary)
 
-            HStack(spacing: chipSpacing) {
-                ForEach(Array(durations.enumerated()), id: \.element) { index, seconds in
-                    chip(seconds, isHighlighted: highlighted == index)
+            if axis == .horizontal {
+                HStack(spacing: chipSpacing) {
+                    chips
+                }
+            } else {
+                VStack(spacing: chipSpacing) {
+                    chips
                 }
             }
         }
@@ -159,11 +180,8 @@ private struct TimedMuteMenu: View {
         .padding(.top, 6)
         .padding(.bottom, 7)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .background(alignment: .top) {
-            Caret()
-                .fill(.regularMaterial)
-                .frame(width: 16, height: 8)
-                .offset(y: -7)
+        .background(alignment: caretAlignment) {
+            caret
         }
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -172,6 +190,50 @@ private struct TimedMuteMenu: View {
         .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
         .labelStyle(.titleAndIcon)
         .fontDesign(.rounded)
+    }
+
+    private var chips: some View {
+        ForEach(Array(durations.enumerated()), id: \.element) { index, seconds in
+            if index == durations.count / 2 {
+                chip(seconds, isHighlighted: highlighted == index)
+                    .alignmentGuide(.timedMuteMiddleChip) { dimensions in
+                        dimensions[VerticalAlignment.center]
+                    }
+            } else {
+                chip(seconds, isHighlighted: highlighted == index)
+            }
+        }
+    }
+
+    private var caretAlignment: Alignment {
+        switch caretEdge {
+        case .top: .top
+        case .leading: Alignment(horizontal: .leading, vertical: .timedMuteMiddleChip)
+        case .trailing: Alignment(horizontal: .trailing, vertical: .timedMuteMiddleChip)
+        }
+    }
+
+    @ViewBuilder
+    private var caret: some View {
+        switch caretEdge {
+        case .top:
+            Caret()
+                .fill(.regularMaterial)
+                .frame(width: 16, height: 8)
+                .offset(y: -7)
+        case .leading:
+            Caret()
+                .fill(.regularMaterial)
+                .frame(width: 16, height: 8)
+                .rotationEffect(.degrees(-90))
+                .offset(x: -11)
+        case .trailing:
+            Caret()
+                .fill(.regularMaterial)
+                .frame(width: 16, height: 8)
+                .rotationEffect(.degrees(90))
+                .offset(x: 11)
+        }
     }
 
     private func chip(_ seconds: Int, isHighlighted: Bool) -> some View {

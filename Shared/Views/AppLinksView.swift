@@ -34,12 +34,18 @@ struct AppLinksView: View {
     let rows: Int
     let deviceId: String?
     let showsIcons: Bool
+    /// Smaller tiles, for the touch pad layout.
+    let compact: Bool
 
-    init(handleOpenApp: @escaping (AppLink) -> Void, rows: Int, deviceId: String?, showsIcons: Bool = true) {
+    init(
+        handleOpenApp: @escaping (AppLink) -> Void, rows: Int, deviceId: String?, showsIcons: Bool = true,
+        compact: Bool = false
+    ) {
         self.handleOpenApp = handleOpenApp
         self.rows = rows
         self.deviceId = deviceId
         self.showsIcons = showsIcons
+        self.compact = compact
         self._appLoader = State(initialValue: Self.makeAppLoader(deviceId: deviceId))
         self._lastKnownHasApps = State(initialValue: Self.assumesApps(deviceId: deviceId))
     }
@@ -64,6 +70,8 @@ struct AppLinksView: View {
     @ScaledMetric var gridRowSpacing: CGFloat = globalGridRowSpacing
     @ScaledMetric var populatedGridHeightScaled: CGFloat = globalGridHeightWithApps
 
+    static let compactScale: CGFloat = 0.74
+
     var appLinks: [AppLink] {
         appLoader?.apps ?? []
     }
@@ -78,7 +86,7 @@ struct AppLinksView: View {
     }
 
     var gridHeight: CGFloat {
-        shouldShowApps ? populatedGridHeightScaled : 1
+        shouldShowApps ? populatedGridHeightScaled * (compact ? Self.compactScale : 1) : 1
     }
 
     var totalGridHeight: CGFloat {
@@ -93,10 +101,11 @@ struct AppLinksView: View {
 
     @MainActor
     init(
-        deviceId: String?, rows: Int, showsIcons: Bool = true,
+        deviceId: String?, rows: Int, showsIcons: Bool = true, compact: Bool = false,
         handleOpenApp: @escaping (AppLink) -> Void
     ) {
-        self.init(handleOpenApp: handleOpenApp, rows: rows, deviceId: deviceId, showsIcons: showsIcons)
+        self.init(
+            handleOpenApp: handleOpenApp, rows: rows, deviceId: deviceId, showsIcons: showsIcons, compact: compact)
     }
 
     @MainActor
@@ -120,6 +129,7 @@ struct AppLinksView: View {
                             AppLinkButton(
                                 app: app,
                                 showsIcon: showsIcons,
+                                compact: compact,
                                 action: handleOpenApp
                             )
                                 .scrollTransition(.interactive) { content, phase in
@@ -186,15 +196,20 @@ struct AppLinksView: View {
 struct AppLinkButton: View {
     let app: AppLink
     var showsIcon: Bool = true
+    var compact: Bool = false
     let action: ( AppLink) -> Void
 
-    @ScaledMetric var gridWidth: CGFloat = globalGridWidth
+    @ScaledMetric private var fullGridWidth: CGFloat = globalGridWidth
+
+    private var gridWidth: CGFloat {
+        fullGridWidth * (compact ? AppLinksView.compactScale : 1)
+    }
 
     private var appButtonSpacing: CGFloat {
         #if os(macOS)
         return 3
         #else
-        return 8
+        return compact ? 5 : 8
         #endif
     }
 
@@ -244,7 +259,7 @@ struct AppLinkButton: View {
                 #elseif os(visionOS)
                     .font(.body)
                 #else
-                    .font(.caption)
+                    .font(compact ? .caption2 : .caption)
                 #endif
                     .truncationMode(.tail)
                     .lineLimit(1)

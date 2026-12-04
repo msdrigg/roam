@@ -21,6 +21,7 @@ struct PreconnectionDeviceInfo: Codable {
 struct DeviceInfo: Codable {
     let powerMode: String?
     let networkType: String?
+    let networkName: String?
     let ethernetMac: String?
     let wifiMac: String?
     let friendlyDeviceName: String?
@@ -73,6 +74,7 @@ struct DeviceInfo: Codable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encodeIfPresent(powerMode, forKey: .powerMode)
         try container.encodeIfPresent(networkType, forKey: .networkType)
+        try container.encodeIfPresent(networkName, forKey: .networkName)
         try container.encodeIfPresent(ethernetMac, forKey: .ethernetMac)
         try container.encodeIfPresent(wifiMac, forKey: .wifiMac)
         try container.encodeIfPresent(friendlyDeviceName, forKey: .userDeviceName)
@@ -122,6 +124,7 @@ struct DeviceInfo: Codable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.powerMode = try container.decodeIfPresent(String.self, forKey: .powerMode)
         self.networkType = try container.decodeIfPresent(String.self, forKey: .networkType)
+        self.networkName = try container.decodeIfPresent(String.self, forKey: .networkName)
         self.ethernetMac = try container.decodeIfPresent(String.self, forKey: .ethernetMac)
         self.wifiMac = try container.decodeIfPresent(String.self, forKey: .wifiMac)
         self.friendlyDeviceName = try container.decodeIfPresent(String.self, forKey: .userDeviceName)
@@ -189,6 +192,7 @@ struct DeviceInfo: Codable {
     enum CodingKeys: CodingKey {
         case powerMode
         case networkType
+        case networkName
         case ethernetMac
         case wifiMac
         case friendlyDeviceName

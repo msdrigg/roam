@@ -1,4 +1,5 @@
 import Foundation
+import RokuSAS
 
 /// Which stream headphones mode asks the TV for. `automatic` uses mobile SAS
 /// when the TV lists it and falls back to the RTP datagram stream otherwise.
@@ -87,7 +88,7 @@ private func osVersionParameter() -> String {
 /// headphones go away, which a relay to the watch does not want.
 func listenMobileSAS(
     ecpSession: ECPWebsocketClient,
-    output: SASAudioOutputDevice = SASEngineOutput(),
+    output: SASAudioOutputDevice = GatedSASEngineOutput(),
     followsHeadphones: Bool = true
 ) async throws {
     let address = try await ecpSession.privateListeningAddress()

@@ -52,6 +52,7 @@ final class NetworkMonitor {
                     self?.appDelegate?.ecpMonitor.networkPathChanged()
                 }
 #endif
+                DeviceLivenessMonitor.shared.refreshLocalNetwork()
             }
         }
     }
@@ -101,11 +102,13 @@ final class DeviceLivenessMonitor {
 
     private struct ProbeResult {
         let isOnline: Bool
+        let networkName: String?
         let checkedAt: Date
     }
 
     private var results: [String: ProbeResult] = [:]
     private var inFlight: Set<String> = []
+    private(set) var localNetwork = LocalNetworkSnapshot()
 
     private init() {}
 
@@ -123,6 +126,39 @@ final class DeviceLivenessMonitor {
         return device.isOnline()
     }
 
+    func refreshLocalNetwork() {
+        #if !os(watchOS)
+            let snapshot = LocalNetworkSnapshot.read()
+            if snapshot != localNetwork {
+                localNetwork = snapshot
+            }
+        #endif
+    }
+
+    /// Wi-Fi names reported by TVs that answered within the result TTL.
+    private var currentNetworkNames: Set<String> {
+        let now = Date()
+        return Set(results.values.compactMap { result in
+            result.isOnline && now.timeIntervalSince(result.checkedAt) < Self.resultTTL ? result.networkName : nil
+        })
+    }
+
+    func presence(_ device: Device?) -> DevicePresence {
+        let isOnline = isOnline(device)
+        #if os(watchOS)
+            return isOnline ? .online : .offline
+        #else
+            guard let device else { return .offline }
+            return DevicePresence.classify(
+                isOnline: isOnline,
+                deviceAddress: device.ipv4Address,
+                seenNetworks: device.seenNetworks ?? [],
+                local: localNetwork,
+                currentNetworkNames: currentNetworkNames
+            )
+        #endif
+    }
+
     /// Probes `deviceIds` on a loop until the surrounding task is cancelled.
     func probeContinually(deviceIds: [String]) async {
         while !Task.isCancelled {
@@ -137,6 +173,7 @@ final class DeviceLivenessMonitor {
 
     func probe(deviceIds: [String]) async {
         guard !inScreenshotTestingContext(), !deviceIds.isEmpty else { return }
+        refreshLocalNetwork()
 
         let now = Date()
         let due = deviceIds.filter { id in
@@ -151,19 +188,23 @@ final class DeviceLivenessMonitor {
         inFlight.formUnion(due)
         defer { inFlight.subtract(due) }
 
-        let targets = await RoamDataHandler.shared.requestAllDevices(due)
-            .map { (id: $0.id, location: $0.location) }
+        let devices = await RoamDataHandler.shared.requestAllDevices(due)
+        let knownNetworks = Dictionary(devices.map { ($0.id, $0.seenNetworks?.first) }, uniquingKeysWith: { first, _ in first })
+        let targets = devices.map { (id: $0.id, location: $0.location) }
         guard !targets.isEmpty else { return }
 
         let timeout = Self.probeTimeout
         let stream = processConcurrently(
             items: targets, maxConcurrent: Self.maxConcurrentProbes
         ) { target in
-            (target.id, await deviceRespondsToECP(location: target.location, timeout: timeout))
+            (target.id, await probeDeviceECP(location: target.location, timeout: timeout))
         }
 
-        for await (id, isOnline) in stream {
-            results[id] = ProbeResult(isOnline: isOnline, checkedAt: Date())
+        for await (id, outcome) in stream {
+            results[id] = ProbeResult(isOnline: outcome.isOnline, networkName: outcome.networkName, checkedAt: Date())
+            if let name = outcome.networkName, knownNetworks[id] != name {
+                Task { try? await RoamDataHandler.shared.recordSeenNetwork(id: id, name: name) }
+            }
         }
     }
 }
@@ -175,9 +216,9 @@ final class DeviceLivenessMonitor {
 /// this affordable for a whole device list. Asking for `query/device-info`
 /// rather than opening a socket means a reassigned DHCP lease reads as
 /// offline.
-func deviceRespondsToECP(location: String, timeout: TimeInterval) async -> Bool {
+func probeDeviceECP(location: String, timeout: TimeInterval) async -> (isOnline: Bool, networkName: String?) {
     guard let url = URL(string: "\(location)query/device-info") else {
-        return false
+        return (false, nil)
     }
     var request = URLRequest(
         url: url,
@@ -187,14 +228,30 @@ func deviceRespondsToECP(location: String, timeout: TimeInterval) async -> Bool 
     request.httpMethod = "GET"
 
     do {
-        let (_, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse else { return false }
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse else { return (false, nil) }
         // 403 is a Roku refusing control from apps. It is very much powered on
         // and worth showing as such - the remote surfaces that refusal itself.
-        return (200...299).contains(http.statusCode) || http.statusCode == 403
+        let isOnline = (200...299).contains(http.statusCode) || http.statusCode == 403
+        return (isOnline, isOnline ? xmlElementText("network-name", in: data) : nil)
     } catch {
-        return false
+        return (false, nil)
     }
+}
+
+/// The text of the first `<name>` element, found by search: the probe runs for
+/// a whole device list and needs one field, not a parsed document.
+func xmlElementText(_ name: String, in data: Data) -> String? {
+    guard let text = String(data: data, encoding: .utf8),
+        let open = text.range(of: "<\(name)>"),
+        let close = text.range(of: "</\(name)>", range: open.upperBound..<text.endIndex)
+    else { return nil }
+    let value = text[open.upperBound..<close.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !value.isEmpty else { return nil }
+    return value
+        .replacingOccurrences(of: "&lt;", with: "<").replacingOccurrences(of: "&gt;", with: ">")
+        .replacingOccurrences(of: "&quot;", with: "\"").replacingOccurrences(of: "&apos;", with: "'")
+        .replacingOccurrences(of: "&amp;", with: "&")
 }
 
 extension View {
@@ -206,5 +263,61 @@ extension View {
             guard isActive else { return }
             await DeviceLivenessMonitor.shared.probeContinually(deviceIds: deviceIds)
         }
+    }
+}
+
+extension DevicePresence {
+    /// Replaces the device's address under its name, or nil to keep the address.
+    var statusText: String? {
+        switch self {
+        case .online, .offline:
+            return nil
+        case let .otherNetwork(lastNetwork?):
+            return String(
+                localized: "Not on this WiFi, last seen on \(lastNetwork)",
+                comment: "Device status when the TV was last seen on another WiFi network, with that network's name"
+            )
+        case .otherNetwork(nil):
+            return String(
+                localized: "Not on this WiFi",
+                comment: "Device status when the TV was last seen on another network"
+            )
+        case .vpn:
+            return String(
+                localized: "Can't reach TV, a VPN may be blocking it",
+                comment: "Device status when the TV is unreachable while a VPN is on"
+            )
+        }
+    }
+}
+
+/// The status mark beside a device name: a dot when online or offline, a
+/// symbol when it is elsewhere or a VPN is in the way.
+struct DevicePresenceIndicator: View {
+    let presence: DevicePresence
+    var size: CGFloat = 8
+
+    var body: some View {
+        switch presence {
+        case .online, .offline:
+            Circle()
+                .fill(presence.isOnline ? Color.green : Color.secondary.opacity(0.5))
+                .frame(width: size, height: size)
+                .accessibilityLabel(presence.isOnline
+                    ? String(localized: "Online", comment: "Accessibility label for a device's online status dot")
+                    : String(localized: "Offline", comment: "Accessibility label for a device's offline status dot"))
+        case .otherNetwork:
+            symbol("wifi.exclamationmark")
+        case .vpn:
+            symbol("lock.shield")
+        }
+    }
+
+    private func symbol(_ name: String) -> some View {
+        Image(systemName: name)
+            .font(.system(size: size + 3, weight: .semibold))
+            .foregroundStyle(.orange)
+            .frame(minWidth: size, minHeight: size)
+            .accessibilityLabel(presence.statusText ?? "")
     }
 }

@@ -96,3 +96,79 @@ extension RoamDatabaseTests {
         #expect(!message.sendFailed)
     }
 }
+
+extension RoamDatabaseTests {
+    /// The upsert binds columns by position, so a miscounted column list
+    /// writes the networks into the wrong field rather than failing.
+    @Test func testSeenNetworksPersistAcrossOpen() throws {
+        let urls = try makeTemporaryDatabaseURLs()
+        let database = try RoamDatabase(databaseURL: urls.database, lockURL: urls.lock)
+
+        var device = Device(name: "Den", location: "http://192.168.1.30:8060", udn: "roku:den", timeZone: "US/Eastern")
+        device.recordSeenNetwork("Home")
+        device.recordSeenNetwork("Cabin")
+        try database.saveDevice(device)
+
+        let reopened = try RoamDatabase(databaseURL: urls.database, lockURL: urls.lock)
+        #expect(reopened.device(id: device.id)?.seenNetworks == ["Cabin", "Home"])
+        #expect(reopened.device(id: device.id)?.timeZone == "US/Eastern")
+    }
+}
+
+struct DevicePresenceTests {
+    private let home = LocalNetworkSnapshot(
+        ranges: [IP4Address(string: "192.168.1.10")!.localNetworkRange(subnetMask: IP4Address(string: "255.255.255.0")!)]
+    )
+
+    private func classify(
+        online: Bool = false, address: String = "192.168.1.20", seen: [String] = [],
+        local: LocalNetworkSnapshot? = nil, current: Set<String> = []
+    ) -> DevicePresence {
+        DevicePresence.classify(
+            isOnline: online, deviceAddress: IP4Address(string: address), seenNetworks: seen,
+            local: local ?? home, currentNetworkNames: current
+        )
+    }
+
+    @Test func onlineWinsEvenFromAnotherSubnet() {
+        #expect(classify(online: true, address: "10.0.0.5", seen: ["Cabin"], current: ["Home"]) == .online)
+    }
+
+    @Test func addressOutsideEverySubnetIsAnotherNetwork() {
+        #expect(classify(address: "10.0.0.5", seen: ["Cabin"]) == .otherNetwork(lastNetwork: "Cabin"))
+    }
+
+    @Test func aDeviceSeenOnSeveralNetworksIsLocalOnAnyOfThem() {
+        #expect(classify(seen: ["Cabin", "Home"], current: ["Home"]) == .offline)
+        #expect(classify(seen: ["Cabin", "Office"], current: ["Home"]) == .otherNetwork(lastNetwork: "Cabin"))
+    }
+
+    @Test func noReachableTVsMeansNoNameComparison() {
+        #expect(classify(seen: ["Cabin"], current: []) == .offline)
+    }
+
+    @Test func noLocalSubnetSkipsTheAddressCheck() {
+        #expect(classify(address: "10.0.0.5", local: LocalNetworkSnapshot()) == .offline)
+    }
+
+    @Test func unreachableBehindAVPN() {
+        var local = home
+        local.vpnActive = true
+        #expect(classify(local: local) == .vpn)
+        #expect(classify(address: "10.0.0.5", local: local) == .otherNetwork(lastNetwork: nil))
+    }
+
+    @Test func recordSeenNetworkKeepsNewestFirstWithoutDuplicates() {
+        var device = Device(name: "Den", location: "http://192.168.1.30:8060/", udn: "roku:den")
+        let changes = ["Home", "Cabin", "Cabin", "Home", "  "].map { device.recordSeenNetwork($0) }
+        #expect(changes == [true, true, false, true, false])
+        #expect(device.seenNetworks == ["Home", "Cabin"])
+        #expect(device.ipv4Address?.addressString == "192.168.1.30")
+    }
+
+    @Test func networkNameIsReadFromDeviceInfo() {
+        let xml = Data("<device-info><network-type>wifi</network-type><network-name> Tom &amp; Jo </network-name></device-info>".utf8)
+        #expect(xmlElementText("network-name", in: xml) == "Tom & Jo")
+        #expect(xmlElementText("network-name", in: Data("<device-info><network-type>ethernet</network-type></device-info>".utf8)) == nil)
+    }
+}

@@ -31,9 +31,7 @@ struct DeviceSidebarCard: View {
                 .lineLimit(1)
 
                 HStack(spacing: 6) {
-                    Circle()
-                        .fill(isOnline ? Color.green : Color.secondary.opacity(0.5))
-                        .frame(width: 8, height: 8)
+                    DevicePresenceIndicator(presence: presence)
                     Text(statusText)
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -60,15 +58,15 @@ struct DeviceSidebarCard: View {
         }
     }
 
-    private var isOnline: Bool {
+    private var presence: DevicePresence {
         // Read through the monitor: only the connected device gets its
         // `lastOnlineAt` refreshed.
-        DeviceLivenessMonitor.shared.isOnline(device)
+        DeviceLivenessMonitor.shared.presence(device)
     }
 
     private var statusText: String {
         if let device {
-            return getHostPortDisplay(from: device.location)
+            return presence.statusText ?? getHostPortDisplay(from: device.location)
         }
         return ""
     }

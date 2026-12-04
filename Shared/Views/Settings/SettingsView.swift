@@ -62,6 +62,8 @@ struct SettingsView: View {
     @AppStorage(UserDefaultKeys.shouldControlVolumeWithHWButtons) private var controlVolumeWithHWButtons: Bool = true
 #if os(iOS)
     @AppStorage(UserDefaultKeys.disablePastedUrlSuggestions) private var disablePastedUrlSuggestions: Bool = true
+    @AppStorage(UserDefaultKeys.touchPadEnabled) private var touchPadEnabled: Bool = false
+    @State private var showingTouchPadLegend = false
 #endif
     @AppStorage(UserDefaultKeys.showMenuBar) private var showMenuBar: Bool = false
     @AppStorage(UserDefaultKeys.userMajorActionCount) private var majorActionsCount: Int = 0
@@ -335,6 +337,7 @@ struct SettingsView: View {
                 Toggle(String(localized: "Use volume buttons to control TV volume", comment: "Label on a settings toggle"), isOn: $controlVolumeWithHWButtons)
                 // swiftlint:disable:next line_length
                 Toggle(String(localized: "Don't offer to open copied video links", comment: "Label on a settings toggle that disables the banner offering to open a copied streaming link on the device"), isOn: $disablePastedUrlSuggestions)
+                touchPadRows
 #endif
 
                 #if os(macOS)
@@ -618,6 +621,21 @@ struct SettingsView: View {
         .alertingError(message: "Failed to Delete Device", error: $deviceError)
         .customAccentColorTint()
     }
+
+#if os(iOS)
+    @ViewBuilder
+    private var touchPadRows: some View {
+        Toggle(String(localized: "Use touch pad instead of buttons", comment: "Label on a settings toggle that replaces the remote's buttons with a gesture surface"), isOn: $touchPadEnabled)
+        if touchPadEnabled {
+            Button(String(localized: "Touch pad gestures", comment: "Settings row that shows the touch pad gesture guide")) {
+                showingTouchPadLegend = true
+            }
+            .sheet(isPresented: $showingTouchPadLegend) {
+                TouchPadLegendSheet()
+            }
+        }
+    }
+#endif
 
     @ViewBuilder
     var addDeviceButton: some View {

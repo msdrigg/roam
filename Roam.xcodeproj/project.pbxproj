@@ -7,6 +7,13 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		AAD7C0E000000000000000B1 /* TouchPadUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAD7C0E000000000000000A1 /* TouchPadUITests.swift */; };
+		AAD7C00000000000000000B1 /* TouchPadEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAD7C00000000000000000A1 /* TouchPadEngine.swift */; };
+		AAD7C00100000000000000B1 /* TouchPadLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAD7C00100000000000000A1 /* TouchPadLayout.swift */; };
+		AAD7C00200000000000000B1 /* TouchPadSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAD7C00200000000000000A1 /* TouchPadSurface.swift */; };
+		AAD7C00300000000000000B1 /* TouchPadView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAD7C00300000000000000A1 /* TouchPadView.swift */; };
+		AAD7C00400000000000000B1 /* TouchPadLegend.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAD7C00400000000000000A1 /* TouchPadLegend.swift */; };
+		AAD7C00500000000000000B1 /* TouchPadEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAD7C00500000000000000A1 /* TouchPadEngineTests.swift */; };
 		00AFC11C00000000000000D2 /* CLIStreams.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00AFC11C00000000000000D1 /* CLIStreams.swift */; };
 		00AFC11C0000000000000002 /* RoamMain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00AFC11C0000000000000001 /* RoamMain.swift */; };
 		00AFC11C0000000000000004 /* RoamCLI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00AFC11C0000000000000003 /* RoamCLI.swift */; };
@@ -33,16 +40,7 @@
 		A0C1CE0000000000000000B1 /* VoiceIntentModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C1CE0000000000000000B2 /* VoiceIntentModel.swift */; };
 		A0C1CE4702AF3397C6044500 /* VoicePhrasebook.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C1CEED39DEE20E03E1714B /* VoicePhrasebook.swift */; };
 		A0C1CE81539DC7BE761C8181 /* VoiceInterpreter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C1CEAE88739BAECF10B5CB /* VoiceInterpreter.swift */; };
-		D9958D937C02AEF07DC16F12 /* SASWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90839B3C655F55EB5929293B /* SASWire.swift */; };
-		0DD31D9559138F453B945D05 /* SASPackets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71F6EF915E9CB18F0CD7B9E6 /* SASPackets.swift */; };
-		E547F04C7B18D249834838B5 /* SASFec.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6CDE002A0FE23C3F70A8ED9 /* SASFec.swift */; };
-		5B61599E5B204A6F1C0A175E /* SASPlayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23DA31E8B28D74730C39C59C /* SASPlayout.swift */; };
-		A637DD992B0ED4AB642F2AA1 /* SASReceiver.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCDEB454F14112BDF1A0EAF5 /* SASReceiver.swift */; };
-		D650B7FA754D2363512F57C6 /* SASAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFBDA2C6D4835537FFEB0461 /* SASAudio.swift */; };
-		05AC626E7870AD215001F85A /* MobileSASSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7EE0736BEA528230CB2FD24 /* MobileSASSession.swift */; };
 		6DF1AF6E2A49BF454029B05C /* MobileSASPrivateListening.swift in Sources */ = {isa = PBXBuildFile; fileRef = 850C4CF5A6384ECBD31A2D1D /* MobileSASPrivateListening.swift */; };
-		6DC9ED3F31D752CC0A822974 /* sas-session-2026.bin in Resources */ = {isa = PBXBuildFile; fileRef = 741A7B150F66F22D591B6E9D /* sas-session-2026.bin */; };
-		0D3F7DA07B00A983502CD356 /* sas-programme-2024.bin in Resources */ = {isa = PBXBuildFile; fileRef = C75D44957B066B615A4D4E34 /* sas-programme-2024.bin */; };
 		9EB83A0396741A3F3947C50A /* MobileSASTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4BACC5B34C8C44787D87E9D /* MobileSASTests.swift */; };
 		06B68047CAF2DA6AF3F767ED /* ECPRelay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80D2DED49845449029EF809D /* ECPRelay.swift */; };
 		4D0878BC939DCCBE593B2745 /* ECPRelay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80D2DED49845449029EF809D /* ECPRelay.swift */; };
@@ -58,13 +56,6 @@
 		AFD500672F00000100000001 /* ECPAuthKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E1E489F8121C45C44986738 /* ECPAuthKeys.swift */; };
 		AFD500682F00000100000001 /* ECPAuthKeyStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5936A0859B40617C0B2B0B6C /* ECPAuthKeyStore.swift */; };
 		AFD500692F00000100000001 /* PinnedBackendSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DE461545B80F7288C7AC724 /* PinnedBackendSession.swift */; };
-		AFD5006A2F00000100000001 /* SASWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90839B3C655F55EB5929293B /* SASWire.swift */; };
-		AFD5006B2F00000100000001 /* SASPackets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71F6EF915E9CB18F0CD7B9E6 /* SASPackets.swift */; };
-		AFD5006C2F00000100000001 /* SASFec.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6CDE002A0FE23C3F70A8ED9 /* SASFec.swift */; };
-		AFD5006D2F00000100000001 /* SASPlayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23DA31E8B28D74730C39C59C /* SASPlayout.swift */; };
-		AFD5006E2F00000100000001 /* SASReceiver.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCDEB454F14112BDF1A0EAF5 /* SASReceiver.swift */; };
-		AFD5006F2F00000100000001 /* SASAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFBDA2C6D4835537FFEB0461 /* SASAudio.swift */; };
-		AFD500702F00000100000001 /* MobileSASSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7EE0736BEA528230CB2FD24 /* MobileSASSession.swift */; };
 		AFD500712F00000100000001 /* MobileSASPrivateListening.swift in Sources */ = {isa = PBXBuildFile; fileRef = 850C4CF5A6384ECBD31A2D1D /* MobileSASPrivateListening.swift */; };
 		AFD500662F00000100000001 /* WatchPrivateListening.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFD500652F00000100000001 /* WatchPrivateListening.swift */; };
 		AFD500012F00000100000001 /* AsyncTimerSequence.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF6D560C2DCE47E900B00780 /* AsyncTimerSequence.swift */; };
@@ -80,6 +71,8 @@
 		AFD5000B2F00000100000001 /* ECPProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF2C85A52D37183600A167B2 /* ECPProtocol.swift */; };
 		AFD5000C2F00000100000001 /* ECPWebsocket.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF2C85A22D370DA700A167B2 /* ECPWebsocket.swift */; };
 		AFD5000D2F00000100000001 /* Opus in Frameworks */ = {isa = PBXBuildFile; productRef = AFECDE1C2AE18511003F6676 /* Opus */; };
+		AFD600032F00000100000001 /* RokuSAS in Frameworks */ = {isa = PBXBuildFile; productRef = AFD600022F00000100000001 /* RokuSAS */; };
+		AFD600042F00000100000001 /* RokuSAS in Frameworks */ = {isa = PBXBuildFile; productRef = AFD600022F00000100000001 /* RokuSAS */; };
 		AFE32A68CA5DADD9CE40A9CD /* TimedMuteLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFDEDD428554E24B2F27F7A7 /* TimedMuteLiveActivity.swift */; };
 		AF7A437A0F27385C0FFFB070 /* TimedMuteActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFA078F958788A75EEB5B3F3 /* TimedMuteActivity.swift */; };
 		AF95A2D89AF5BB22EA5E7ABB /* TimedMuteActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFA078F958788A75EEB5B3F3 /* TimedMuteActivity.swift */; };
@@ -214,9 +207,6 @@
 		AF3F350B2D3E9234009AF2F8 /* ImageDecoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF3F35082D3E9230009AF2F8 /* ImageDecoder.swift */; };
 		AF3F350C2D3E98C9009AF2F8 /* ECPProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF2C85A52D37183600A167B2 /* ECPProtocol.swift */; };
 		AF3F350D2D3E99A2009AF2F8 /* ECPMessages.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF30DD292D39B1FC00FD8B9A /* ECPMessages.swift */; };
-		AF42442E2BB1118700334AAF /* SchemaFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF42442D2BB1118700334AAF /* SchemaFile.swift */; };
-		AF42442F2BB1118700334AAF /* SchemaFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF42442D2BB1118700334AAF /* SchemaFile.swift */; };
-		AF4244302BB1118700334AAF /* SchemaFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF42442D2BB1118700334AAF /* SchemaFile.swift */; };
 		AF468D372D333A9E00DF0F2E /* QSocket.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF468D362D333A9C00DF0F2E /* QSocket.swift */; };
 		AF468D382D333A9E00DF0F2E /* QSocket.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF468D362D333A9C00DF0F2E /* QSocket.swift */; };
 		AF468D392D333A9E00DF0F2E /* QSocket.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF468D362D333A9C00DF0F2E /* QSocket.swift */; };
@@ -531,6 +521,13 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		AAD7C0E000000000000000A1 /* TouchPadUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchPadUITests.swift; sourceTree = "<group>"; };
+		AAD7C00000000000000000A1 /* TouchPadEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchPadEngine.swift; sourceTree = "<group>"; };
+		AAD7C00100000000000000A1 /* TouchPadLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchPadLayout.swift; sourceTree = "<group>"; };
+		AAD7C00200000000000000A1 /* TouchPadSurface.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchPadSurface.swift; sourceTree = "<group>"; };
+		AAD7C00300000000000000A1 /* TouchPadView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchPadView.swift; sourceTree = "<group>"; };
+		AAD7C00400000000000000A1 /* TouchPadLegend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchPadLegend.swift; sourceTree = "<group>"; };
+		AAD7C00500000000000000A1 /* TouchPadEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchPadEngineTests.swift; sourceTree = "<group>"; };
 		00AFC11C00000000000000D1 /* CLIStreams.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CLIStreams.swift; sourceTree = "<group>"; };
 		00AFC11C0000000000000001 /* RoamMain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoamMain.swift; sourceTree = "<group>"; };
 		00AFC11C0000000000000003 /* RoamCLI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoamCLI.swift; sourceTree = "<group>"; };
@@ -557,16 +554,7 @@
 		A0C1CE0000000000000000B2 /* VoiceIntentModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceIntentModel.swift; sourceTree = "<group>"; };
 		A0C1CEED39DEE20E03E1714B /* VoicePhrasebook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoicePhrasebook.swift; sourceTree = "<group>"; };
 		A0C1CEAE88739BAECF10B5CB /* VoiceInterpreter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceInterpreter.swift; sourceTree = "<group>"; };
-		90839B3C655F55EB5929293B /* SASWire.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SASWire.swift; sourceTree = "<group>"; };
-		71F6EF915E9CB18F0CD7B9E6 /* SASPackets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SASPackets.swift; sourceTree = "<group>"; };
-		F6CDE002A0FE23C3F70A8ED9 /* SASFec.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SASFec.swift; sourceTree = "<group>"; };
-		23DA31E8B28D74730C39C59C /* SASPlayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SASPlayout.swift; sourceTree = "<group>"; };
-		DCDEB454F14112BDF1A0EAF5 /* SASReceiver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SASReceiver.swift; sourceTree = "<group>"; };
-		EFBDA2C6D4835537FFEB0461 /* SASAudio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SASAudio.swift; sourceTree = "<group>"; };
-		E7EE0736BEA528230CB2FD24 /* MobileSASSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileSASSession.swift; sourceTree = "<group>"; };
 		850C4CF5A6384ECBD31A2D1D /* MobileSASPrivateListening.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileSASPrivateListening.swift; sourceTree = "<group>"; };
-		741A7B150F66F22D591B6E9D /* sas-session-2026.bin */ = {isa = PBXFileReference; lastKnownFileType = file; path = sas-session-2026.bin; sourceTree = "<group>"; };
-		C75D44957B066B615A4D4E34 /* sas-programme-2024.bin */ = {isa = PBXFileReference; lastKnownFileType = file; path = sas-programme-2024.bin; sourceTree = "<group>"; };
 		F4BACC5B34C8C44787D87E9D /* MobileSASTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileSASTests.swift; sourceTree = "<group>"; };
 		80D2DED49845449029EF809D /* ECPRelay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ECPRelay.swift; sourceTree = "<group>"; };
 		FB5F8EF10ACC86177C726222 /* ECPAuthKeyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ECPAuthKeyTests.swift; sourceTree = "<group>"; };
@@ -643,7 +631,6 @@
 		AF3BDD132DCF8F8F00DABFA6 /* XMLStreamingDecoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XMLStreamingDecoder.swift; sourceTree = "<group>"; };
 		AF3D62D62AE6F703006AB8E9 /* OpusDecoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpusDecoder.swift; sourceTree = "<group>"; };
 		AF3F35082D3E9230009AF2F8 /* ImageDecoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageDecoder.swift; sourceTree = "<group>"; };
-		AF42442D2BB1118700334AAF /* SchemaFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchemaFile.swift; sourceTree = "<group>"; };
 		AF468D362D333A9C00DF0F2E /* QSocket.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QSocket.swift; sourceTree = "<group>"; };
 		AF5853922D4BCD660027C279 /* GlobalHotkey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalHotkey.swift; sourceTree = "<group>"; };
 		AF5B16E32AD5D5BB00053BDC /* AudioPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioPlayer.swift; sourceTree = "<group>"; };
@@ -781,6 +768,7 @@
 			files = (
 				AFD100332F00000100000001 /* GRDB in Frameworks */,
 				AFD5000D2F00000100000001 /* Opus in Frameworks */,
+				AFD600032F00000100000001 /* RokuSAS in Frameworks */,
 				AF0042832AEAA3ED0051BB1E /* libwebp in Frameworks */,
 			);
 		};
@@ -807,6 +795,7 @@
 			files = (
 				AFD100322F00000100000001 /* GRDB in Frameworks */,
 				AFECDE1D2AE18511003F6676 /* Opus in Frameworks */,
+				AFD600042F00000100000001 /* RokuSAS in Frameworks */,
 			);
 		};
 		AFEDCDF12CD1331E0001D959 /* Frameworks */ = {
@@ -817,6 +806,18 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		AAD7C0FF00000000000000C1 /* TouchPad */ = {
+			isa = PBXGroup;
+			children = (
+				AAD7C00000000000000000A1 /* TouchPadEngine.swift */,
+				AAD7C00100000000000000A1 /* TouchPadLayout.swift */,
+				AAD7C00200000000000000A1 /* TouchPadSurface.swift */,
+				AAD7C00300000000000000A1 /* TouchPadView.swift */,
+				AAD7C00400000000000000A1 /* TouchPadLegend.swift */,
+			);
+			path = TouchPad;
+			sourceTree = "<group>";
+		};
 		00AFC11C0000000000000064 /* CLI */ = {
 			isa = PBXGroup;
 			children = (
@@ -855,25 +856,9 @@
 		AA5AEECCAD88D25B191E209D /* MobileSAS */ = {
 			isa = PBXGroup;
 			children = (
-				90839B3C655F55EB5929293B /* SASWire.swift */,
-				71F6EF915E9CB18F0CD7B9E6 /* SASPackets.swift */,
-				F6CDE002A0FE23C3F70A8ED9 /* SASFec.swift */,
-				23DA31E8B28D74730C39C59C /* SASPlayout.swift */,
-				DCDEB454F14112BDF1A0EAF5 /* SASReceiver.swift */,
-				EFBDA2C6D4835537FFEB0461 /* SASAudio.swift */,
-				E7EE0736BEA528230CB2FD24 /* MobileSASSession.swift */,
 				850C4CF5A6384ECBD31A2D1D /* MobileSASPrivateListening.swift */,
 			);
 			path = MobileSAS;
-			sourceTree = "<group>";
-		};
-		CF334EA7908B2D11C71678B9 /* Fixtures */ = {
-			isa = PBXGroup;
-			children = (
-				741A7B150F66F22D591B6E9D /* sas-session-2026.bin */,
-				C75D44957B066B615A4D4E34 /* sas-programme-2024.bin */,
-			);
-			path = Fixtures;
 			sourceTree = "<group>";
 		};
 		AF0532772D36DB1700D68F8E /* ECPSession */ = {
@@ -907,6 +892,7 @@
 				AF6D56A02DCE50DD00B00781 /* ProcessConcurrentlyTests.swift */,
 				AFD100402F00000100000001 /* RoamDatabaseTests.swift */,
 				AFF2F1AA3A09906B54A4FC33 /* TimedMuteControllerTests.swift */,
+				AAD7C00500000000000000A1 /* TouchPadEngineTests.swift */,
 				FB5F8EF10ACC86177C726222 /* ECPAuthKeyTests.swift */,
 				AF0532832D36DB2B00D68F8E /* RoamSwiftTests.swift */,
 				A0C1CEA0405D045D52815A9A /* VoiceCommandTests.swift */,
@@ -914,7 +900,6 @@
 				A0C1CEF2788BD78A9E5AC0D7 /* VoiceLiveTVTests.swift */,
 				A0C1CEA3DA1F07681623AA03 /* VoiceCommandSnapshotTests.swift */,
 				F4BACC5B34C8C44787D87E9D /* MobileSASTests.swift */,
-				CF334EA7908B2D11C71678B9 /* Fixtures */,
 			);
 			path = RoamSwiftTests;
 			sourceTree = "<group>";
@@ -940,6 +925,7 @@
 				AFFC720000000000000000E1 /* PhoneHomeView.swift */,
 				AFFC720000000000000000F1 /* PhoneDeviceDetailPager.swift */,
 				AF239223C019B94ECB37D50D /* TimedMuteViews.swift */,
+				AAD7C0FF00000000000000C1 /* TouchPad */,
 				AF3AD5522AE28F7400E2D780 /* ButtonGrid.swift */,
 				AF3AD5542AE2910B00E2D780 /* CenterController.swift */,
 				AF3AD5562AE2928600E2D780 /* TopBar.swift */,
@@ -1035,7 +1021,6 @@
 				AFBDE4532DD5340F00DD1741 /* FileLock.swift */,
 				AF736A802DCD57D50028A2B4 /* Attachment.swift */,
 				AFC6E68B2ADDDF450036EC90 /* RemoteButton.swift */,
-				AF42442D2BB1118700334AAF /* SchemaFile.swift */,
 				AFF6DE0C2BCF0326002C13FC /* Message.swift */,
 				AF2480572BDB42F600EF47AE /* TestData.swift */,
 				AF60A7D92E36CD7400D1D16B /* FileDataHandler.swift */,
@@ -1143,6 +1128,7 @@
 			isa = PBXGroup;
 			children = (
 				AFA21D422C2C7CB6008EF24A /* RoamUITests.swift */,
+				AAD7C0E000000000000000A1 /* TouchPadUITests.swift */,
 				AFA21D442C2C7CB6008EF24A /* RoamScreenshotTests.swift */,
 			);
 			path = RoamUITests;
@@ -1336,6 +1322,7 @@
 				AF0042822AEAA3ED0051BB1E /* libwebp */,
 				AFD100312F00000100000001 /* GRDB */,
 				AFECDE1C2AE18511003F6676 /* Opus */,
+				AFD600022F00000100000001 /* RokuSAS */,
 			);
 			productName = "RoamWatch Watch App";
 			productReference = AF15C2462AE8672700B79FD9 /* Roam.app */;
@@ -1348,6 +1335,7 @@
 				AF2740072AE02C25007C6208 /* Sources */,
 				AF2740082AE02C25007C6208 /* Frameworks */,
 				AF2740092AE02C25007C6208 /* Resources */,
+				AF5A1E002F10000100000001 /* Prune Unused Strings */,
 			);
 			buildRules = (
 			);
@@ -1419,6 +1407,7 @@
 			packageProductDependencies = (
 				AFD100312F00000100000001 /* GRDB */,
 				AFECDE1C2AE18511003F6676 /* Opus */,
+				AFD600022F00000100000001 /* RokuSAS */,
 			);
 			productName = BetterRemote;
 			productReference = AFC24EFB2AD0E5A1002AB66C /* Roam.app */;
@@ -1500,6 +1489,7 @@
 				AFECDE1B2AE18511003F6676 /* XCRemoteSwiftPackageReference "swift-opus" */,
 				AF0042812AEAA3ED0051BB1E /* XCRemoteSwiftPackageReference "libwebp-Xcode" */,
 				AFD300102F00000100000001 /* XCLocalSwiftPackageReference "LocalPackages/RoamGRDB" */,
+				AFD600012F00000100000001 /* XCRemoteSwiftPackageReference "swift-roku-sas" */,
 			);
 			preferredProjectObjectVersion = 90;
 			productRefGroup = AFC24EFC2AD0E5A1002AB66C /* Products */;
@@ -1565,8 +1555,6 @@
 		AFEDCDF22CD1331E0001D959 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			files = (
-				6DC9ED3F31D752CC0A822974 /* sas-session-2026.bin in Resources */,
-				0D3F7DA07B00A983502CD356 /* sas-programme-2024.bin in Resources */,
 			);
 		};
 /* End PBXResourcesBuildPhase section */
@@ -1613,6 +1601,25 @@
 				"",
 			);
 		};
+		AF5A1E002F10000100000001 /* Prune Unused Strings */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Prune Unused Strings";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "/usr/bin/python3 \"$SRCROOT/scripts/prune-widget-strings.py\"\n";
+		};
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -1621,13 +1628,6 @@
 			files = (
 				4D0878BC939DCCBE593B2745 /* ECPRelay.swift in Sources */,
 				AFD500662F00000100000001 /* WatchPrivateListening.swift in Sources */,
-				AFD5006A2F00000100000001 /* SASWire.swift in Sources */,
-				AFD5006B2F00000100000001 /* SASPackets.swift in Sources */,
-				AFD5006C2F00000100000001 /* SASFec.swift in Sources */,
-				AFD5006D2F00000100000001 /* SASPlayout.swift in Sources */,
-				AFD5006E2F00000100000001 /* SASReceiver.swift in Sources */,
-				AFD5006F2F00000100000001 /* SASAudio.swift in Sources */,
-				AFD500702F00000100000001 /* MobileSASSession.swift in Sources */,
 				AFD500712F00000100000001 /* MobileSASPrivateListening.swift in Sources */,
 				AFD500672F00000100000001 /* ECPAuthKeys.swift in Sources */,
 				AFD500682F00000100000001 /* ECPAuthKeyStore.swift in Sources */,
@@ -1671,7 +1671,6 @@
 				AF5C23992C35DCD1004C7A63 /* GlowingButton.swift in Sources */,
 				AFCF00E312E0001000BAE156 /* ConfettiView.swift in Sources */,
 				AF468D392D333A9E00DF0F2E /* QSocket.swift in Sources */,
-				AF42442F2BB1118700334AAF /* SchemaFile.swift in Sources */,
 				AFD9C4F32AE982E400C4079C /* DiscoveryActor.swift in Sources */,
 				AFD9C4FB2AE983BF00C4079C /* DeviceApi.swift in Sources */,
 				AF3BDD152DCF8F9200DABFA6 /* XMLStreamingDecoder.swift in Sources */,
@@ -1770,7 +1769,6 @@
 				AF2740102AE02C25007C6208 /* RoamWidgetsApp.swift in Sources */,
 				AF90B5C72D3B52340063FADD /* ECPMonitor.swift in Sources */,
 				AFD590D82AEC787700189620 /* ModelContainer.swift in Sources */,
-				AF4244302BB1118700334AAF /* SchemaFile.swift in Sources */,
 				AF205B2D2AE02D1C00041CDF /* Device.swift in Sources */,
 				AFF2B68F2D4FEBBE00A6F3B0 /* Loggers.swift in Sources */,
 				AFF0FEED0000000000000004 /* FileLog.swift in Sources */,
@@ -1821,6 +1819,7 @@
 				AFDB4FFF2D53C7B7004E27A4 /* Loggers.swift in Sources */,
 				AFF0FEED0000000000000002 /* FileLog.swift in Sources */,
 				AFA21D432C2C7CB6008EF24A /* RoamUITests.swift in Sources */,
+				AAD7C0E000000000000000B1 /* TouchPadUITests.swift in Sources */,
 				AFA21D452C2C7CB6008EF24A /* RoamScreenshotTests.swift in Sources */,
 			);
 		};
@@ -1849,13 +1848,6 @@
 				A0C1CE0000000000000000B1 /* VoiceIntentModel.swift in Sources */,
 				A0C1CE4702AF3397C6044500 /* VoicePhrasebook.swift in Sources */,
 				A0C1CE81539DC7BE761C8181 /* VoiceInterpreter.swift in Sources */,
-				D9958D937C02AEF07DC16F12 /* SASWire.swift in Sources */,
-				0DD31D9559138F453B945D05 /* SASPackets.swift in Sources */,
-				E547F04C7B18D249834838B5 /* SASFec.swift in Sources */,
-				5B61599E5B204A6F1C0A175E /* SASPlayout.swift in Sources */,
-				A637DD992B0ED4AB642F2AA1 /* SASReceiver.swift in Sources */,
-				D650B7FA754D2363512F57C6 /* SASAudio.swift in Sources */,
-				05AC626E7870AD215001F85A /* MobileSASSession.swift in Sources */,
 				6DF1AF6E2A49BF454029B05C /* MobileSASPrivateListening.swift in Sources */,
 				54590CE245D4EB0A49B400D3 /* ECPRelay.swift in Sources */,
 				51F8C6118325200D054BBC3E /* PinnedBackendSession.swift in Sources */,
@@ -1863,6 +1855,11 @@
 				F9276C895BA5B71F9655B2B4 /* ECPAuthKeys.swift in Sources */,
 				AF95A2D89AF5BB22EA5E7ABB /* TimedMuteActivity.swift in Sources */,
 				AFFD67597178BBBCF8BE4DBC /* TimedMuteViews.swift in Sources */,
+				AAD7C00000000000000000B1 /* TouchPadEngine.swift in Sources */,
+				AAD7C00100000000000000B1 /* TouchPadLayout.swift in Sources */,
+				AAD7C00200000000000000B1 /* TouchPadSurface.swift in Sources */,
+				AAD7C00300000000000000B1 /* TouchPadView.swift in Sources */,
+				AAD7C00400000000000000B1 /* TouchPadLegend.swift in Sources */,
 				AFC0FFEE1A2B3C4D5E6F7082 /* HeadphonesModeController.swift in Sources */,
 				AFED62A3B475236B09610563 /* TimedMuteController.swift in Sources */,
 				AF0532802D36DB2200D68F8E /* GlobalKeyboardShortcutsTip.swift in Sources */,
@@ -1990,7 +1987,6 @@
 				AF3AD5532AE28F7400E2D780 /* ButtonGrid.swift in Sources */,
 				AF6E294A2C1A2ACE0062DFB3 /* ViewHelpers.swift in Sources */,
 				AFF6DE0D2BCF0326002C13FC /* Message.swift in Sources */,
-				AF42442E2BB1118700334AAF /* SchemaFile.swift in Sources */,
 				AFCD23602DCBC6270000E80E /* QBackgroundExecution.swift in Sources */,
 				AF3EEF952AE0206E00B661F3 /* AudioPlayer.swift in Sources */,
 				AF8EF51D2BB60EAF002A4D6D /* NavigationDestination.swift in Sources */,
@@ -2008,6 +2004,7 @@
 				1F664E58FEF0D7AC51A0A816 /* ECPAuthKeyTests.swift in Sources */,
 				E1A861DC30C349CDB41F2ED5 /* ECPAuthKeys.swift in Sources */,
 				AF7CD4D985FD73DC1DE0F7C3 /* TimedMuteControllerTests.swift in Sources */,
+				AAD7C00500000000000000B1 /* TouchPadEngineTests.swift in Sources */,
 				AF0D09F42CDE64750098122E /* Helpers.swift in Sources */,
 				AF68F2842D41EC2700F39530 /* DataHelpers.swift in Sources */,
 				AF6D56132DCE50DF00B00780 /* LinkedListTests.swift in Sources */,
@@ -2466,6 +2463,7 @@
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
 				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-Osize";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_OBJC_BRIDGING_HEADER = Shared/Bridge.h;
 				SWIFT_VERSION = 6.0;
@@ -2728,6 +2726,14 @@
 				kind = branch;
 			};
 		};
+		AFD600012F00000100000001 /* XCRemoteSwiftPackageReference "swift-roku-sas" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/msdrigg/swift-roku-sas";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.0.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -2744,6 +2750,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = AFECDE1B2AE18511003F6676 /* XCRemoteSwiftPackageReference "swift-opus" */;
 			productName = Opus;
+		};
+		AFD600022F00000100000001 /* RokuSAS */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AFD600012F00000100000001 /* XCRemoteSwiftPackageReference "swift-roku-sas" */;
+			productName = RokuSAS;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

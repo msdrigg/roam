@@ -29,7 +29,6 @@ struct RoamWatch: App {
         let dontKillAssertion = QRunInBackgroundAssertion(name: "roam-launch-database-init")
         defer { dontKillAssertion.release() }
         RoamDataHandler.initializeSharedAtLaunch()
-        migrateOffSwiftData()
     }
 
     private var navigationPath: Binding<[NavigationDestination]> {
