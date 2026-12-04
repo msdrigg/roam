@@ -94,6 +94,7 @@ struct ECPRestrictionMemory: Sendable {
     nonisolated(unsafe) let defaults: UserDefaults
     var prefix = "ecp-restricted-since:"
     var unreachablePrefix = "ecp-unreachable-since:"
+    var offlinePrefix = "ecp-offline-since:"
 
     func restrictedSince(_ deviceId: String) -> Date? {
         defaults.object(forKey: prefix + deviceId) as? Date
@@ -111,9 +112,27 @@ struct ECPRestrictionMemory: Sendable {
         defaults.set(date, forKey: unreachablePrefix + deviceId)
     }
 
+    /// When the watch last got no answer at all from the TV. Routing ignores
+    /// it; the UI uses it to stop calling an offline TV limited.
+    func offlineSince(_ deviceId: String) -> Date? {
+        defaults.object(forKey: offlinePrefix + deviceId) as? Date
+    }
+
+    func markOffline(_ deviceId: String, at date: Date) {
+        defaults.set(date, forKey: offlinePrefix + deviceId)
+    }
+
+    /// A refusal the TV has not been seen offline since.
+    func isCurrentlyRestricted(_ deviceId: String) -> Bool {
+        guard let restricted = restrictedSince(deviceId) else { return false }
+        guard let offline = offlineSince(deviceId) else { return true }
+        return restricted > offline
+    }
+
     func clear(_ deviceId: String) {
         defaults.removeObject(forKey: prefix + deviceId)
         defaults.removeObject(forKey: unreachablePrefix + deviceId)
+        defaults.removeObject(forKey: offlinePrefix + deviceId)
     }
 }
 
@@ -165,6 +184,7 @@ struct ECPWatchRouter: Sendable {
                 return .sent
             case .failed:
                 unreachable = true
+                memory.markOffline(deviceId, at: now())
             case .refused:
                 refused = true
                 memory.markRestricted(deviceId, at: now())
@@ -189,7 +209,7 @@ struct ECPWatchRouter: Sendable {
                     refused = true
                     memory.markRestricted(deviceId, at: now())
                 case .failed:
-                    break
+                    memory.markOffline(deviceId, at: now())
                 }
             }
             return refused ? .relayFailed(failure) : .failed

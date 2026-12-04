@@ -2127,7 +2127,14 @@ protocol RefreshClient: Sendable {
         }
 
         func getDeviceInfo() async throws -> DeviceInfo {
-            return try await fetchDeviceInfo(location: location)
+            do {
+                return try await fetchDeviceInfo(location: location)
+            } catch let error as APIError where error.isControlBlockedByDevice {
+                throw error
+            } catch {
+                WatchECPRelay.noteOffline(deviceId: id)
+                throw error
+            }
         }
 
         func getDeviceCapabilities() async throws -> DeviceCapabilities {
@@ -2136,7 +2143,9 @@ protocol RefreshClient: Sendable {
 
         func getDeviceApps() async throws -> [AppLink] {
             do {
-                return try await fetchDeviceApps(location: location)
+                let apps = try await fetchDeviceApps(location: location)
+                WatchECPRelay.noteAccepted(deviceId: id)
+                return apps
             } catch let error as APIError where error.isControlBlockedByDevice {
                 // Limited mode refuses `query/apps`; remember it so remote
                 // actions go straight to the phone relay.

@@ -178,6 +178,7 @@ struct WatchAppView: View {
                 page = noDevice ? .status : .dpad
             }
             .onChange(of: controlRestriction.needsFix(selectedDevice?.id), initial: true) { _, needsFix in
+                Log.watch.notice("Limited-control card \(needsFix ? "shown" : "hidden", privacy: .public)")
                 if needsFix, let selectedDevice {
                     controlRestriction.promptOnce(selectedDevice)
                 }
@@ -332,8 +333,8 @@ struct AppListViewWrapper: View {
 // MARK: - Restricted control
 
 /// Which TVs have refused the watch's direct HTTP ECP, read from the router's
-/// restriction memory so the UI follows the 403s the router records. A
-/// restricted TV only needs fixing while the phone cannot relay for it.
+/// restriction memory so the UI follows the 403s the router records. A TV the
+/// watch has since failed to reach is treated as offline, not limited.
 @MainActor @Observable
 final class WatchControlRestriction {
     var helpDevice: Device?
@@ -355,14 +356,15 @@ final class WatchControlRestriction {
         ]
     }
 
-    func isRestricted(_ deviceId: String?) -> Bool {
+    /// Phone reachability flaps every few seconds while the phone app is in
+    /// the background, so it does not gate the card. A refusal older than the
+    /// router's reprobe window is not shown either: a limited TV that is on
+    /// refreshes it with every refused query.
+    func needsFix(_ deviceId: String?) -> Bool {
         _ = revision
         guard let deviceId else { return false }
-        return WatchECPRelay.router.memory.restrictedSince(deviceId) != nil
-    }
-
-    func needsFix(_ deviceId: String?) -> Bool {
-        !phoneReachable && isRestricted(deviceId)
+        let router = WatchECPRelay.router
+        return router.isRestricted(deviceId) && router.memory.isCurrentlyRestricted(deviceId)
     }
 
     /// Shows the fix-it sheet the first time a TV is found restricted.

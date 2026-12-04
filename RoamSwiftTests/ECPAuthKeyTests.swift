@@ -330,6 +330,23 @@ struct ECPWatchRouterTests {
         #expect(!router.prefersRelay("tv"), "a TV that accepted HTTP again is no longer restricted")
     }
 
+    @Test func anOfflineTVIsNotReportedAsLimited() async {
+        let start = Date(timeIntervalSince1970: 1_000_000)
+        let first = router(at: start)
+        first.memory.markRestricted("tv", at: start.addingTimeInterval(-60))
+        #expect(first.memory.isCurrentlyRestricted("tv"))
+
+        let script = RouteScript(direct: [.failed], relay: .failure(.phoneUnreachable))
+        #expect(await run(first, script) == .relayFailed(.phoneUnreachable))
+        #expect(!first.memory.isCurrentlyRestricted("tv"), "a TV that stopped answering is offline, not limited")
+        #expect(first.isRestricted("tv"), "routing still sends the next press to the phone first")
+
+        let later = ECPWatchRouter(memory: first.memory, now: { start.addingTimeInterval(5) })
+        let refused = RouteScript(direct: [.refused], relay: .failure(.phoneUnreachable))
+        _ = await run(later, refused)
+        #expect(later.memory.isCurrentlyRestricted("tv"), "a fresh refusal brings the card back")
+    }
+
     @Test func aStaleRefusalIsProbedAgain() async {
         let start = Date(timeIntervalSince1970: 1_000_000)
         let later = router(at: start.addingTimeInterval(ECPRestrictionMemory.reprobeInterval + 1))

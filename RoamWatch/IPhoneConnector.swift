@@ -455,4 +455,15 @@ enum WatchECPRelay {
     static func noteRefused(deviceId: String) {
         router.memory.markRestricted(deviceId, at: Date())
     }
+
+    /// Notes a query the TV never answered. Only a later 403 shows the
+    /// limited-control card again.
+    static func noteOffline(deviceId: String) {
+        router.memory.markOffline(deviceId, at: Date())
+    }
+
+    /// A query the limited mode refuses went through, so the TV allows HTTP.
+    static func noteAccepted(deviceId: String) {
+        router.memory.clear(deviceId)
+    }
 }
