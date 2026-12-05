@@ -60,6 +60,11 @@ final class TipStore {
 
     private var updateListener: Task<Void, Never>?
 
+    /// In memory on purpose: `purchasedProductIDs` starts empty in every
+    /// process, so a persisted date would skip the first read after a relaunch
+    /// or app update and show a tipper the locked rows.
+    private var lastEntitlementRefresh: Date?
+
     private init() {
         isDeveloperUnlocked = UserDefaults.standard.bool(forKey: UserDefaultKeys.developerCosmeticsUnlock)
 
@@ -154,7 +159,7 @@ final class TipStore {
             owned.insert(transaction.productID)
         }
         purchasedProductIDs = owned
-        UserDefaults.standard.set(Date(), forKey: UserDefaultKeys.dateOfLastEntitlementRefresh)
+        lastEntitlementRefresh = Date()
         Log.backend.notice("Tip entitlements refreshed count=\(owned.count, privacy: .public)")
     }
 
@@ -163,11 +168,10 @@ final class TipStore {
     /// For screens that only need to know whether the tip extras are unlocked -
     /// Settings, mainly. Reading `currentEntitlements` is local and cheap, but
     /// Settings gets opened constantly and a purchase made elsewhere already
-    /// arrives live over `Transaction.updates`, so once a day per install is
+    /// arrives live over `Transaction.updates`, so once a day per process is
     /// enough to catch the case where the app wasn't running when it happened.
     func refreshEntitlementsIfStale() async {
-        let lastRefresh = UserDefaults.standard
-            .object(forKey: UserDefaultKeys.dateOfLastEntitlementRefresh) as? Date
+        let lastRefresh = lastEntitlementRefresh
 
         // `abs` so a clock that jumped forward and back doesn't wedge the
         // refresh off until the stored date catches up again.
