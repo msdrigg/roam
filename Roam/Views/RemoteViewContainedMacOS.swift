@@ -399,7 +399,7 @@
                     appDelegate.navigationPath.focusedWindow = .remote
                 }
                 .sensoryFeedback(.error, trigger: errorTrigger)
-                .alertingError(message: "Headphones mode error", error: $headphonesError)
+                .alertingError(message: String(localized: "Headphones mode error", comment: "Alert title when headphones mode fails to start or stops with an error"), error: $headphonesError)
                 .sheet(isPresented: appDelegate.navigationPath.showingAddDevice(for: .remote)) {
                     AddDeviceFlow()
                 }
@@ -941,7 +941,7 @@
                     .font(.system(size: 8))
                     .baselineOffset(2)
                     + Text("  ")
-                    + Text(selectedDevice?.name ?? "Device"))
+                    + Text(selectedDevice?.name ?? String(localized: "Device", comment: "TV Device Selection Option")))
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .frame(maxWidth: 140, alignment: .leading)
@@ -967,7 +967,7 @@
             let _ = RenderTrace.body("macOS.DeviceToolbarMenuItem")
             Button(action: action) {
                 Label(
-                    deviceLoader.device?.name ?? "Loading...",
+                    deviceLoader.device?.name ?? String(localized: "Loading…", comment: "Placeholder shown on a device card while its record loads"),
                     systemImage: selectedDeviceId == id ? "checkmark" : "tv")
             }
         }

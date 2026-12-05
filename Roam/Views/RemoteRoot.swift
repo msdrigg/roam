@@ -13,6 +13,8 @@ private let iPadMinContentHeight: CGFloat = 560
 /// Taller panes get the remote as a block this high, centered, instead of
 /// its Spacers stretching the buttons across the whole pane.
 private let iPadMaxContentHeight: CGFloat = 820
+/// The touch pad grows to fill the pane, so it gets a taller block.
+private let iPadMaxTouchPadContentHeight: CGFloat = 1180
 
 /// Top-level container for iOS / iPadOS / visionOS. Dispatches to:
 ///   • `PhoneHomeView` on iPhone (adaptive sidebar or grid and paged remote)
@@ -36,6 +38,17 @@ struct RemoteRoot: View {
     @State private var didApplyLaunchSettings: Bool = false
 
     @AppStorage(UserDefaultKeys.shouldScanIPRangeAutomatically) private var scanAutomatically: Bool = true
+    #if os(iOS)
+    @AppStorage(UserDefaultKeys.touchPadEnabled) private var touchPadEnabled = false
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
+    @Environment(\.accessibilitySwitchControlEnabled) private var switchControlEnabled
+
+    /// Matches `RemoteViewContained`, which shows the buttons under VoiceOver and Switch Control.
+    private var iPadContentHeightCap: CGFloat {
+        touchPadEnabled && !voiceOverEnabled && !switchControlEnabled
+            ? iPadMaxTouchPadContentHeight : iPadMaxContentHeight
+    }
+    #endif
 
     private var deviceIds: [String] { devicesLoader.devices ?? [] }
     private var primaryDevice: Device? { primaryDeviceLoader.device }
@@ -178,7 +191,7 @@ struct RemoteRoot: View {
                         unreadMessages: unreadMessages,
                         externalShowKeyboard: $iPadKeyboardShown
                     )
-                    .frame(maxHeight: iPadMaxContentHeight)
+                    .frame(maxHeight: iPadContentHeightCap)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     // A two-axis ScrollView proposes an unbounded size and
                     // pins its content top-leading, so `.frame(minWidth:)`

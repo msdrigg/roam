@@ -86,7 +86,7 @@ struct DeviceActionsModifier: ViewModifier {
                     comment: "Body text of the device delete confirmation dialog"
                 )
             }
-            .alertingError(message: "Failed to Delete Device", error: $deviceError)
+            .alertingError(message: String(localized: "Failed to Delete Device", comment: "Alert title when deleting a device fails"), error: $deviceError)
     }
 
     private var deleteConfirmationTitle: String {

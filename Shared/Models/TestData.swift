@@ -27,14 +27,14 @@ public let runningInPreview = ProcessInfo.processInfo.environment["XCODE_RUNNING
     func getTestingDevices() -> [Device] {
         var devices = [
             Device(
-                name: String(localized: "Living Room TV"),
+                name: String(localized: "Living Room", comment: "Name of a demo TV in screenshots. Keep it short to fit the Apple Watch title"),
                 location: "http://192.168.0.1:8060/",
                 udn: "TD1",
                 serial: "1234567890",
                 lastSelectedAt: Date(timeIntervalSince1970: 1_696_767_580.0),
             ),
             Device(
-                name: String(localized: "Mom's TV"),
+                name: String(localized: "Bedroom", comment: "Name of a demo TV in screenshots. Keep it short to fit the Apple Watch title"),
                 location: "http://192.168.0.2:8060/",
                 udn: "TD2",
                 serial: "1234567891",

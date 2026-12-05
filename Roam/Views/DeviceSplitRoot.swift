@@ -13,7 +13,6 @@ struct DeviceSplitRoot<Detail: View>: View {
     #if os(macOS)
     @Environment(\.openSettings) private var openMacSettings
     #endif
-    @Environment(\.layoutDirection) private var systemLayoutDirection
     @Environment(\.scenePhase) private var scenePhase
 
     @State private var devicesLoader = DeviceListLoader(dataHandler: .shared)
@@ -61,15 +60,8 @@ struct DeviceSplitRoot<Detail: View>: View {
     private var isEmpty: Bool { devicesLoader.devices != nil && deviceIds.isEmpty }
 
     var body: some View {
-        // SwiftUI's NavigationSplitView collapses the sidebar into a
-        // dimming popover in RTL on iPad / visionOS even when
-        // `columnVisibility == .all` and the window is wide enough for the
-        // inline layout. Pin the split itself to LTR so the columns stay
-        // side-by-side, then restore the system layout direction inside
-        // each pane so Arabic text and per-view layouts mirror normally.
         NavigationSplitView(columnVisibility: $columnVisibility) {
             sidebar
-                .environment(\.layoutDirection, systemLayoutDirection)
                 .navigationSplitViewColumnWidth(min: sidebarMinimumWidth, ideal: 280, max: 340)
                 .navigationTitle(String(
                     localized: "Devices",
@@ -94,13 +86,6 @@ struct DeviceSplitRoot<Detail: View>: View {
                 }
                 #endif
         } detail: {
-            // Keep the detail pane LTR too. The remote view's inner
-            // ScrollView centers its content horizontally; under RTL the
-            // ScrollView anchors content to the trailing (right) edge and
-            // clips the left half of the remote. The only RTL-sensitive
-            // bits inside the detail pane are SwiftUI `Text` views, which
-            // mirror per-character via bidi regardless of the surrounding
-            // layoutDirection.
             #if os(macOS)
             detail(selectedDevice)
                 .navigationSplitViewColumnWidth(
@@ -109,14 +94,9 @@ struct DeviceSplitRoot<Detail: View>: View {
             detail(selectedDevice)
             #endif
         }
-        #if !os(macOS)
-        .environment(\.layoutDirection, .leftToRight)
-        #endif
         #if os(visionOS)
-        // visionOS's default split-view style collapses the sidebar into a
-        // floating ornament/popover in RTL even with .all visibility. The
-        // .balanced style keeps both columns inline at fixed widths so the
-        // detail pane actually renders within the window.
+        // The default style floats the sidebar as an ornament; .balanced
+        // keeps both columns inline in the window.
         .navigationSplitViewStyle(.balanced)
         #endif
         #if os(macOS)

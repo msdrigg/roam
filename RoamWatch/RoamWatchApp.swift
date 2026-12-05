@@ -295,7 +295,7 @@ struct PrivateListeningButton: View {
         .disabled(device == nil || device?.supportsDatagram == false)
         .accessibilityIdentifier("PrivateListeningButton")
         .accessibilityAddTraits(enabled ? .isSelected : [])
-        .alertingError(message: "Headphones Mode Failed", error: error)
+        .alertingError(message: String(localized: "Headphones Mode Failed", comment: "Alert title on Apple Watch when headphones mode fails"), error: error)
     }
 }
 

@@ -100,6 +100,21 @@ SSH_OPTIONS = [
     "-o", "ControlPersist=300",
 ]
 
+RTL_LANGUAGES = ("ar", "he", "fa", "ur")
+
+
+def locale_launch_args(locale: str) -> list[str]:
+    """Launch args that run a Mac app in `locale` (BCP-47, e.g. `fr-CA`).
+
+    AppKit mirrors only when `AppleTextDirection` is on, and a Mac can carry
+    `AppleTextDirection = NO` in /Library/Preferences/.GlobalPreferences,
+    which keeps an Arabic app laid out left to right. The window title bar
+    mirrors only with `NSForceRightToLeftWritingDirection` as well."""
+    args = ["-AppleLanguages", f"({locale})", "-AppleLocale", locale.replace("-", "_")]
+    if locale.split("-")[0] in RTL_LANGUAGES:
+        args += ["-AppleTextDirection", "YES", "-NSForceRightToLeftWritingDirection", "YES"]
+    return args
+
 
 def ensure_dependencies() -> None:
     """Raise with install instructions if tart/sshpass are missing."""
@@ -835,11 +850,7 @@ print("resized")
 
         full_args = list(launch_args)
         if locale:
-            full_args = [
-                "-AppleLanguages", f"({locale})",
-                "-AppleLocale", locale.replace("-", "_"),
-                *full_args,
-            ]
+            full_args = [*locale_launch_args(locale), *full_args]
 
         env_prefix = ""
         if env:

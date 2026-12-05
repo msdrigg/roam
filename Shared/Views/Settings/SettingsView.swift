@@ -615,7 +615,7 @@ struct SettingsView: View {
             }
         }
 #endif
-        .alertingError(message: "Failed to Delete Device", error: $deviceError)
+        .alertingError(message: String(localized: "Failed to Delete Device", comment: "Alert title when deleting a device fails"), error: $deviceError)
         .customAccentColorTint()
     }
 

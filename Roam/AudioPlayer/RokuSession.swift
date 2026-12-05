@@ -13,13 +13,15 @@ enum HeadphonesModeError: Error, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .badURL:
-            return "Invalid device address for headphones mode."
+            return String(localized: "Invalid device address for headphones mode.", comment: "Headphones mode error message")
         case .audioStreamingTimeout:
-            return "Audio streaming timed out."
+            return String(localized: "Audio streaming timed out.", comment: "Headphones mode error message")
         case .headphonesDisconnected:
-            return "Headphones disconnected."
+            return String(localized: "Headphones disconnected.", comment: "Headphones mode error message when the headphones were unplugged or disconnected")
         case let .rtpListenerFailed(underlying):
-            return "Couldn't start headphones mode: UDP port \(globalHostRTPPort) is unavailable (\(underlying.localizedDescription)). Another app on this Mac may be holding it; try quitting other audio/casting apps and try again."
+            return String(
+                localized: "Couldn't start headphones mode: UDP port \(Int(globalHostRTPPort)) is unavailable (\(underlying.localizedDescription)). Another app on this Mac may be holding it; try quitting other audio/casting apps and try again.",
+                comment: "Headphones mode error message. The first argument is a network port number, the second is the system's error text")
         }
     }
 }

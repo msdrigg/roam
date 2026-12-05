@@ -19,7 +19,7 @@ import subprocess
 import tempfile
 import time
 
-from tart_screenshots import build_roam_app
+from tart_screenshots import build_roam_app, locale_launch_args
 
 HELPER_SOURCE = r"""
 import AppKit
@@ -194,10 +194,7 @@ def capture_state(
     binary = os.path.join(app, "Contents", "MacOS", "Roam")
     args = [
         "open", "-n", "-F", "-W", "-a", app, "--args",
-        "-AppleLanguages",
-        f"({locale})",
-        "-AppleLocale",
-        locale.replace("-", "_"),
+        *locale_launch_args(locale),
         "-ApplePersistenceIgnoreState",
         "YES",
         *launch_args,
@@ -265,8 +262,7 @@ def capture_menubar(
         os.remove(report)
     args = [
         "open", "-n", "-F", "-W", "-a", app, "--args",
-        "-AppleLanguages", f"({locale})",
-        "-AppleLocale", locale.replace("-", "_"),
+        *locale_launch_args(locale),
         "-ApplePersistenceIgnoreState", "YES",
         "-showMenuBar", "YES",
         "-MenuBarExtraReportPath", report,

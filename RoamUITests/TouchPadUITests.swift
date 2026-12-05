@@ -3,8 +3,8 @@ import XCTest
 /// Drives the touch pad on a phone with the test devices loaded. Touches that
 /// start on the pad must not page; touches on the device name must.
 final class TouchPadUITests: XCTestCase {
-    private let firstDevice = "Living Room TV"
-    private let secondDevice = "Mom's TV"
+    private let firstDevice = "Living Room"
+    private let secondDevice = "Bedroom"
 
     override func setUp() {
         continueAfterFailure = false

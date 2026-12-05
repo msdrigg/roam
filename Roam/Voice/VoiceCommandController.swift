@@ -434,21 +434,49 @@ final class VoiceCommandController {
             0.82, 0.48, 0.3, 0.55, 0.7,
         ]
 
+        /// Spoken phrases for the fixtures, in the app's current language so screenshots carry no English.
+        struct PreviewPhrases {
+            var openPartial, search, open, pause, resume, notUnderstood: String
+        }
+
+        static let previewPhrases: [String: PreviewPhrases] = [
+            "en": .init(openPartial: "Open Netf", search: "Search for Star Trek", open: "Open Netflix", pause: "Pause", resume: "Resume", notUnderstood: "Search"),
+            "ar": .init(openPartial: "افتح Netf", search: "ابحث عن Star Trek", open: "افتح Netflix", pause: "إيقاف مؤقت", resume: "استئناف", notUnderstood: "ابحث"),
+            "de": .init(openPartial: "Öffne Netf", search: "Suche nach Star Trek", open: "Öffne Netflix", pause: "Pause", resume: "Weiter", notUnderstood: "Suche"),
+            "es": .init(openPartial: "Abre Netf", search: "Busca Star Trek", open: "Abre Netflix", pause: "Pausa", resume: "Continúa", notUnderstood: "Busca"),
+            "es-419": .init(openPartial: "Abre Netf", search: "Busca Star Trek", open: "Abre Netflix", pause: "Pausa", resume: "Continúa", notUnderstood: "Busca"),
+            "fil": .init(openPartial: "Buksan ang Netf", search: "Hanapin ang Star Trek", open: "Buksan ang Netflix", pause: "I-pause", resume: "Ituloy", notUnderstood: "Hanapin"),
+            "fr": .init(openPartial: "Ouvre Netf", search: "Cherche Star Trek", open: "Ouvre Netflix", pause: "Pause", resume: "Reprends", notUnderstood: "Cherche"),
+            "fr-CA": .init(openPartial: "Ouvre Netf", search: "Cherche Star Trek", open: "Ouvre Netflix", pause: "Pause", resume: "Reprends", notUnderstood: "Cherche"),
+            "it": .init(openPartial: "Apri Netf", search: "Cerca Star Trek", open: "Apri Netflix", pause: "Pausa", resume: "Riprendi", notUnderstood: "Cerca"),
+            "pa": .init(openPartial: "Netf ਖੋਲ੍ਹੋ", search: "Star Trek ਲਈ ਖੋਜੋ", open: "Netflix ਖੋਲ੍ਹੋ", pause: "ਰੋਕੋ", resume: "ਜਾਰੀ ਰੱਖੋ", notUnderstood: "ਖੋਜੋ"),
+            "pt-BR": .init(openPartial: "Abrir Netf", search: "Buscar Star Trek", open: "Abrir Netflix", pause: "Pausar", resume: "Continuar", notUnderstood: "Buscar"),
+            "pt-PT": .init(openPartial: "Abrir Netf", search: "Pesquisar Star Trek", open: "Abrir Netflix", pause: "Pausa", resume: "Retomar", notUnderstood: "Pesquisar"),
+            "vi": .init(openPartial: "Mở Netf", search: "Tìm Star Trek", open: "Mở Netflix", pause: "Tạm dừng", resume: "Tiếp tục", notUnderstood: "Tìm"),
+            "zh-Hans": .init(openPartial: "打开 Netf", search: "搜索 Star Trek", open: "打开 Netflix", pause: "暂停", resume: "继续播放", notUnderstood: "搜索"),
+        ]
+
+        static var phrases: PreviewPhrases {
+            let language = Bundle.main.preferredLocalizations.first ?? "en"
+            return previewPhrases[language] ?? previewPhrases["en"]!
+        }
+
         func showPreview(_ state: String, apps: [AppLink]) {
             func outcome(_ plan: VoiceActionPlan, _ result: VoiceStepResult) -> Phase {
                 .succeeded(Self.summary(for: VoiceCommandOutcome(plan: plan, results: [result]), apps: apps))
             }
+            let say = Self.phrases
             let netflix = apps.first { $0.name == "Netflix" }.map { VoiceApp(id: $0.id, name: $0.name) }
                 ?? VoiceApp(id: "12", name: "Netflix")
             switch state {
             case "preparing": preview(phase: .preparing)
             case "downloading": preview(phase: .preparing, downloadingModel: true)
             case "listeningEmpty": preview(phase: .listening, levels: Self.previewLevels.map { $0 * 0.3 })
-            case "listening": preview(phase: .listening, transcript: "Open Netf", levels: Self.previewLevels)
-            case "processing": preview(phase: .processing, transcript: "Search for Star Trek")
+            case "listening": preview(phase: .listening, transcript: say.openPartial, levels: Self.previewLevels)
+            case "processing": preview(phase: .processing, transcript: say.search)
             case "searched":
                 preview(phase: outcome(
-                    VoiceActionPlan(transcript: "Search for Star Trek", recipeId: "search", actions: [.search(query: "Star Trek")]),
+                    VoiceActionPlan(transcript: say.search, recipeId: "search", actions: [.search(query: "Star Trek")]),
                     .searched(query: "Star Trek")))
             case "searchedFallback":
                 preview(phase: outcome(
@@ -456,20 +484,20 @@ final class VoiceCommandController {
                     .searched(query: "Ted Lasso")))
             case "launched":
                 preview(phase: outcome(
-                    VoiceActionPlan(transcript: "Open Netflix", recipeId: "launch", actions: [.launch(app: netflix, spoken: "Netflix")]),
+                    VoiceActionPlan(transcript: say.open, recipeId: "launch", actions: [.launch(app: netflix, spoken: "Netflix")]),
                     .launched(app: netflix, via: .launchRequest)))
             case "paused":
                 preview(phase: outcome(
-                    VoiceActionPlan(transcript: "Pause", recipeId: "transport.pause", actions: [.transport(.pause)]),
+                    VoiceActionPlan(transcript: say.pause, recipeId: "transport.pause", actions: [.transport(.pause)]),
                     .transport(.pause, via: .intent)))
             case "pausedByKey":
                 preview(phase: outcome(
-                    VoiceActionPlan(transcript: "Resume", recipeId: "transport.resume", actions: [.transport(.resume)]),
+                    VoiceActionPlan(transcript: say.resume, recipeId: "transport.resume", actions: [.transport(.resume)]),
                     .transport(.resume, via: .key)))
             case "micDenied": preview(phase: .failed(Self.summary(for: .microphonePermissionDenied)))
             case "notConnected": preview(phase: .failed(Self.summary(for: .notConnected)))
             case "nothingHeard": preview(phase: .failed(Self.summary(for: .nothingHeard)))
-            case "notUnderstood": preview(phase: .failed(Self.summary(for: .notUnderstood("Search"))))
+            case "notUnderstood": preview(phase: .failed(Self.summary(for: .notUnderstood(say.notUnderstood))))
             case "privateListening": preview(phase: .failed(Self.summary(for: .privateListeningActive)))
             case "languageUnsupported": preview(phase: .failed(Self.summary(for: .localeUnsupported("xx"))))
             case "searchDidNotOpen": preview(phase: .failed(Self.summary(for: .searchFieldDidNotOpen)))

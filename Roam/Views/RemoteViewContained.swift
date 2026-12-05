@@ -1141,7 +1141,7 @@
                     .sensoryFeedback(.error, trigger: errorTrigger)
                     .sensoryFeedback(.error, trigger: headphonesMode.errorCount) { _, _ in isActive }
                 #endif
-                .alertingError(message: "Headphones mode error", error: headphonesError)
+                .alertingError(message: String(localized: "Headphones mode error", comment: "Alert title when headphones mode fails to start or stops with an error"), error: headphonesError)
             }
         }
 
@@ -1150,7 +1150,7 @@
             #if os(iOS)
                 if usesTouchPad {
                     touchPad(minHeight: 150)
-                        .frame(maxWidth: fullBleedPad ? .infinity : 560, maxHeight: fullBleedPad ? .infinity : 520)
+                        .frame(maxWidth: fullBleedPad ? .infinity : 960, maxHeight: .infinity)
                         .layoutPriority(1)
                 } else {
                     horizontalButtons
@@ -1308,7 +1308,7 @@
                 #if os(iOS)
                     if usesTouchPad {
                         touchPad(minHeight: 300)
-                            .frame(maxWidth: fullBleedPad ? .infinity : 460, maxHeight: fullBleedPad ? .infinity : 640)
+                            .frame(maxWidth: fullBleedPad ? .infinity : 640, maxHeight: .infinity)
                             .layoutPriority(1)
                             .padding(.bottom, 10)
                     } else {

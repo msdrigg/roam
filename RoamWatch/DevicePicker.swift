@@ -127,7 +127,7 @@ struct DevicePicker: View {
             .onChange(of: deviceListLoader.devices) { _, devices in
                 deletingIds.formIntersection(devices ?? [])
             }
-            .alertingError(message: "Device Selection Failed", error: $deviceError)
+            .alertingError(message: String(localized: "Device Selection Failed", comment: "Alert title on Apple Watch when selecting a device fails"), error: $deviceError)
     }
 }
 

@@ -380,7 +380,7 @@ struct DeviceDetailView: View {
             } catch {
                 Log.userInteraction.error(
                     "Error deleting device \(error, privacy: .public)")
-                errorMessage = "Failed to Delete Device"
+                errorMessage = String(localized: "Failed to Delete Device", comment: "Alert title when deleting a device fails")
                 deviceError = error
             }
         }
@@ -445,7 +445,7 @@ struct DeviceDetailView: View {
                     lastSyncedFormSignature = currentFormSignature
                 } catch {
                     Log.data.info("Error updating device \(error, privacy: .public)")
-                    errorMessage = "Failed to Save Device Settings"
+                    errorMessage = String(localized: "Failed to Save Device Settings", comment: "Alert title when saving a device's settings fails")
                     deviceError = error
                 }
             }

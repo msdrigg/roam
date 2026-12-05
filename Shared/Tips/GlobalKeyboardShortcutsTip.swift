@@ -16,7 +16,10 @@ struct GlobalKeyboardShortcutTip: Tip {
     }
 
     var actions: [Action] {
-        Action(id: "open-shortcuts", title: "Open shortcuts")
+        Action(
+            id: "open-shortcuts",
+            title: String(localized: "Open shortcuts", comment: "Tip button that opens the Shortcuts app")
+        )
     }
 }
 

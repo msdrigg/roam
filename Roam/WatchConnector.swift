@@ -464,7 +464,7 @@
 
             let device = await (try? RoamDataHandler.sharedChecked())?.requestDevice(id: deviceId)
             guard let url = URL(string: device?.location ?? location) else {
-                return .failure(.phoneFailed("Invalid device address for headphones mode."))
+                return .failure(.phoneFailed(HeadphonesModeError.badURL.errorDescription))
             }
             let ecp = ECPWebsocketClient(
                 location: url,

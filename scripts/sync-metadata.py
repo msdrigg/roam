@@ -1499,6 +1499,14 @@ class MetadataManager:
                 if self.only_devices and device.size not in self.only_devices:
                     continue
                 screenshot_path = self._get_device_screenshots(device.device, locale_id)
+                # A booted simulator holds several GB of disk, so keep only
+                # one up at a time. The Duo is skipped because its fold
+                # posture is lost on shutdown.
+                if platform != Platform.macOS and device.size != "Duo":
+                    subprocess.run(
+                        ["xcrun", "simctl", "shutdown", device.device],
+                        capture_output=True,
+                    )
                 if screenshot_path:
                     platform_exports.append(
                         ScreenshotExport(

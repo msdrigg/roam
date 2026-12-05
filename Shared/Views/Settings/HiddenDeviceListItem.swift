@@ -33,7 +33,7 @@ struct HiddenDeviceListItem: View {
                             )
                     } catch {
                         Log.userInteraction.error("Error deleting device \(error, privacy: .public)")
-                        errorMessage = "Failed to Delete Device"
+                        errorMessage = String(localized: "Failed to Delete Device", comment: "Alert title when deleting a device fails")
                         deviceError = error
                     }
                 }
@@ -50,7 +50,7 @@ struct HiddenDeviceListItem: View {
                         )
                     } catch {
                         Log.data.warning("Error updating device \(error, privacy: .public)")
-                        errorMessage = "Failed to Unhide Device"
+                        errorMessage = String(localized: "Failed to Unhide Device", comment: "Alert title when unhiding a hidden device fails")
                         deviceError = error
                     }
                 }
@@ -73,7 +73,7 @@ struct HiddenDeviceListItem: View {
                         )
                     } catch {
                         Log.data.warning("Error updating device \(error, privacy: .public)")
-                        errorMessage = "Failed to Unhide Device"
+                        errorMessage = String(localized: "Failed to Unhide Device", comment: "Alert title when unhiding a hidden device fails")
                         deviceError = error
                     }
                 }

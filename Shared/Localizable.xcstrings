@@ -54,7 +54,7 @@
                 "pa": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Since there's no text provided in the quotes, there's nothing to translate."
+                        "value": ""
                     }
                 },
                 "pt-BR": {
@@ -6137,6 +6137,172 @@
                 }
             }
         },
+        "Audio cannot be converted into the output device's format: %@.": {
+            "comment": "Headphones mode error message. The argument is a technical audio format description",
+            "localizations": {
+                "ar": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "لا يمكن تحويل الصوت إلى تنسيق جهاز الإخراج: %@."
+                    }
+                },
+                "de": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Audio kann nicht in das Format des Ausgabegeräts umgewandelt werden: %@."
+                    }
+                },
+                "es": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "No se puede convertir el audio al formato del dispositivo de salida: %@."
+                    }
+                },
+                "es-419": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "No se puede convertir el audio al formato del dispositivo de salida: %@."
+                    }
+                },
+                "fil": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Hindi ma-convert ang audio sa format ng output device: %@."
+                    }
+                },
+                "fr": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Impossible de convertir l’audio au format du périphérique de sortie : %@."
+                    }
+                },
+                "fr-CA": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Impossible de convertir l’audio au format du périphérique de sortie : %@."
+                    }
+                },
+                "it": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Impossibile convertire l’audio nel formato del dispositivo di uscita: %@."
+                    }
+                },
+                "pa": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "ਆਡੀਓ ਨੂੰ ਆਉਟਪੁੱਟ ਡਿਵਾਈਸ ਦੇ ਫਾਰਮੈਟ ਵਿੱਚ ਬਦਲਿਆ ਨਹੀਂ ਜਾ ਸਕਦਾ: %@।"
+                    }
+                },
+                "pt-BR": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Não é possível converter o áudio para o formato do dispositivo de saída: %@."
+                    }
+                },
+                "pt-PT": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Não é possível converter o áudio para o formato do dispositivo de saída: %@."
+                    }
+                },
+                "vi": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Không thể chuyển âm thanh sang định dạng của thiết bị phát: %@."
+                    }
+                },
+                "zh-Hans": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "无法将音频转换为输出设备的格式：%@。"
+                    }
+                }
+            }
+        },
+        "Audio streaming timed out.": {
+            "comment": "Headphones mode error message",
+            "localizations": {
+                "ar": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "انتهت مهلة بث الصوت."
+                    }
+                },
+                "de": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Zeitüberschreitung beim Audiostreaming."
+                    }
+                },
+                "es": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Se agotó el tiempo de espera de la transmisión de audio."
+                    }
+                },
+                "es-419": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Se agotó el tiempo de espera de la transmisión de audio."
+                    }
+                },
+                "fil": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Nag-time out ang pag-stream ng audio."
+                    }
+                },
+                "fr": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Le délai de diffusion audio a expiré."
+                    }
+                },
+                "fr-CA": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Le délai de diffusion audio a expiré."
+                    }
+                },
+                "it": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Timeout dello streaming audio."
+                    }
+                },
+                "pa": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "ਆਡੀਓ ਸਟ੍ਰੀਮਿੰਗ ਦਾ ਸਮਾਂ ਖਤਮ ਹੋ ਗਿਆ।"
+                    }
+                },
+                "pt-BR": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "O streaming de áudio expirou."
+                    }
+                },
+                "pt-PT": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "A transmissão de áudio excedeu o tempo limite."
+                    }
+                },
+                "vi": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Truyền âm thanh đã hết thời gian chờ."
+                    }
+                },
+                "zh-Hans": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "音频串流超时。"
+                    }
+                }
+            }
+        },
         "Back": {
             "comment": "Keyboard shortcut to go back\nRemote button to go back",
             "localizations": {
@@ -6464,6 +6630,89 @@
                     "stringUnit": {
                         "state": "translated",
                         "value": "上下文无效：%@"
+                    }
+                }
+            }
+        },
+        "Bedroom": {
+            "comment": "Name of a demo TV in screenshots. Keep it short to fit the Apple Watch title",
+            "localizations": {
+                "ar": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "غرفة النوم"
+                    }
+                },
+                "de": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Schlafzimmer"
+                    }
+                },
+                "es": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Dormitorio"
+                    }
+                },
+                "es-419": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Dormitorio"
+                    }
+                },
+                "fil": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Kwarto"
+                    }
+                },
+                "fr": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Chambre"
+                    }
+                },
+                "fr-CA": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Chambre"
+                    }
+                },
+                "it": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Camera"
+                    }
+                },
+                "pa": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "ਬੈੱਡਰੂਮ"
+                    }
+                },
+                "pt-BR": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Quarto"
+                    }
+                },
+                "pt-PT": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Quarto"
+                    }
+                },
+                "vi": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Phòng ngủ"
+                    }
+                },
+                "zh-Hans": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "卧室"
                     }
                 }
             }
@@ -10290,7 +10539,7 @@
                 "de": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Kopiere einen Videolink (YouTube, Netflix, Hulu und mehr) und Roam bietet an, ihn auf deinem Fernseher abzuspielen. Dies erscheint immer, wenn ein Weblink kopiert wird – auch bei Links, die Roam nicht abspielen kann. Du kannst dies in den Einstellungen deaktivieren."
+                        "value": "Kopiere einen Videolink (YouTube, Netflix, Hulu und mehr) und Roam bietet an, ihn auf deinem Fernseher abzuspielen. Dies erscheint immer, wenn ein Weblink kopiert wird, auch bei Links, die Roam nicht abspielen kann. Du kannst dies in den Einstellungen deaktivieren."
                     }
                 },
                 "es": {
@@ -10372,7 +10621,7 @@
                 "de": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Kopiere einen Videolink, klicke auf das Roam-Fenster und drücke ⌘V. Roam öffnet die passende App auf deinem Fernseher und spielt das Video ab – funktioniert mit YouTube, Amazon Prime, Netflix und vielen anderen."
+                        "value": "Kopiere einen Videolink, klicke auf das Roam-Fenster und drücke ⌘V. Roam öffnet die passende App auf deinem Fernseher und spielt das Video ab. Funktioniert mit YouTube, Amazon Prime, Netflix und vielen anderen."
                     }
                 },
                 "es": {
@@ -10605,6 +10854,89 @@
                     "stringUnit": {
                         "state": "translated",
                         "value": "复制命令行工具安装命令"
+                    }
+                }
+            }
+        },
+        "Couldn't Change Icon": {
+            "comment": "Alert title when changing the app icon fails",
+            "localizations": {
+                "ar": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "تعذّر تغيير الأيقونة"
+                    }
+                },
+                "de": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Symbol konnte nicht geändert werden"
+                    }
+                },
+                "es": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "No se pudo cambiar el icono"
+                    }
+                },
+                "es-419": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "No se pudo cambiar el ícono"
+                    }
+                },
+                "fil": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Hindi mapalitan ang icon"
+                    }
+                },
+                "fr": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Impossible de changer l’icône"
+                    }
+                },
+                "fr-CA": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Impossible de changer l’icône"
+                    }
+                },
+                "it": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Impossibile cambiare l'icona"
+                    }
+                },
+                "pa": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "ਆਈਕਨ ਬਦਲਿਆ ਨਹੀਂ ਜਾ ਸਕਿਆ"
+                    }
+                },
+                "pt-BR": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Não foi possível alterar o ícone"
+                    }
+                },
+                "pt-PT": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Não foi possível alterar o ícone"
+                    }
+                },
+                "vi": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Không thể đổi biểu tượng"
+                    }
+                },
+                "zh-Hans": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "无法更改图标"
                     }
                 }
             }
@@ -11186,6 +11518,89 @@
                     "stringUnit": {
                         "state": "translated",
                         "value": "无法连接你的 iPhone。请将安装了 Roam 的 iPhone 放在附近。"
+                    }
+                }
+            }
+        },
+        "Couldn't start headphones mode: UDP port %lld is unavailable (%@). Another app on this Mac may be holding it; try quitting other audio/casting apps and try again.": {
+            "comment": "Headphones mode error message. The first argument is a network port number, the second is the system's error text",
+            "localizations": {
+                "ar": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "تعذّر تشغيل وضع السماعات: منفذ UDP رقم %lld غير متاح (%@). ربما يستخدمه تطبيق آخر على هذا الـ Mac؛ جرّب إغلاق تطبيقات الصوت أو البث الأخرى ثم أعد المحاولة."
+                    }
+                },
+                "de": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Kopfhörermodus konnte nicht gestartet werden: UDP-Port %lld ist nicht verfügbar (%@). Möglicherweise belegt ihn eine andere App auf diesem Mac. Beenden Sie andere Audio- oder Streaming-Apps und versuchen Sie es erneut."
+                    }
+                },
+                "es": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "No se pudo iniciar el modo auriculares: el puerto UDP %lld no está disponible (%@). Puede que otra app de este Mac lo esté usando; cierra otras apps de audio o transmisión y vuelve a intentarlo."
+                    }
+                },
+                "es-419": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "No se pudo iniciar el modo audífonos: el puerto UDP %lld no está disponible (%@). Puede que otra app de esta Mac lo esté usando; cierra otras apps de audio o transmisión e inténtalo de nuevo."
+                    }
+                },
+                "fil": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Hindi masimulan ang modo ng mga headphone: hindi available ang UDP port %lld (%@). Maaaring ginagamit ito ng ibang app sa Mac na ito; subukang isara ang ibang audio o casting app at subukang muli."
+                    }
+                },
+                "fr": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Impossible de démarrer le mode casque : le port UDP %lld n’est pas disponible (%@). Une autre app de ce Mac l’utilise peut-être ; quittez les autres apps audio ou de diffusion, puis réessayez."
+                    }
+                },
+                "fr-CA": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Impossible de démarrer le mode écouteurs : le port UDP %lld n’est pas disponible (%@). Une autre app de ce Mac l’utilise peut-être ; quittez les autres apps audio ou de diffusion, puis réessayez."
+                    }
+                },
+                "it": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Impossibile avviare la modalità cuffie: la porta UDP %lld non è disponibile (%@). Potrebbe essere in uso da un’altra app su questo Mac; chiudi le altre app audio o di trasmissione e riprova."
+                    }
+                },
+                "pa": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "ਹੈੱਡਫੋਨ ਮੋਡ ਸ਼ੁਰੂ ਨਹੀਂ ਹੋ ਸਕਿਆ: UDP ਪੋਰਟ %lld ਉਪਲਬਧ ਨਹੀਂ ਹੈ (%@)। ਹੋ ਸਕਦਾ ਹੈ ਇਸ Mac 'ਤੇ ਕੋਈ ਹੋਰ ਐਪ ਇਸਨੂੰ ਵਰਤ ਰਹੀ ਹੋਵੇ; ਹੋਰ ਆਡੀਓ ਜਾਂ ਕਾਸਟਿੰਗ ਐਪਾਂ ਬੰਦ ਕਰਕੇ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।"
+                    }
+                },
+                "pt-BR": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Não foi possível iniciar o modo de fones de ouvido: a porta UDP %lld não está disponível (%@). Outro app neste Mac pode estar usando a porta; feche outros apps de áudio ou transmissão e tente novamente."
+                    }
+                },
+                "pt-PT": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Não foi possível iniciar o modo de auscultadores: a porta UDP %lld não está disponível (%@). Outra aplicação neste Mac pode estar a utilizá-la; feche outras aplicações de áudio ou transmissão e tente novamente."
+                    }
+                },
+                "vi": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Không thể bật chế độ tai nghe: cổng UDP %lld không khả dụng (%@). Có thể một ứng dụng khác trên máy Mac này đang dùng cổng đó; hãy thoát các ứng dụng âm thanh hoặc truyền phát khác rồi thử lại."
+                    }
+                },
+                "zh-Hans": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "无法启动耳机模式：UDP 端口 %lld 不可用（%@）。这台 Mac 上的其他 App 可能正在占用该端口，请退出其他音频或投屏 App 后重试。"
                     }
                 }
             }
@@ -12435,6 +12850,89 @@
                     "stringUnit": {
                         "state": "translated",
                         "value": "设备针对 %2$@ 返回了 HTTP %1$lld"
+                    }
+                }
+            }
+        },
+        "Device Selection Failed": {
+            "comment": "Alert title on Apple Watch when selecting a device fails",
+            "localizations": {
+                "ar": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "تعذّر اختيار الجهاز"
+                    }
+                },
+                "de": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Gerät konnte nicht ausgewählt werden"
+                    }
+                },
+                "es": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "No se pudo seleccionar el dispositivo"
+                    }
+                },
+                "es-419": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "No se pudo seleccionar el dispositivo"
+                    }
+                },
+                "fil": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Nabigong piliin ang device"
+                    }
+                },
+                "fr": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Impossible de sélectionner l’appareil"
+                    }
+                },
+                "fr-CA": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Impossible de sélectionner l’appareil"
+                    }
+                },
+                "it": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Impossibile selezionare il dispositivo"
+                    }
+                },
+                "pa": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "ਡਿਵਾਈਸ ਚੁਣਨ ਵਿੱਚ ਅਸਫਲ"
+                    }
+                },
+                "pt-BR": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Falha ao selecionar o dispositivo"
+                    }
+                },
+                "pt-PT": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Não foi possível selecionar o dispositivo"
+                    }
+                },
+                "vi": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Không chọn được thiết bị"
+                    }
+                },
+                "zh-Hans": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "选择设备失败"
                     }
                 }
             }
@@ -14095,6 +14593,89 @@
                 }
             }
         },
+        "Failed to Add Device": {
+            "comment": "Alert title when adding a device fails",
+            "localizations": {
+                "ar": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "فشل في إضافة الجهاز"
+                    }
+                },
+                "de": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Gerät konnte nicht hinzugefügt werden"
+                    }
+                },
+                "es": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "No se pudo añadir el dispositivo"
+                    }
+                },
+                "es-419": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "No se pudo agregar el dispositivo"
+                    }
+                },
+                "fil": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Nabigong idagdag ang device"
+                    }
+                },
+                "fr": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Échec de l’ajout de l’appareil"
+                    }
+                },
+                "fr-CA": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Échec de l’ajout de l’appareil"
+                    }
+                },
+                "it": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Impossibile aggiungere il dispositivo"
+                    }
+                },
+                "pa": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "ਡਿਵਾਈਸ ਸ਼ਾਮਲ ਕਰਨ ਵਿੱਚ ਅਸਫਲ"
+                    }
+                },
+                "pt-BR": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Falha ao adicionar dispositivo"
+                    }
+                },
+                "pt-PT": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Falha ao adicionar dispositivo"
+                    }
+                },
+                "vi": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Không thêm được thiết bị"
+                    }
+                },
+                "zh-Hans": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "添加设备失败"
+                    }
+                }
+            }
+        },
         "Failed to connect": {
             "localizations": {
                 "ar": {
@@ -14173,6 +14754,89 @@
                     "stringUnit": {
                         "state": "translated",
                         "value": "连接失败"
+                    }
+                }
+            }
+        },
+        "Failed to Delete Device": {
+            "comment": "Alert title when deleting a device fails",
+            "localizations": {
+                "ar": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "تعذّر حذف الجهاز"
+                    }
+                },
+                "de": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Gerät konnte nicht gelöscht werden"
+                    }
+                },
+                "es": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "No se pudo eliminar el dispositivo"
+                    }
+                },
+                "es-419": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "No se pudo eliminar el dispositivo"
+                    }
+                },
+                "fil": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Nabigong i-delete ang device"
+                    }
+                },
+                "fr": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Impossible de supprimer l’appareil"
+                    }
+                },
+                "fr-CA": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Impossible de supprimer l’appareil"
+                    }
+                },
+                "it": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Impossibile eliminare il dispositivo"
+                    }
+                },
+                "pa": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "ਡਿਵਾਈਸ ਮਿਟਾਉਣ ਵਿੱਚ ਅਸਫਲ"
+                    }
+                },
+                "pt-BR": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Falha ao excluir o dispositivo"
+                    }
+                },
+                "pt-PT": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Não foi possível eliminar o dispositivo"
+                    }
+                },
+                "vi": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Không xóa được thiết bị"
+                    }
+                },
+                "zh-Hans": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "删除设备失败"
                     }
                 }
             }
@@ -14424,6 +15088,89 @@
                 }
             }
         },
+        "Failed to Save Device Settings": {
+            "comment": "Alert title when saving a device's settings fails",
+            "localizations": {
+                "ar": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "تعذّر حفظ إعدادات الجهاز"
+                    }
+                },
+                "de": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Geräteeinstellungen konnten nicht gespeichert werden"
+                    }
+                },
+                "es": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "No se pudo guardar la configuración del dispositivo"
+                    }
+                },
+                "es-419": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "No se pudo guardar la configuración del dispositivo"
+                    }
+                },
+                "fil": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Nabigong i-save ang mga setting ng device"
+                    }
+                },
+                "fr": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Impossible d’enregistrer les paramètres de l’appareil"
+                    }
+                },
+                "fr-CA": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Impossible d’enregistrer les paramètres de l’appareil"
+                    }
+                },
+                "it": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Impossibile salvare le impostazioni del dispositivo"
+                    }
+                },
+                "pa": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "ਡਿਵਾਈਸ ਸੈਟਿੰਗਾਂ ਸੇਵ ਕਰਨ ਵਿੱਚ ਅਸਫਲ"
+                    }
+                },
+                "pt-BR": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Falha ao salvar as configurações do dispositivo"
+                    }
+                },
+                "pt-PT": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Não foi possível guardar as configurações do dispositivo"
+                    }
+                },
+                "vi": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Không lưu được cài đặt thiết bị"
+                    }
+                },
+                "zh-Hans": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "保存设备设置失败"
+                    }
+                }
+            }
+        },
         "Failed to send data": {
             "localizations": {
                 "ar": {
@@ -14584,6 +15331,89 @@
                     "stringUnit": {
                         "state": "translated",
                         "value": "发送数据失败：%lld"
+                    }
+                }
+            }
+        },
+        "Failed to Unhide Device": {
+            "comment": "Alert title when unhiding a hidden device fails",
+            "localizations": {
+                "ar": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "تعذّر إظهار الجهاز"
+                    }
+                },
+                "de": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Gerät konnte nicht eingeblendet werden"
+                    }
+                },
+                "es": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "No se pudo mostrar el dispositivo"
+                    }
+                },
+                "es-419": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "No se pudo mostrar el dispositivo"
+                    }
+                },
+                "fil": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Nabigong ipakita ang device"
+                    }
+                },
+                "fr": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Impossible d’afficher l’appareil"
+                    }
+                },
+                "fr-CA": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Impossible d’afficher l’appareil"
+                    }
+                },
+                "it": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Impossibile mostrare il dispositivo"
+                    }
+                },
+                "pa": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "ਡਿਵਾਈਸ ਅਨਹਾਈਡ ਕਰਨ ਵਿੱਚ ਅਸਫਲ"
+                    }
+                },
+                "pt-BR": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Falha ao mostrar o dispositivo"
+                    }
+                },
+                "pt-PT": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Não foi possível mostrar o dispositivo"
+                    }
+                },
+                "vi": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Không hiện lại được thiết bị"
+                    }
+                },
+                "zh-Hans": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "取消隐藏设备失败"
                     }
                 }
             }
@@ -15499,6 +16329,89 @@
                 }
             }
         },
+        "Headphones disconnected.": {
+            "comment": "Headphones mode error message when the headphones were unplugged or disconnected",
+            "localizations": {
+                "ar": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "انفصلت السماعات."
+                    }
+                },
+                "de": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Kopfhörer getrennt."
+                    }
+                },
+                "es": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Auriculares desconectados."
+                    }
+                },
+                "es-419": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Audífonos desconectados."
+                    }
+                },
+                "fil": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Na-disconnect ang headphones."
+                    }
+                },
+                "fr": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Écouteurs déconnectés."
+                    }
+                },
+                "fr-CA": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Écouteurs déconnectés."
+                    }
+                },
+                "it": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Cuffie scollegate."
+                    }
+                },
+                "pa": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "ਹੈੱਡਫੋਨ ਡਿਸਕਨੈਕਟ ਹੋ ਗਏ।"
+                    }
+                },
+                "pt-BR": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Fones de ouvido desconectados."
+                    }
+                },
+                "pt-PT": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Auscultadores desligados."
+                    }
+                },
+                "vi": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Tai nghe đã ngắt kết nối."
+                    }
+                },
+                "zh-Hans": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "耳机已断开。"
+                    }
+                }
+            }
+        },
         "Headphones disconnected. The TV stays quiet. Tap to keep listening on this device's speaker.": {
             "comment": "Banner when headphones disconnect during headphones mode; tapping resumes playback on the speaker",
             "localizations": {
@@ -15744,6 +16657,172 @@
                     "stringUnit": {
                         "state": "translated",
                         "value": "耳机模式"
+                    }
+                }
+            }
+        },
+        "Headphones mode error": {
+            "comment": "Alert title when headphones mode fails to start or stops with an error",
+            "localizations": {
+                "ar": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "خطأ في وضع السماعات"
+                    }
+                },
+                "de": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Fehler im Kopfhörermodus"
+                    }
+                },
+                "es": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Error del modo auriculares"
+                    }
+                },
+                "es-419": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Error del modo audífonos"
+                    }
+                },
+                "fil": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Error sa modo ng mga headphone"
+                    }
+                },
+                "fr": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Erreur du mode casque"
+                    }
+                },
+                "fr-CA": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Erreur du mode écouteurs"
+                    }
+                },
+                "it": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Errore della modalità cuffie"
+                    }
+                },
+                "pa": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "ਹੈੱਡਫੋਨ ਮੋਡ ਵਿੱਚ ਗੜਬੜ"
+                    }
+                },
+                "pt-BR": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Erro no modo de fones de ouvido"
+                    }
+                },
+                "pt-PT": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Erro no modo de auscultadores"
+                    }
+                },
+                "vi": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Lỗi chế độ tai nghe"
+                    }
+                },
+                "zh-Hans": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "耳机模式出错"
+                    }
+                }
+            }
+        },
+        "Headphones Mode Failed": {
+            "comment": "Alert title on Apple Watch when headphones mode fails",
+            "localizations": {
+                "ar": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "تعذّر تشغيل وضع السماعات"
+                    }
+                },
+                "de": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Kopfhörermodus fehlgeschlagen"
+                    }
+                },
+                "es": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Error en el modo auriculares"
+                    }
+                },
+                "es-419": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Error en el modo audífonos"
+                    }
+                },
+                "fil": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Nabigo ang modo ng mga headphone"
+                    }
+                },
+                "fr": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Échec du mode casque"
+                    }
+                },
+                "fr-CA": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Échec du mode écouteurs"
+                    }
+                },
+                "it": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Modalità cuffie non riuscita"
+                    }
+                },
+                "pa": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "ਹੈੱਡਫੋਨ ਮੋਡ ਅਸਫਲ ਰਿਹਾ"
+                    }
+                },
+                "pt-BR": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Falha no modo de fones de ouvido"
+                    }
+                },
+                "pt-PT": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Falha no modo de auscultadores"
+                    }
+                },
+                "vi": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Chế độ tai nghe gặp lỗi"
+                    }
+                },
+                "zh-Hans": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "耳机模式失败"
                     }
                 }
             }
@@ -16770,7 +17849,7 @@
                 "fil": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "\"https://roam.msd3.io\" cannot be translated into Filipino as it's a URL, which remains the same in all languages."
+                        "value": "https://roam.msd3.io"
                     }
                 },
                 "fr": {
@@ -16782,7 +17861,7 @@
                 "fr-CA": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "The string 'https://roam.msd3.io' is a URL and does not require translation."
+                        "value": "https://roam.msd3.io"
                     }
                 },
                 "it": {
@@ -18400,6 +19479,89 @@
                     "stringUnit": {
                         "state": "translated",
                         "value": "即时重播"
+                    }
+                }
+            }
+        },
+        "Invalid device address for headphones mode.": {
+            "comment": "Headphones mode error message",
+            "localizations": {
+                "ar": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "عنوان الجهاز غير صالح لوضع السماعات."
+                    }
+                },
+                "de": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Ungültige Geräteadresse für den Kopfhörermodus."
+                    }
+                },
+                "es": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "La dirección del dispositivo no es válida para el modo auriculares."
+                    }
+                },
+                "es-419": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "La dirección del dispositivo no es válida para el modo audífonos."
+                    }
+                },
+                "fil": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Hindi wasto ang address ng device para sa modo ng mga headphone."
+                    }
+                },
+                "fr": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Adresse de l’appareil non valide pour le mode casque."
+                    }
+                },
+                "fr-CA": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Adresse de l’appareil non valide pour le mode écouteurs."
+                    }
+                },
+                "it": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Indirizzo del dispositivo non valido per la modalità cuffie."
+                    }
+                },
+                "pa": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "ਹੈੱਡਫੋਨ ਮੋਡ ਲਈ ਡਿਵਾਈਸ ਦਾ ਪਤਾ ਅਵੈਧ ਹੈ।"
+                    }
+                },
+                "pt-BR": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Endereço do dispositivo inválido para o modo de fones de ouvido."
+                    }
+                },
+                "pt-PT": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Endereço do dispositivo inválido para o modo de auscultadores."
+                    }
+                },
+                "vi": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Địa chỉ thiết bị không hợp lệ cho chế độ tai nghe."
+                    }
+                },
+                "zh-Hans": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "设备地址无效，无法使用耳机模式。"
                     }
                 }
             }
@@ -20150,85 +21312,85 @@
                 }
             }
         },
-        "Living Room TV": {
-            "extractionState": "stale",
+        "Living Room": {
+            "comment": "Name of a demo TV in screenshots. Keep it short to fit the Apple Watch title",
             "localizations": {
                 "ar": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "تلفاز الغرفة المعيشة"
+                        "value": "الصالة"
                     }
                 },
                 "de": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Wohnzimmer Fernseher"
+                        "value": "Wohnzimmer"
                     }
                 },
                 "es": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Televisor de la Sala de Estar"
+                        "value": "Salón"
                     }
                 },
                 "es-419": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Televisor de la sala"
+                        "value": "Sala"
                     }
                 },
                 "fil": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "TV sa Sala"
+                        "value": "Sala"
                     }
                 },
                 "fr": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Télévision du salon"
+                        "value": "Salon"
                     }
                 },
                 "fr-CA": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Télévision du salon"
+                        "value": "Salon"
                     }
                 },
                 "it": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "TV del Soggiorno"
+                        "value": "Soggiorno"
                     }
                 },
                 "pa": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "ਰਹਿਣ ਵਾਲੇ ਕਮਰੇ ਦਾ ਟੀਵੀ"
+                        "value": "ਬੈਠਕ"
                     }
                 },
                 "pt-BR": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "TV da Sala de Estar"
+                        "value": "Sala"
                     }
                 },
                 "pt-PT": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Televisão da Sala de Estar"
+                        "value": "Sala"
                     }
                 },
                 "vi": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Ti vi phòng khách"
+                        "value": "Phòng khách"
                     }
                 },
                 "zh-Hans": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "客厅电视"
+                        "value": "客厅"
                     }
                 }
             }
@@ -22807,89 +23969,6 @@
                     "stringUnit": {
                         "state": "translated",
                         "value": "缺少必需的标头：%@"
-                    }
-                }
-            }
-        },
-        "Mom's TV": {
-            "extractionState": "stale",
-            "localizations": {
-                "ar": {
-                    "stringUnit": {
-                        "state": "translated",
-                        "value": "تلفزيون الأم"
-                    }
-                },
-                "de": {
-                    "stringUnit": {
-                        "state": "translated",
-                        "value": "Mamas Fernseher"
-                    }
-                },
-                "es": {
-                    "stringUnit": {
-                        "state": "translated",
-                        "value": "La televisión de mamá"
-                    }
-                },
-                "es-419": {
-                    "stringUnit": {
-                        "state": "translated",
-                        "value": "Televisor de mamá"
-                    }
-                },
-                "fil": {
-                    "stringUnit": {
-                        "state": "translated",
-                        "value": "TV ng Nanay"
-                    }
-                },
-                "fr": {
-                    "stringUnit": {
-                        "state": "translated",
-                        "value": "La télé de maman"
-                    }
-                },
-                "fr-CA": {
-                    "stringUnit": {
-                        "state": "translated",
-                        "value": "La télé de maman"
-                    }
-                },
-                "it": {
-                    "stringUnit": {
-                        "state": "translated",
-                        "value": "La TV della mamma"
-                    }
-                },
-                "pa": {
-                    "stringUnit": {
-                        "state": "translated",
-                        "value": "ਮਾਂ ਦਾ ਟੀਵੀ"
-                    }
-                },
-                "pt-BR": {
-                    "stringUnit": {
-                        "state": "translated",
-                        "value": "TV da Mamãe"
-                    }
-                },
-                "pt-PT": {
-                    "stringUnit": {
-                        "state": "translated",
-                        "value": "Televisão da mãe"
-                    }
-                },
-                "vi": {
-                    "stringUnit": {
-                        "state": "translated",
-                        "value": "Ti vi của mẹ"
-                    }
-                },
-                "zh-Hans": {
-                    "stringUnit": {
-                        "state": "translated",
-                        "value": "妈妈的电视"
                     }
                 }
             }
@@ -27533,6 +28612,89 @@
                 }
             }
         },
+        "Open shortcuts": {
+            "comment": "Tip button that opens the Shortcuts app",
+            "localizations": {
+                "ar": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "افتح الاختصارات"
+                    }
+                },
+                "de": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Kurzbefehle öffnen"
+                    }
+                },
+                "es": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Abrir Atajos"
+                    }
+                },
+                "es-419": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Abrir Atajos"
+                    }
+                },
+                "fil": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Buksan ang Shortcuts"
+                    }
+                },
+                "fr": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Ouvrir Raccourcis"
+                    }
+                },
+                "fr-CA": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Ouvrir Raccourcis"
+                    }
+                },
+                "it": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Apri Comandi Rapidi"
+                    }
+                },
+                "pa": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "ਸ਼ੌਰਟਕੱਟਸ ਖੋਲ੍ਹੋ"
+                    }
+                },
+                "pt-BR": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Abrir Atalhos"
+                    }
+                },
+                "pt-PT": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Abrir Atalhos"
+                    }
+                },
+                "vi": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Mở Phím tắt"
+                    }
+                },
+                "zh-Hans": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "打开快捷指令"
+                    }
+                }
+            }
+        },
         "Open the \"Shortcuts\" application, and choose one of the Roam shortcuts. Then add a [keyboard shortcut](https://support.apple.com/guide/shortcuts-mac/launch-a-shortcut-from-another-app-apd163eb9f95/7.0/mac/14.0#apd94a0e7c32) to it": {
             "localizations": {
                 "ar": {
@@ -27544,7 +28706,7 @@
                 "de": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Öffnen Sie die Anwendung \"Shortcuts\" und wählen Sie eine der Roam-Verknüpfungen aus. Fügen Sie dann eine [Tastenkombination] (https://support.apple.com/guide/shortcuts-mac/launch-a-shortcut-from-another-app-apd163eb9f95/7.0/mac/14.0#apd94a0e7c32) hinzu."
+                        "value": "Öffnen Sie die App „Kurzbefehle“ und wählen Sie einen der Roam-Kurzbefehle aus. Fügen Sie ihm dann eine [Tastenkombination](https://support.apple.com/guide/shortcuts-mac/launch-a-shortcut-from-another-app-apd163eb9f95/7.0/mac/14.0#apd94a0e7c32) hinzu."
                     }
                 },
                 "es": {
@@ -27580,7 +28742,7 @@
                 "it": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Open the \"Shortcuts\" application, and choose one of the Roam shortcuts. Then add a keyboard shortcut to it."
+                        "value": "Apri l’app «Comandi Rapidi» e scegli uno dei comandi rapidi di Roam. Poi aggiungi una [scorciatoia da tastiera](https://support.apple.com/guide/shortcuts-mac/launch-a-shortcut-from-another-app-apd163eb9f95/7.0/mac/14.0#apd94a0e7c32)."
                     }
                 },
                 "pa": {
@@ -27604,13 +28766,13 @@
                 "vi": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Mở ứng dụng \"Shortcuts\", và chọn một trong số các lối tắt Roam. Sau đó thêm một [phím tắt](https://support.apple.com/guide/shortcuts-mac/launch-a-shortcut-from-another-app-apd163eb9f95/7.0/mac/14.0#apd94a0e7c32) vào đó."
+                        "value": "Mở ứng dụng \"Phím tắt\", và chọn một trong số các phím tắt Roam. Sau đó thêm một [phím tắt bàn phím](https://support.apple.com/guide/shortcuts-mac/launch-a-shortcut-from-another-app-apd163eb9f95/7.0/mac/14.0#apd94a0e7c32) vào đó."
                     }
                 },
                 "zh-Hans": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "打开\"快捷方式\"应用程序，并选择Roam的一个快捷方式。然后，为其添加一个[键盘快捷方式](https://support.apple.com/guide/shortcuts-mac/launch-a-shortcut-from-another-app-apd163eb9f95/7.0/mac/14.0#apd94a0e7c32)。"
+                        "value": "打开“快捷指令” App，并选择一个 Roam 快捷指令。然后为其添加一个[键盘快捷键](https://support.apple.com/guide/shortcuts-mac/launch-a-shortcut-from-another-app-apd163eb9f95/7.0/mac/14.0#apd94a0e7c32)。"
                     }
                 }
             }
@@ -31844,6 +33006,89 @@
                     "stringUnit": {
                         "state": "translated",
                         "value": "私人收听已打开"
+                    }
+                }
+            }
+        },
+        "Purchase Failed": {
+            "comment": "Alert title when a tip purchase fails",
+            "localizations": {
+                "ar": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "فشلت عملية الشراء"
+                    }
+                },
+                "de": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Kauf fehlgeschlagen"
+                    }
+                },
+                "es": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "No se pudo completar la compra"
+                    }
+                },
+                "es-419": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "No se pudo completar la compra"
+                    }
+                },
+                "fil": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Nabigo ang pagbili"
+                    }
+                },
+                "fr": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Échec de l’achat"
+                    }
+                },
+                "fr-CA": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Échec de l’achat"
+                    }
+                },
+                "it": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Acquisto non riuscito"
+                    }
+                },
+                "pa": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "ਖਰੀਦ ਅਸਫਲ ਰਹੀ"
+                    }
+                },
+                "pt-BR": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Falha na compra"
+                    }
+                },
+                "pt-PT": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Falha na compra"
+                    }
+                },
+                "vi": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Mua không thành công"
+                    }
+                },
+                "zh-Hans": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "购买失败"
                     }
                 }
             }
@@ -39796,6 +41041,255 @@
                 }
             }
         },
+        "The audio engine rejected playback: %@.": {
+            "comment": "Headphones mode error message. The argument is the system's reason, in English",
+            "localizations": {
+                "ar": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "رفض محرك الصوت التشغيل: %@."
+                    }
+                },
+                "de": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Die Audio-Engine hat die Wiedergabe abgelehnt: %@."
+                    }
+                },
+                "es": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "El motor de audio rechazó la reproducción: %@."
+                    }
+                },
+                "es-419": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "El motor de audio rechazó la reproducción: %@."
+                    }
+                },
+                "fil": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Tinanggihan ng audio engine ang pag-play: %@."
+                    }
+                },
+                "fr": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Le moteur audio a refusé la lecture : %@."
+                    }
+                },
+                "fr-CA": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Le moteur audio a refusé la lecture : %@."
+                    }
+                },
+                "it": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Il motore audio ha rifiutato la riproduzione: %@."
+                    }
+                },
+                "pa": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "ਆਡੀਓ ਇੰਜਣ ਨੇ ਚਲਾਉਣ ਤੋਂ ਇਨਕਾਰ ਕੀਤਾ: %@।"
+                    }
+                },
+                "pt-BR": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "O mecanismo de áudio recusou a reprodução: %@."
+                    }
+                },
+                "pt-PT": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "O motor de áudio recusou a reprodução: %@."
+                    }
+                },
+                "vi": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Bộ xử lý âm thanh đã từ chối phát: %@."
+                    }
+                },
+                "zh-Hans": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "音频引擎拒绝了播放：%@。"
+                    }
+                }
+            }
+        },
+        "The audio engine would not start.": {
+            "comment": "Headphones mode error message",
+            "localizations": {
+                "ar": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "تعذّر تشغيل محرك الصوت."
+                    }
+                },
+                "de": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Die Audio-Engine ließ sich nicht starten."
+                    }
+                },
+                "es": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "No se pudo iniciar el motor de audio."
+                    }
+                },
+                "es-419": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "No se pudo iniciar el motor de audio."
+                    }
+                },
+                "fil": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Hindi magsimula ang audio engine."
+                    }
+                },
+                "fr": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Le moteur audio n’a pas pu démarrer."
+                    }
+                },
+                "fr-CA": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Le moteur audio n’a pas pu démarrer."
+                    }
+                },
+                "it": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Impossibile avviare il motore audio."
+                    }
+                },
+                "pa": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "ਆਡੀਓ ਇੰਜਣ ਸ਼ੁਰੂ ਨਹੀਂ ਹੋਇਆ।"
+                    }
+                },
+                "pt-BR": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Não foi possível iniciar o mecanismo de áudio."
+                    }
+                },
+                "pt-PT": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Não foi possível iniciar o motor de áudio."
+                    }
+                },
+                "vi": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Không thể khởi động bộ xử lý âm thanh."
+                    }
+                },
+                "zh-Hans": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "音频引擎无法启动。"
+                    }
+                }
+            }
+        },
+        "The audio output device reported an unusable format: %@.": {
+            "comment": "Headphones mode error message. The argument is a technical audio format description",
+            "localizations": {
+                "ar": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "أبلغ جهاز إخراج الصوت عن تنسيق غير صالح للاستخدام: %@."
+                    }
+                },
+                "de": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Das Audioausgabegerät meldet ein unbrauchbares Format: %@."
+                    }
+                },
+                "es": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "El dispositivo de salida de audio indicó un formato no válido: %@."
+                    }
+                },
+                "es-419": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "El dispositivo de salida de audio indicó un formato no válido: %@."
+                    }
+                },
+                "fil": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Nag-ulat ang audio output device ng format na hindi magagamit: %@."
+                    }
+                },
+                "fr": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Le périphérique de sortie audio a signalé un format inutilisable : %@."
+                    }
+                },
+                "fr-CA": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Le périphérique de sortie audio a signalé un format inutilisable : %@."
+                    }
+                },
+                "it": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Il dispositivo di uscita audio ha indicato un formato non utilizzabile: %@."
+                    }
+                },
+                "pa": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "ਆਡੀਓ ਆਉਟਪੁੱਟ ਡਿਵਾਈਸ ਨੇ ਨਾ ਵਰਤਣਯੋਗ ਫਾਰਮੈਟ ਦੱਸਿਆ: %@।"
+                    }
+                },
+                "pt-BR": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "O dispositivo de saída de áudio informou um formato inutilizável: %@."
+                    }
+                },
+                "pt-PT": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "O dispositivo de saída de áudio indicou um formato inutilizável: %@."
+                    }
+                },
+                "vi": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Thiết bị phát âm thanh báo định dạng không dùng được: %@."
+                    }
+                },
+                "zh-Hans": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "音频输出设备报告了无法使用的格式：%@。"
+                    }
+                }
+            }
+        },
         "The database appears to be damaged.": {
             "localizations": {
                 "ar": {
@@ -40203,6 +41697,89 @@
                     "stringUnit": {
                         "state": "translated",
                         "value": "开发者给你回复了"
+                    }
+                }
+            }
+        },
+        "The operation timed out.": {
+            "comment": "Error message when a request to the TV takes too long",
+            "localizations": {
+                "ar": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "انتهت مهلة العملية."
+                    }
+                },
+                "de": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Zeitüberschreitung bei der Anfrage."
+                    }
+                },
+                "es": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Se agotó el tiempo de espera de la operación."
+                    }
+                },
+                "es-419": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Se agotó el tiempo de espera de la operación."
+                    }
+                },
+                "fil": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Nag-time out ang operasyon."
+                    }
+                },
+                "fr": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Le délai de l’opération a expiré."
+                    }
+                },
+                "fr-CA": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Le délai de l’opération a expiré."
+                    }
+                },
+                "it": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Timeout dell’operazione."
+                    }
+                },
+                "pa": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "ਕਾਰਵਾਈ ਦਾ ਸਮਾਂ ਖਤਮ ਹੋ ਗਿਆ।"
+                    }
+                },
+                "pt-BR": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "A operação expirou."
+                    }
+                },
+                "pt-PT": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "A operação excedeu o tempo limite."
+                    }
+                },
+                "vi": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Thao tác đã hết thời gian chờ."
+                    }
+                },
+                "zh-Hans": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "操作超时。"
                     }
                 }
             }

@@ -240,13 +240,19 @@ enum AudioPlayerError: Error, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .engineNotRunningOnPlay:
-            "The audio engine would not start."
+            String(localized: "The audio engine would not start.", comment: "Headphones mode error message")
         case .noUsableOutputFormat(let format):
-            "The audio output device reported an unusable format: \(format)."
+            String(
+                localized: "The audio output device reported an unusable format: \(format.description).",
+                comment: "Headphones mode error message. The argument is a technical audio format description")
         case .cannotConvertToOutputFormat(let format):
-            "Audio cannot be converted into the output device's format: \(format)."
+            String(
+                localized: "Audio cannot be converted into the output device's format: \(format.description).",
+                comment: "Headphones mode error message. The argument is a technical audio format description")
         case .avfAudioRaised(let reason):
-            "The audio engine rejected playback: \(reason)."
+            String(
+                localized: "The audio engine rejected playback: \(reason).",
+                comment: "Headphones mode error message. The argument is the system's reason, in English")
         }
     }
 }

@@ -239,7 +239,7 @@ private struct DevicePickerItem: View {
     }
 
     var name: String {
-        deviceLoader.device?.name ?? "Loading..."
+        deviceLoader.device?.name ?? String(localized: "Loading…", comment: "Placeholder shown on a device card while its record loads")
     }
 
     var body: some View {

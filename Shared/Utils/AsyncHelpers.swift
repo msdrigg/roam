@@ -83,7 +83,7 @@ public struct TimeoutError: Swift.Error, LocalizedError {
     /// When the timeout occurred.
     public let occurred: Date = .init()
     public var errorDescription: String? {
-        "The operation timed out."
+        String(localized: "The operation timed out.", comment: "Error message when a request to the TV takes too long")
     }
 }
 

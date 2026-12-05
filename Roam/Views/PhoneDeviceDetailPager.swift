@@ -123,7 +123,8 @@ struct PhoneDeviceDetailPager: View {
                         unreadMessages: unreadMessages,
                         isActive: true,
                         externalShowKeyboard: $showKeyboard,
-                        barHeadphonesPresses: barHeadphonesPresses
+                        barHeadphonesPresses: barHeadphonesPresses,
+                        touchPadFullBleed: layout != .sidebar
                     )
                     .id(selectedDeviceId)
                 } else {
@@ -467,7 +468,7 @@ struct PhoneDeviceDetailPager: View {
     @available(iOS 26.0, *)
     @ToolbarContentBuilder
     private var pagerToolbar: some ToolbarContent {
-        if usesTouchPad {
+        if barCarriesHeadphones {
             ToolbarItem(placement: .bottomBar) {
                 headphonesButton(.toolbar)
             }
@@ -678,6 +679,11 @@ struct PhoneDeviceDetailPager: View {
         touchPadEnabled && !voiceOverEnabled && !switchControlEnabled
     }
 
+    /// Beside the sidebar the pad is an inset card with headphones in its own header.
+    private var barCarriesHeadphones: Bool {
+        usesTouchPad && layout != .sidebar
+    }
+
     private func headphonesButton(_ style: TouchPadHeadphonesButton.Style) -> some View {
         TouchPadHeadphonesButton(
             style: style,
@@ -687,7 +693,7 @@ struct PhoneDeviceDetailPager: View {
 
     private var floatingButtonBar: some View {
         HStack(spacing: 12) {
-            if usesTouchPad {
+            if barCarriesHeadphones {
                 headphonesButton(.floating)
             }
             keyboardButton
@@ -962,13 +968,15 @@ private struct PhoneDetailPage: View {
     var preloads: Bool = false
     @Binding var externalShowKeyboard: Bool
     let barHeadphonesPresses: Int
+    let touchPadFullBleed: Bool
 
     @State private var deviceLoader: DeviceLoader
 
     init(
         deviceId: String, unreadMessages: Int, isActive: Bool, preloads: Bool = false,
-        externalShowKeyboard: Binding<Bool>, barHeadphonesPresses: Int
+        externalShowKeyboard: Binding<Bool>, barHeadphonesPresses: Int, touchPadFullBleed: Bool = true
     ) {
+        self.touchPadFullBleed = touchPadFullBleed
         self.deviceId = deviceId
         self.unreadMessages = unreadMessages
         self.isActive = isActive
@@ -986,7 +994,7 @@ private struct PhoneDetailPage: View {
             hidesKeyboardToolbarButton: true,
             isActive: isActive,
             preloads: preloads,
-            touchPadInPager: true,
+            touchPadInPager: touchPadFullBleed,
             barHeadphonesPresses: barHeadphonesPresses
         )
     }

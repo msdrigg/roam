@@ -82,7 +82,7 @@ struct ButtonGrid: View {
             #endif
             action(button.2)
         }, label: {
-            Label(button.0, systemImage: button.1)
+            Label(button.2.description, systemImage: button.1)
                 .frame(width: buttonWidth, height: buttonHeight)
                 .foregroundStyle(isHeadphonesNoOp ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
                 .opacity(isHeadphonesNoOp ? 0.55 : 1.0)

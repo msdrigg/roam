@@ -24,7 +24,7 @@ struct RemoteView: View {
                 }
                 .task { applyMacLaunchSettingsIfRequested() }
         }
-        .alertingError(message: "Failed to Add Device", error: $deviceError)
+        .alertingError(message: String(localized: "Failed to Add Device", comment: "Alert title when adding a device fails"), error: $deviceError)
         #elseif os(watchOS)
         EmptyView()
         #else
@@ -33,7 +33,7 @@ struct RemoteView: View {
                 Log.lifecycle.notice("App was opened via URL: \(incomingURL, privacy: .public)")
                 handleIncomingURL(incomingURL)
             }
-            .alertingError(message: "Failed to Add Device", error: $deviceError)
+            .alertingError(message: String(localized: "Failed to Add Device", comment: "Alert title when adding a device fails"), error: $deviceError)
         #endif
     }
 

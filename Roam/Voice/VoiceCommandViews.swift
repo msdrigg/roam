@@ -173,6 +173,7 @@ struct VoiceCommandHUD: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @AppStorage(UserDefaultKeys.touchPadEnabled) private var touchPadEnabled = false
 
     static let glyphSize: CGFloat = 40
 
@@ -205,10 +206,14 @@ struct VoiceCommandHUD: View {
             RoundedRectangle(cornerRadius: 24, style: .continuous)
                 .strokeBorder(borderColor, lineWidth: 1)
         )
-        .shadow(color: .black.opacity(0.3), radius: 18, y: 8)
-        #if !os(macOS)
-            // macOS draws the remote on a lighter surface, where the band shows as a box.
-            .background(alignment: .bottom) { backdrop }
+        #if !os(visionOS)
+            .shadow(color: .black.opacity(0.3), radius: 18, y: 8)
+        #endif
+        #if os(iOS)
+            // The band shows as a box over a lighter surface: the touch pad, the macOS remote, visionOS glass.
+            .background(alignment: .bottom) {
+                if !touchPadEnabled { backdrop }
+            }
         #endif
         .fontDesign(.rounded)
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)

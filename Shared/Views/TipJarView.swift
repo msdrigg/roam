@@ -154,7 +154,7 @@ struct TipJarView: View {
             // made on another device needs to already be reflected.
             await store.refreshEntitlements()
         }
-        .alertingError(message: "Purchase Failed", error: $store.purchaseError)
+        .alertingError(message: String(localized: "Purchase Failed", comment: "Alert title when a tip purchase fails"), error: $store.purchaseError)
         .customAccentColorTint()
     }
 }
@@ -275,7 +275,7 @@ private struct TipTierRow: View {
             }
             .formStyle(.grouped)
             .navigationTitle(String(localized: "App Icon", comment: "Navigation title of the app icon picker"))
-            .alertingError(message: "Couldn't Change Icon", error: $iconError)
+            .alertingError(message: String(localized: "Couldn't Change Icon", comment: "Alert title when changing the app icon fails"), error: $iconError)
             .customAccentColorTint()
         }
 

@@ -24,7 +24,7 @@ public struct AttachmentUpload: Codable, Sendable, Hashable {
     var description: String {
         let type = utType
 
-        return [type.localizedDescription ?? "Document", bytesString].joined(separator: " · ")
+        return [type.localizedDescription ?? String(localized: "Document", comment: "Fallback file type name for a chat attachment"), bytesString].joined(separator: " · ")
     }
 
     var bytesString: String {
