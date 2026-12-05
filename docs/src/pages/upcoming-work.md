@@ -9,11 +9,6 @@ hide_table_of_contents: true
 -   Add long-press options to keys
     -   Long-press right arrow to ff
     -   Long-press left arrow to rr
-    -   Long-press mute to long-mute
-        -   Make the +30 configurable to 30, 15, 60 second mute options
-        -   Show banner with +30 sec, x to cancel, background linear progress indicator
-            -   Show underneath the main button panel so it's close to mute
-        -   Cancels when muting again (and also does api call)
 -   Provide an optional Minimalist view on iOS that replicates siri remote's view closely
     -   https://support.apple.com/guide/tv/use-ios-or-ipados-control-center-atvb701cadc1/tvos
     -   Support visionos gestures as well...
@@ -22,7 +17,6 @@ hide_table_of_contents: true
 ## General Future Ideas
 
 -   Make custom menu bar icon
--   How to do voice-to-text or general voice commands?
 
 
 ## Improve user messaging around info/status/capabilities management

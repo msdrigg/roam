@@ -19,7 +19,8 @@ Roam offers everything you want and nothing you don't
 -   Runs on Mac, iPhone, iPad, Apple Watch, Vision Pro or Apple TV!
 -   Smart platform integration with keyboard shortcuts on Mac, using hardware volume buttons to control TV Volume on iOS
 -   Use shortcuts and widgets to control your TV without ever opening the app!
--   Headphones mode (a.k.a. private listening) support on Mac, iPad, iPhone, VisionOS, and Apple TV (play the audio from your TV through your device)
+-   Headphones mode (a.k.a. private listening) support on Mac, iPad, iPhone, Apple Watch, VisionOS, and Apple TV (play the audio from your TV through your device)
+-   Voice commands: say what you want to watch and Roam searches for it or opens the app on your TV
 -   Discover devices on your local network as soon as you open the app
 -   Intuitive design with apple's native SwiftUI design system
 -   Fast and lightweight, less than 8 MB on all devices and opens in less than half a second!
@@ -29,7 +30,18 @@ Roam offers everything you want and nothing you don't
 
 -   Remote controls
     -   Roam includes the normal Roku remote controls, including directional buttons, select, back, home, play/pause, and related TV controls when the Roku supports them.
-    -   Volume controls may not work on Roku Sticks because they are HDMI-only devices and cannot control TV volume through Roam's Roku network commands.
+    -   Hold a directional button or a volume button to repeat it, like holding the button on a physical remote.
+    -   Hold the mute button to mute the TV for 30, 60 or 90 seconds: slide down-left, down, or right, or let go and tap a time. A countdown shows on the remote with an Unmute button, and pressing mute again cancels it.
+    -   With more than one Roku, switch devices by tapping the device name at the top of the remote, or by sliding the page dots in the bottom bar. With a single Roku, the iPhone shows just the remote.
+    -   Roku streaming sticks and boxes have no speakers of their own, so Roam sends volume to the TV or receiver over HDMI-CEC. If volume does nothing, turn CEC on in the TV's settings (often under a brand name like Anynet+, Bravia Sync, SimpLink or VIERA Link).
+-   Touch pad (iPhone and iPad)
+    -   An optional gesture surface that replaces the remote's buttons. Turn it on in **Settings -> Behavior -> Use touch pad instead of buttons**. It is off by default.
+    -   Swipe to move, tap for OK, hold for Play/Pause, two-finger tap for Options, and two-finger swipe sideways to rewind or fast forward. A volume rail appears on the left edge. Back is in the bar, and a long press on Back goes Home.
+    -   **Settings -> Touch pad gestures** shows the full list. The touch pad falls back to buttons when VoiceOver or Switch Control is on.
+-   Voice commands (iPhone, iPad and Mac)
+    -   Tap the microphone button and say what you want, for example "Open YouTube" or the name of a show to search for. Roam needs microphone access for this.
+    -   When the TV supports it, Roam hands the command to the Roku's own voice search. Otherwise it recognises the speech on your device. A TV's settings page in Roam has a **TV voice search** row explaining which route it uses.
+    -   Voice commands are not available on Apple Watch, and cannot use the microphone while headphones mode is playing TV audio through the same device.
 -   Keyboard input
     -   On macOS, there is no keyboard button. When the Roam window is focused, the Mac keyboard works automatically with the TV.
     -   On iOS and iPadOS, there is a keyboard button at the top of the remote.
@@ -39,13 +51,15 @@ Roam offers everything you want and nothing you don't
     -   Roam maps hardware-keyboard keys to remote actions (directional buttons, select/OK, back, home, volume, mute, play/pause, and more). This is separate from on-screen text entry.
     -   You can customize these shortcuts in **Settings -> Keyboard shortcuts** on Mac, iPhone, iPad and Vision Pro (watchOS does not have keyboard shortcuts).
     -   Select a row to change its shortcut, right-click (Mac) or swipe (iPhone/iPad) a row to reset it, or use **Reset All** / **Clear All**. Default shortcuts use the Command (⌘) modifier.
--   Paste a link to play (macOS)
+-   Send a video link to the TV
     -   On Mac, copy a video link, click the Roam window, and press **⌘V**. Roam opens the matching app on your Roku and starts playing that content.
+    -   On iPhone and iPad, copy a video link, then pinch out with three fingers on the remote (the system paste gesture), or drag a link onto the remote.
     -   Supported services include YouTube, Amazon Prime Video, Netflix, Disney+, Hulu, Max, Paramount+, Peacock, Tubi, Sling, and The Roku Channel.
     -   If a TV text field is focused, ⌘V types the clipboard text into that field instead of opening a link.
 -   Headphones mode/private listening
     -   Private listening plays TV audio through your device on supported Roku devices.
-    -   Private listening is supported in Roam on Mac, iPad, iPhone, VisionOS, and Apple TV, but it does not work on every Roku TV.
+    -   Private listening is supported in Roam on Mac, iPad, iPhone, Apple Watch, VisionOS, and Apple TV, but it does not work on every Roku TV.
+    -   On Apple Watch it is off by default. Turn it on in the watch app's **Settings -> Headphones mode**, then use the headphones button. Listen on headphones paired with the watch, and keep the iPhone with Roam nearby. The button only shows for Rokus that support it. This is new, so reports of problems are welcome.
 
 ## Common Issues
 
@@ -73,6 +87,7 @@ Roam offers everything you want and nothing you don't
         -   Prime Video
 -   Why does Roam work on my iPhone and mac app work but not on my Apple Watch?
     -   The WatchOS app connects to the TV through the TV's ECP API, which must be enabled on some Roku TV's. To Enable it, go to **Settings -> System -> Advanced System Settings -> Control by mobile apps** and make sure "Network Access" is set to "Permissive"
+    -   Until that is changed, the watch shows "Watch control is limited" and sends each press through Roam on your iPhone, so the iPhone needs to be nearby with Roam installed.
 -   Why can't I turn my TV on from my Apple Watch?
     -   Apple Watch can't use the standard wake API to turn the TV on unless **Fast TV Start** is enabled on the Roku TV. To enable it:
         -   Press the **Home** button on your Roku TV remote
