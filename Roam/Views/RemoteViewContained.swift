@@ -35,18 +35,11 @@
         #if os(iOS)
             @AppStorageColor(UserDefaultKeys.customAccentColor) private var customAccentColor:
                 Color = Color("AccentColor")
-            @State private var showPastedUrlOffer: Bool = false
             // The entry's field exists only while no show or hide animation
             // runs. See `setKeyboardEntryShown`.
             @State private var entryMounted: Bool = false
             @State private var entryGeneration: Int = 0
-            // Once an offer is accepted or dismissed, don't re-offer until the
-            // pasteboard contents actually change. `changeCount` is metadata,
-            // so reading it never triggers the system paste notice.
-            @State private var lastHandledPasteboardChangeCount: Int = -1
-            @AppStorage(UserDefaultKeys.disablePastedUrlSuggestions) private
-                var disablePastedUrlSuggestions: Bool = true
-            private let pastedUrlOfferTip = PastedUrlOfferTip()
+            private let pasteVideoLinkTip = PasteVideoLinkTip()
         #endif
         #if os(iOS)
             @AppStorage(UserDefaultKeys.touchPadEnabled) private var touchPadEnabled = false
@@ -201,7 +194,9 @@
             // instead of clipping below it - the flexible Spacers above
             // compress to absorb the difference.
             private var iOSBottomPadding: CGFloat {
-                if showPastedUrlOffer || bottomBannerVisible {
+                // The pad takes every point of height it is given, so nothing
+                // above the apps row gives way when it reaches into the bar.
+                if bottomBannerVisible || usesTouchPad {
                     return 10
                 }
                 if UIDevice.current.userInterfaceIdiom == .phone {
@@ -331,8 +326,10 @@
                         .info("No selected device to refresh")
                     return
                 }
-                guard let ecpSession,
-                    ecpSession.location.absoluteString == selectedDevice.location
+                // At launch this tick can beat `ecpSessionLocationTask`, and
+                // skipping it would leave new icons loading until the next
+                // tick, 30 seconds later.
+                guard let ecpSession = await sessionForDevice(at: selectedDevice.location)
                 else {
                     Log.connection
                         .info("Skipping refresh because shared ECP session is not for this device")
@@ -351,6 +348,17 @@
                     )
                 )
             }
+        }
+
+        private func sessionForDevice(at location: String) async -> ECPWebsocketClient? {
+            for _ in 0..<20 {
+                if let ecpSession, ecpSession.location.absoluteString == location {
+                    return ecpSession
+                }
+                try? await Task.sleep(for: .milliseconds(250))
+                if Task.isCancelled { return nil }
+            }
+            return nil
         }
 
         private func ecpSessionLocationTask() async {
@@ -460,7 +468,13 @@
                 #if os(iOS)
                     // Re-check whenever the page becomes the active pager page,
                     // the app foregrounds, or the device changes.
-                    .task(id: pasteboardCheckTaskId) { await checkForPastedUrl() }
+                    .dropDestination(for: URL.self) { urls, _ in handleDroppedUrls(urls) }
+                    .background {
+                        PasteGestureTarget(
+                            wantsPaste: isActive && hidesKeyboardToolbarButton && !showKeyboardEntry,
+                            onPaste: handleGesturePaste
+                        )
+                    }
                     .task(id: "\(usesTouchPad),\(isActive),\(scenePhase == .active),\(selectedDevice?.location ?? "--")") {
                         await mediaPlayerPollTask()
                     }
@@ -698,63 +712,44 @@
                 }
             }
 
-            // MARK: - Pasted URL detection
+            // MARK: - Video links
 
-            private var pasteboardCheckTaskId: String {
-                "\(scenePhase == .active),\(isActive),\(disablePastedUrlSuggestions),\(selectedDevice?.location ?? "--")"
+            /// A link dropped on the remote opens on the TV, with no pasteboard
+            /// access.
+            private func handleDroppedUrls(_ urls: [URL]) -> Bool {
+                guard isActive, selectedDevice != nil, let url = urls.first else { return false }
+                openVideoLink(url.absoluteString)
+                return true
             }
 
-            // Pattern detection only says *whether* the pasteboard looks like a
-            // web URL - it never reads the value, so the system "pasted from"
-            // notice is not triggered. The actual contents are only read when
-            // the user taps the system PasteButton in the offer banner (a
-            // sanctioned paste affordance, which is also notice-free), and the
-            // URL is parsed/validated there before anything is sent.
-            private func checkForPastedUrl() async {
-                // Only the focused remote page should offer the suggestion - not
-                // off-screen pager pages, and never outside this view (e.g. the
-                // phone home screen, which doesn't contain this view at all).
-                guard isActive, scenePhase == .active, selectedDevice != nil else {
-                    return
-                }
-                guard !disablePastedUrlSuggestions,
-                    UIPasteboard.general.changeCount != lastHandledPasteboardChangeCount
-                else {
-                    withAnimation { showPastedUrlOffer = false }
-                    return
-                }
-                do {
-                    let patterns = try await UIPasteboard.general.detectedPatterns(
-                        for: [\.probableWebURL])
-                    if !Task.isCancelled {
-                        withAnimation {
-                            showPastedUrlOffer = patterns.contains(\.probableWebURL)
+            /// Only the phone layouts take a three-finger paste, and only the
+            /// visible remote shows the tip.
+            private var showsPasteVideoLinkTip: Bool {
+                isActive && hidesKeyboardToolbarButton && selectedDevice != nil
+            }
+
+            /// A three-finger paste opens a video link, or fills the TV's text
+            /// field when one is open and the text is not a link.
+            private func handleGesturePaste(_ text: String) {
+                if let texteditId = ecpSessionState.textEditStatus.texteditId,
+                    parsePastedUrl(text) == nil
+                {
+                    Task {
+                        do {
+                            try await ecpSession?.setTextEdit(text, texteditId: texteditId)
+                        } catch {
+                            Log.userInteraction.error("Error pasting into text field: \(error, privacy: .public)")
                         }
                     }
-                } catch {
-                    // Thrown when the pasteboard is empty or detection fails -
-                    // either way there's nothing to offer.
-                    if !Task.isCancelled {
-                        withAnimation { showPastedUrlOffer = false }
-                    }
+                    return
                 }
+                openVideoLink(text)
             }
 
-            private var pastedUrlOfferMessage: String {
-                String(
-                    localized: "Open copied video",
-                    comment:
-                        "Banner offering to open a copied streaming link (e.g. YouTube) on the selected device"
-                )
-            }
-
-            private func handlePastedUrlOffer(_ items: [String]) {
-                lastHandledPasteboardChangeCount = UIPasteboard.general.changeCount
-                withAnimation { showPastedUrlOffer = false }
-                guard let first = items.first, let (appId, params) = parsePastedUrl(first)
-                else {
+            private func openVideoLink(_ link: String?) {
+                guard let link, let (appId, params) = parsePastedUrl(link) else {
                     Log.userInteraction.notice(
-                        "Pasted url offer accepted but url did not parse to a launchable app")
+                        "Video link did not parse to a launchable app")
                     errorTrigger += 1
                     return
                 }
@@ -767,34 +762,6 @@
                             "Error opening pasted url app=\(appId, privacy: .public) params=\(params, privacy: .public): \(error, privacy: .public)"
                         )
                     }
-                }
-            }
-
-            private func dismissPastedUrlOffer() {
-                lastHandledPasteboardChangeCount = UIPasteboard.general.changeCount
-                withAnimation { showPastedUrlOffer = false }
-            }
-
-            @ViewBuilder
-            private var pastedUrlBanner: some View {
-                if showPastedUrlOffer {
-                    HStack(spacing: 8) {
-                        Image(systemName: "play.rectangle.fill")
-                            .foregroundStyle(customAccentColor)
-                        Text(pastedUrlOfferMessage)
-                            .truncationMode(.tail)
-
-                        PasteButton(payloadType: String.self, onPaste: handlePastedUrlOffer)
-                            .buttonBorderShape(.capsule)
-                            .controlSize(.mini)
-                            .labelStyle(.iconOnly)
-
-                        BannerDismissButton(action: dismissPastedUrlOffer)
-                    }
-                    .bannerPill(tint: customAccentColor)
-                    .popoverTip(pastedUrlOfferTip)
-                    .padding(.bottom, 8)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
         #endif
@@ -965,9 +932,6 @@
             )
             .padding(.bottom, 8)
             .animation(.spring(duration: 0.3), value: timedMutePhase)
-            #if os(iOS)
-                pastedUrlBanner
-            #endif
             if headphonesModeEnabled && headphonesMode.isPaused {
                 NotificationBanner(
                     message: String(
@@ -1199,6 +1163,9 @@
                         compact: compactApps, handleOpenApp: launchApp
                     )
                     .padding(.horizontal, edgeInset)
+                    #if os(iOS)
+                        .popoverTip(showsPasteVideoLinkTip ? pasteVideoLinkTip : nil, arrowEdge: .bottom)
+                    #endif
                     .matchedGeometryEffect(id: "appLinksBar", in: animation)
                     // The voice card sits here; the apps step aside rather than show half-covered.
                     .opacity(hidesAppsForVoice ? 0 : 1)
@@ -1267,6 +1234,9 @@
                             compact: compactApps, handleOpenApp: launchApp
                         )
                         .padding(.horizontal, edgeInset)
+                        #if os(iOS)
+                            .popoverTip(showsPasteVideoLinkTip ? pasteVideoLinkTip : nil, arrowEdge: .bottom)
+                        #endif
                         .matchedGeometryEffect(id: "appLinksBar", in: animation)
                         // The voice card sits here; the apps step aside rather than show half-covered.
                         .opacity(hidesAppsForVoice ? 0 : 1)
@@ -1588,6 +1558,105 @@
         ) {
             RemoteView()
                 .environmentObject(RoamAppDelegate())
+        }
+    #endif
+#if os(iOS)
+        /// An invisible first responder, so the system's three-finger paste
+        /// gesture reaches the remote. A paste from that gesture counts as the
+        /// user's own, so reading the pasteboard here shows no paste prompt.
+        struct PasteGestureTarget: UIViewRepresentable {
+            let wantsPaste: Bool
+            let onPaste: (String) -> Void
+
+            func makeUIView(context: Context) -> PasteGestureTargetView {
+                let view = PasteGestureTargetView()
+                view.isUserInteractionEnabled = false
+                return view
+            }
+
+            func updateUIView(_ view: PasteGestureTargetView, context: Context) {
+                view.onPaste = onPaste
+                view.wantsPaste = wantsPaste
+            }
+
+            static func dismantleUIView(_ view: PasteGestureTargetView, coordinator: ()) {
+                view.wantsPaste = false
+            }
+        }
+
+        final class PasteGestureTargetView: UIView {
+            var onPaste: ((String) -> Void)?
+            var wantsPaste = false {
+                didSet {
+                    guard wantsPaste != oldValue else { return }
+                    if wantsPaste {
+                        claimIfFree()
+                    } else if isFirstResponder {
+                        resignFirstResponder()
+                    }
+                }
+            }
+
+            override init(frame: CGRect) {
+                super.init(frame: frame)
+                let center = NotificationCenter.default
+                center.addObserver(
+                    self, selector: #selector(claimIfFree),
+                    name: UIResponder.keyboardDidHideNotification, object: nil)
+                center.addObserver(
+                    self, selector: #selector(claimIfFree),
+                    name: UIApplication.didBecomeActiveNotification, object: nil)
+            }
+
+            @available(*, unavailable)
+            required init?(coder: NSCoder) {
+                fatalError("init(coder:) has not been implemented")
+            }
+
+            override var canBecomeFirstResponder: Bool { wantsPaste }
+
+            override func didMoveToWindow() {
+                super.didMoveToWindow()
+                claimIfFree()
+            }
+
+            /// Never takes focus from a text field or anything else holding it.
+            @objc private func claimIfFree() {
+                guard wantsPaste, window != nil, !isFirstResponder, UIResponder.roamCurrent == nil
+                else { return }
+                becomeFirstResponder()
+            }
+
+            override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+                if action == #selector(paste(_:)) {
+                    return wantsPaste && (UIPasteboard.general.hasURLs || UIPasteboard.general.hasStrings)
+                }
+                return super.canPerformAction(action, withSender: sender)
+            }
+
+            override func paste(_ sender: Any?) {
+                guard let text = UIPasteboard.general.url?.absoluteString ?? UIPasteboard.general.string
+                else { return }
+                Log.userInteraction.notice("Pasted with the system gesture")
+                onPaste?(text)
+            }
+        }
+
+        @MainActor
+        extension UIResponder {
+            private static weak var reportedFirstResponder: UIResponder?
+
+            /// The app's first responder, found by sending an action to nil.
+            static var roamCurrent: UIResponder? {
+                reportedFirstResponder = nil
+                UIApplication.shared.sendAction(
+                    #selector(roamReportFirstResponder), to: nil, from: nil, for: nil)
+                return reportedFirstResponder
+            }
+
+            @objc private func roamReportFirstResponder() {
+                UIResponder.reportedFirstResponder = self
+            }
         }
     #endif
 #endif

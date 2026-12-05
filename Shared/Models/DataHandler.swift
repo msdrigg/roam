@@ -763,7 +763,7 @@ actor RoamDataHandler {
                 iconFileExists(hash: hash)
             else { continue }
             apps[index].iconHash = hash
-            apps[index].iconIsPending = false
+            apps[index].iconFetchFailed = false
             apps[index].lastSyncAt = .now
             adopted.append((apps[index].id, hash))
         }
@@ -1782,6 +1782,11 @@ protocol RefreshClient: Sendable {
             }
         }
 
+        private static func hasIconOnDisk(_ app: AppLink) -> Bool {
+            guard let iconHash = app.iconHash else { return false }
+            return iconFileExists(hash: iconHash)
+        }
+
         private nonisolated func fetchApps(client: any RefreshClient, deviceId: String) async
             -> [AppLink]?
         {
@@ -1799,8 +1804,8 @@ protocol RefreshClient: Sendable {
             }
         }
 
-        // A failed write still reaches the cache and the listeners, so a
-        // cleared `iconIsPending` flag always makes it to the UI.
+        // A failed write still reaches the cache and the listeners, so an
+        // `iconFetchFailed` flag always makes it to the UI.
         private func saveRefreshedApps(deviceId: String, apps: [AppLink]) async {
             do {
                 try await self.setDeviceApps(deviceId: deviceId, apps: apps)
@@ -1919,7 +1924,7 @@ protocol RefreshClient: Sendable {
             let appsBeforeScan = self.requestDeviceApps(deviceId: deviceId)
             let shouldSkipFullScan =
                 (device.lastScannedAt?.timeIntervalSinceNow ?? -10000.0) > -RoamDataHandler
-                .minRescanInterval && appsBeforeScan.allSatisfy({ $0.iconHash != nil })
+                .minRescanInterval && appsBeforeScan.allSatisfy(Self.hasIconOnDisk)
                 && appsBeforeScan.count > 0
 
             do {
@@ -1947,8 +1952,15 @@ protocol RefreshClient: Sendable {
             let fetchedApps = await fetchedAppList
 
             // Read after the queries return: icon hashes stored while they were
-            // in flight must carry over into the list saved below.
-            let existingApps = self.requestDeviceApps(deviceId: deviceId)
+            // in flight must carry over into the list saved below. A hash whose
+            // file is gone is dropped so the app loads and fetches it again.
+            var existingApps = self.requestDeviceApps(deviceId: deviceId)
+            var droppedMissingIcons = false
+            for index in existingApps.indices
+            where existingApps[index].iconHash != nil && !Self.hasIconOnDisk(existingApps[index]) {
+                existingApps[index].iconHash = nil
+                droppedMissingIcons = true
+            }
 
             // Update device with capabilities
             if let capabilities = capabilities {
@@ -1958,7 +1970,7 @@ protocol RefreshClient: Sendable {
 
             // Process apps if we got them
             var appsNeedingIcons: [String] = []
-            var appListChanged = false
+            var appListChanged = droppedMissingIcons
             var afterUpdateApps = existingApps
 
             if let fetchedApps = fetchedApps {
@@ -1997,14 +2009,13 @@ protocol RefreshClient: Sendable {
                 }
             }
 
-            // The cached list can carry flags from an overlapping refresh, so
-            // recompute them: every flag set here is cleared by a result below.
+            // An app about to be queried loads again. Without an app list no
+            // query runs, so its iconless apps settle on the fallback.
             var pendingFlagsChanged = false
-            for index in afterUpdateApps.indices {
-                let app = afterUpdateApps[index]
-                let isPending = app.iconHash == nil && appsNeedingIcons.contains(app.id)
-                if app.iconIsPending != isPending {
-                    afterUpdateApps[index].iconIsPending = isPending
+            for index in afterUpdateApps.indices where afterUpdateApps[index].iconHash == nil {
+                let failed = fetchedApps == nil
+                if afterUpdateApps[index].iconFetchFailed != failed {
+                    afterUpdateApps[index].iconFetchFailed = failed
                     pendingFlagsChanged = true
                 }
             }
@@ -2076,7 +2087,6 @@ protocol RefreshClient: Sendable {
                         // query ends. A nil `iconHash` still forces a retry on the
                         // next refresh.
                         afterUpdateApps[appIndex].lastSyncAt = .now
-                        afterUpdateApps[appIndex].iconIsPending = false
 
                         var storedHash: String?
                         if let iconData {
@@ -2091,6 +2101,8 @@ protocol RefreshClient: Sendable {
                                 )
                             }
                         }
+                        afterUpdateApps[appIndex].iconFetchFailed =
+                            afterUpdateApps[appIndex].iconHash == nil
 
                         await self.saveRefreshedApps(deviceId: deviceId, apps: afterUpdateApps)
 

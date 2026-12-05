@@ -39,13 +39,13 @@ struct PhoneHomeView: View {
         // A ZStack rather than a Group, which would give each branch its own
         // hinge observer and rebuild it on every fold.
         ZStack {
-            if usesSidebar {
+            if let stackLayout {
                 NavigationStack {
                     PhoneDeviceDetailPager(
                         selectedDeviceId: $selectedDeviceId,
                         allDeviceIds: deviceIds,
                         unreadMessages: unreadMessages,
-                        usesSidebar: true,
+                        layout: stackLayout,
                         onScan: runManualScan
                     )
                 }
@@ -62,10 +62,16 @@ struct PhoneHomeView: View {
                 if isOpen == true { zoomPresenter.dismissAfterDisplayChange() }
             }
         )
-        .onChange(of: usesSidebar) { _, usesSidebar in
+        .onChange(of: stackLayout == nil) { _, usesGrid in
             didAutoOpenPrimary = true
-            if usesSidebar {
-                zoomPresenter.dismissAfterDisplayChange()
+            if !usesGrid {
+                // Removing the second device changes no display size, so
+                // there is no transition to wait for.
+                if usesSidebar {
+                    zoomPresenter.dismissAfterDisplayChange()
+                } else {
+                    zoomPresenter.dismiss(animated: false)
+                }
             } else if let selectedDeviceId {
                 zoomPresenter.present(deviceId: selectedDeviceId, animated: false)
             }
@@ -111,8 +117,15 @@ struct PhoneHomeView: View {
         return horizontalSizeClass == .regular && verticalSizeClass == .regular
     }
 
+    /// The remote is hosted in place, with no grid to zoom out of, on the
+    /// inner display and whenever there is only one device to control.
+    private var stackLayout: PhoneRemoteLayout? {
+        if deviceIds.count == 1 { return .single }
+        return usesSidebar ? .sidebar : nil
+    }
+
     private var autoOpenDeviceId: String? {
-        guard !usesSidebar, let selectedDeviceId, deviceIds.contains(selectedDeviceId) else { return nil }
+        guard stackLayout == nil, let selectedDeviceId, deviceIds.contains(selectedDeviceId) else { return nil }
         return selectedDeviceId
     }
 
@@ -675,7 +688,7 @@ private struct PresentedPagerRoot: View {
                 selectedDeviceId: $selection,
                 allDeviceIds: devicesLoader.devices ?? initialDeviceIds,
                 unreadMessages: messageLoader.unreadCount,
-                usesSidebar: false,
+                layout: .pager,
                 onScan: onScan,
                 onBackToHome: { presenter.dismiss(animated: true) },
                 onBlocksDismissChange: { presenter.blocksInteractiveDismiss = $0 }

@@ -130,6 +130,10 @@ final class DeviceLivenessMonitor {
         #if !os(watchOS)
             let snapshot = LocalNetworkSnapshot.read()
             if snapshot != localNetwork {
+                if snapshot.vpnInterfaces != localNetwork.vpnInterfaces {
+                    Log.network.notice(
+                        "VPN interfaces now \(snapshot.vpnInterfaces, privacy: .public)")
+                }
                 localNetwork = snapshot
             }
         #endif

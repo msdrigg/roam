@@ -1,8 +1,17 @@
 #if os(iOS)
 import SwiftUI
 
-/// A sidebar with one remote on the inner display, or a swipe pager pushed
-/// from the compact device grid. Selection survives changes between modes.
+/// The phone's remote screen in one of three layouts. Selection survives
+/// changes between them.
+enum PhoneRemoteLayout {
+    /// The inner display: a device sidebar beside one remote.
+    case sidebar
+    /// The compact grid's full-screen swipe pager.
+    case pager
+    /// Exactly one device: the remote alone, with no device navigation.
+    case single
+}
+
 struct PhoneDeviceDetailPager: View {
     @EnvironmentObject private var appDelegate: RoamAppDelegate
     @Environment(\.layoutDirection) private var layoutDirection
@@ -13,7 +22,7 @@ struct PhoneDeviceDetailPager: View {
 
     let allDeviceIds: [String]
     let unreadMessages: Int
-    let usesSidebar: Bool
+    let layout: PhoneRemoteLayout
     let onScan: () async -> Void
     let onBackToHome: (() -> Void)?
     let onBlocksDismissChange: ((Bool) -> Void)?
@@ -60,12 +69,12 @@ struct PhoneDeviceDetailPager: View {
         selectedDeviceId: Binding<String?>,
         allDeviceIds: [String],
         unreadMessages: Int,
-        usesSidebar: Bool,
+        layout: PhoneRemoteLayout,
         onScan: @escaping () async -> Void,
         onBackToHome: (() -> Void)? = nil,
         onBlocksDismissChange: ((Bool) -> Void)? = nil
     ) {
-        self.usesSidebar = usesSidebar
+        self.layout = layout
         self.onScan = onScan
         self.allDeviceIds = allDeviceIds
         self.unreadMessages = unreadMessages
@@ -85,23 +94,21 @@ struct PhoneDeviceDetailPager: View {
                         .ignoresSafeArea(.container, edges: proxy.size.width > proxy.size.height ? [] : .top)
                         .transition(.move(edge: .leading))
                 }
-                if usesSidebar {
-                    if let selectedDeviceId {
-                        PhoneDetailPage(
-                            deviceId: selectedDeviceId,
-                            unreadMessages: unreadMessages,
-                            isActive: true,
-                            externalShowKeyboard: $showKeyboard
-                        )
-                        .id(selectedDeviceId)
-                    } else {
-                        ContentUnavailableView(
-                            String(localized: "Scanning for devices"),
-                            systemImage: "rays"
-                        )
-                    }
-                } else {
+                if layout == .pager {
                     pager
+                } else if let selectedDeviceId {
+                    PhoneDetailPage(
+                        deviceId: selectedDeviceId,
+                        unreadMessages: unreadMessages,
+                        isActive: true,
+                        externalShowKeyboard: $showKeyboard
+                    )
+                    .id(selectedDeviceId)
+                } else {
+                    ContentUnavailableView(
+                        String(localized: "Scanning for devices"),
+                        systemImage: "rays"
+                    )
                 }
             }
             .overlay { verticalBarDots }
@@ -247,7 +254,7 @@ struct PhoneDeviceDetailPager: View {
     // MARK: - Sidebar
 
     private var sidebarAvailable: Bool {
-        usesSidebar && sidebarRoom != nil
+        layout == .sidebar && sidebarRoom != nil
     }
 
     private var showsSidebar: Bool {
@@ -452,7 +459,7 @@ struct PhoneDeviceDetailPager: View {
             ToolbarSpacer(.flexible, placement: .bottomBar)
         }
         ToolbarItem(placement: .bottomBar) {
-            if usesSidebar {
+            if layout != .pager {
                 settingsButton
             } else {
                 // One item for the dots and the grid, so the bar never runs
@@ -474,7 +481,7 @@ struct PhoneDeviceDetailPager: View {
                 .tint(.primary)
             }
         }
-        if !usesSidebar, pagerDeviceIds.count > 1, toolbarIsVertical, #available(iOS 27.1, *) {
+        if layout == .pager, pagerDeviceIds.count > 1, toolbarIsVertical, #available(iOS 27.1, *) {
             // The dots stay horizontal, which a vertical bar cannot hold, so
             // the bar ends with an empty slot below the last button and
             // `verticalBarDots` draws the capsule over it.
@@ -497,7 +504,7 @@ struct PhoneDeviceDetailPager: View {
     /// left over the page.
     @ViewBuilder
     private var verticalBarDots: some View {
-        if !usesSidebar, toolbarIsVertical, pagerDeviceIds.count > 1, let slot = dotsSlotFrame {
+        if layout == .pager, toolbarIsVertical, pagerDeviceIds.count > 1, let slot = dotsSlotFrame {
             // Global frames are left to right and the system bar does not
             // mirror in right-to-left languages, so neither does this.
             GeometryReader { proxy in
@@ -551,7 +558,7 @@ struct PhoneDeviceDetailPager: View {
     /// Carries the touch pad's surface up behind the status bar.
     @ViewBuilder
     private var touchPadStatusStrip: some View {
-        if showsTouchPadBack, !usesSidebar {
+        if showsTouchPadBack, layout != .sidebar {
             Color.clear
                 .frame(maxWidth: .infinity)
                 .frame(height: 0)
@@ -585,7 +592,7 @@ struct PhoneDeviceDetailPager: View {
             }
             keyboardButton
             Spacer()
-            if usesSidebar {
+            if layout != .pager {
                 settingsButton
             } else {
                 allDevicesButton

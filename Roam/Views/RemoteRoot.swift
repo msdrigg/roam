@@ -55,6 +55,11 @@ struct RemoteRoot: View {
     var body: some View {
         content
             .rootSheets(isActive: !appDelegate.navigationPath.phonePagerIsPresented)
+            #if os(iOS)
+                .onChange(of: scenePhase, initial: true) { _, phase in
+                    if phase == .active { PasteVideoLinkTip.recordAppOpen() }
+                }
+            #endif
             .task {
                 guard !runningInPreview else { return }
                 MainThreadStallMonitor.checkpoint("RemoteRoot database initialization started")

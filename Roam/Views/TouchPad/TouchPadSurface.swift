@@ -179,6 +179,12 @@ final class TouchPadGestureRecognizer: UIGestureRecognizer {
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        // Three fingers belong to the system's editing gestures (paste,
+        // undo), so the pad steps aside and lets them recognize.
+        if lastPoints.count + touches.count >= 3 {
+            state = state == .possible ? .failed : .cancelled
+            return
+        }
         for touch in touches {
             report(touch, .began)
         }

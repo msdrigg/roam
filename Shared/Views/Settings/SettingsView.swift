@@ -61,7 +61,6 @@ struct SettingsView: View {
     @AppStorage(UserDefaultKeys.shouldScanIPRangeAutomatically) private var scanIpAutomatically: Bool = true
     @AppStorage(UserDefaultKeys.shouldControlVolumeWithHWButtons) private var controlVolumeWithHWButtons: Bool = true
 #if os(iOS)
-    @AppStorage(UserDefaultKeys.disablePastedUrlSuggestions) private var disablePastedUrlSuggestions: Bool = true
     @AppStorage(UserDefaultKeys.touchPadEnabled) private var touchPadEnabled: Bool = false
     @State private var showingTouchPadLegend = false
 #endif
@@ -335,8 +334,6 @@ struct SettingsView: View {
             Section(String(localized: "Behavior", comment: "Settings section label")) {
 #if os(iOS)
                 Toggle(String(localized: "Use volume buttons to control TV volume", comment: "Label on a settings toggle"), isOn: $controlVolumeWithHWButtons)
-                // swiftlint:disable:next line_length
-                Toggle(String(localized: "Don't offer to open copied video links", comment: "Label on a settings toggle that disables the banner offering to open a copied streaming link on the device"), isOn: $disablePastedUrlSuggestions)
                 touchPadRows
 #endif
 

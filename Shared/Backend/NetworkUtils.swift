@@ -286,22 +286,39 @@ func isVPNInterfaceName(_ name: String) -> Bool {
     name.hasPrefix("utun") || name.hasPrefix("ppp") || name.hasPrefix("tun") || name.hasPrefix("tap")
 }
 
-/// The phone's own IPv4 subnets and whether a VPN tunnel holds an address,
+/// The phone's own IPv4 subnets and the VPN tunnels holding an address,
 /// read from `getifaddrs` so it needs no location permission.
 struct LocalNetworkSnapshot: Equatable, Sendable {
     var ranges: [Range<IP4Address>] = []
-    var vpnActive = false
+    var vpnInterfaces: [String] = []
 
+    var vpnActive: Bool { !vpnInterfaces.isEmpty }
+
+    #if !os(watchOS)
     static func read() -> LocalNetworkSnapshot {
         let up = UInt32(IFF_UP | IFF_RUNNING)
         let interfaces = listInterfacesDarwin().filter { $0.isIPv4 && $0.flags & up == up && !$0.isLoopback }
+        let scoped = scopedProxyInterfaceNames()
         return LocalNetworkSnapshot(
             ranges: interfaces
                 .filter { !isUnsupportedDiscoveryInterfaceName($0.name) }
                 .map { $0.address.localNetworkRange(subnetMask: $0.netmask) },
-            vpnActive: interfaces.contains { isVPNInterfaceName($0.name) }
+            vpnInterfaces: Array(Set(interfaces.map(\.name).filter {
+                isVPNInterfaceName($0) && scoped.contains($0)
+            })).sorted()
         )
     }
+
+    /// iOS keeps `utun` interfaces up with IPv4 addresses for its own
+    /// services. The system proxy settings scope an entry to an interface only
+    /// when a VPN configuration owns it, so a tunnel must appear there too.
+    private static func scopedProxyInterfaceNames() -> Set<String> {
+        guard let settings = CFNetworkCopySystemProxySettings()?.takeRetainedValue() as? [String: Any],
+            let scoped = settings["__SCOPED__"] as? [String: Any]
+        else { return [] }
+        return Set(scoped.keys)
+    }
+    #endif
 
     func contains(_ address: IP4Address) -> Bool {
         ranges.contains { $0.contains(address) }

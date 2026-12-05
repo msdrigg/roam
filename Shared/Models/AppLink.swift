@@ -11,10 +11,14 @@ public struct  AppLink: Identifiable, Equatable, Hashable, Codable, Sendable {
     public var iconHash: String?
     public var lastSyncAt: Date?
 
-    /// True only while a refresh has an icon query in flight for an app with no
-    /// icon on disk. Never persisted or encoded, so a record loaded from disk
-    /// cannot claim a fetch that died with the process that started it.
-    public var iconIsPending: Bool = false
+    /// Set when a query in this process ended without an icon. Never persisted,
+    /// so after a launch or an update an app with no icon shows a loading
+    /// indicator until the device is asked again, not the "no icon" fallback.
+    public var iconFetchFailed: Bool = false
+
+    public var iconIsPending: Bool {
+        iconHash == nil && !iconFetchFailed
+    }
 
     init(name: String, deviceId: String, id: String, type: String, iconHash: String? = nil) {
         self.name = name

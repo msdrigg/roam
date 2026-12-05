@@ -15,7 +15,6 @@ enum UserDefaultKeys {
     static let networkExpensiveBannerDismissed = "networkExpensiveBannerDismissed"
     static let localNetworkPermissionGranted = "localNetworkPermissionGranted"
     static let macosKeysWindowHorizontal = "macosKeysWindowHorizontal"
-    static let disablePastedUrlSuggestions = "disablePastedUrlSuggestions"
     static let deviceSortOrder = "deviceSortOrder"
     /// Debug override for headphones mode: "auto", "mobile-sas" or "datagram".
     static let privateListeningTransport = "privateListeningTransport"
@@ -28,6 +27,12 @@ enum UserDefaultKeys {
     static let headphonesModeUsed = "headphonesModeUsed"
     static let audioInteractionCount = "audioInteractionCount"
     static let volumeOverHDMIHintShown = "volumeOverHDMIHintShown"
+    static let headphonesModePromoShown = "headphonesModePromoShown"
+    static let muteTapCount = "muteTapCount"
+    static let timedMuteUsed = "timedMuteUsed"
+    static let timedMuteHintShown = "timedMuteHintShown"
+    static let usageDayCount = "usageDayCount"
+    static let lastUsageDay = "lastUsageDay"
 
     // Timed mute
     static let pendingTimedMute = "pendingTimedMute"

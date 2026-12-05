@@ -2,19 +2,47 @@
 import TipKit
 import SwiftUI
 
-/// Popover tip anchored to the pasted-URL offer banner on iOS. The banner is
-/// driven by pasteboard *pattern* detection (which can't see the URL itself,
-/// to avoid the system paste notice), so the tip explains that the offer also
-/// appears for links Roam can't play, and that it can be turned off in
-/// Settings.
-struct PastedUrlOfferTip: Tip {
-    var title: Text = Text("Open copied videos on your TV")
-    var image: Image? = Image(systemName: "doc.on.clipboard")
-    // swiftlint:disable:next line_length
-    var message: Text? = Text("Copy a video link (YouTube, Netflix, Hulu, and more) and Roam will offer to play it on your TV. This appears whenever any web link is copied - even ones Roam can't play. You can turn it off in Settings.")
+/// Shown once, from the seventh day Roam is opened, to point out the ways to
+/// send a video link to the TV that show no banner and no paste prompt.
+struct PasteVideoLinkTip: Tip {
+    @Parameter static var usageDays: Int = 0
+
+    var title: Text {
+        Text("Send a video to your TV")
+    }
+
+    var image: Image? {
+        Image(systemName: "play.rectangle")
+    }
+
+    var message: Text? {
+        Text(
+            "Copy a YouTube, Netflix or Hulu link, then pinch out with three fingers on the remote to play it on your TV. You can also drag a link onto the remote.",
+            comment: "Tip explaining three-finger paste and drag and drop of video links onto the remote"
+        )
+    }
+
+    var rules: [Rule] {
+        #Rule(Self.$usageDays) {
+            $0 >= 7
+        }
+    }
 
     var options: [any TipOption] {
-        MaxDisplayCount(3)
+        MaxDisplayCount(1)
+    }
+
+    /// Counts each calendar day the app comes to the foreground.
+    @MainActor
+    static func recordAppOpen(defaults: UserDefaults = .standard, now: Date = .now) {
+        let today = Calendar.current.startOfDay(for: now)
+        if let last = defaults.object(forKey: UserDefaultKeys.lastUsageDay) as? Date, last >= today {
+            return
+        }
+        defaults.set(today, forKey: UserDefaultKeys.lastUsageDay)
+        let days = defaults.integer(forKey: UserDefaultKeys.usageDayCount) + 1
+        defaults.set(days, forKey: UserDefaultKeys.usageDayCount)
+        usageDays = days
     }
 }
 #endif

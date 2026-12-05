@@ -22,6 +22,7 @@ struct ButtonGrid: View {
     @State private var showHeadphonesTip = false
     @State private var showHeadphonesUnsupportedTip = false
     @State private var pendingVolumeTipButton: RemoteButton?
+    @State private var showTimedMuteTip = false
 #endif
 #if os(iOS) || os(visionOS)
     @State private var muteHold = MuteHoldState()
@@ -62,7 +63,8 @@ struct ButtonGrid: View {
             let outcome = RemoteTipBookkeeping.record(
                 button.2,
                 headphonesModeUnsupported: headphonesModeUnsupported,
-                volumeRoutedOverHDMI: volumeRoutedOverHDMI
+                volumeRoutedOverHDMI: volumeRoutedOverHDMI,
+                offersTimedMute: onTimedMute != nil
             )
             if outcome.showsUnsupportedTip {
                 showHeadphonesUnsupportedTip = true
@@ -72,6 +74,9 @@ struct ButtonGrid: View {
             }
             if outcome.showsVolumeHint {
                 pendingVolumeTipButton = button.2
+            }
+            if outcome.showsTimedMuteHint {
+                showTimedMuteTip = true
             }
             guard outcome.sendsPress else { return }
             #endif
@@ -110,7 +115,14 @@ struct ButtonGrid: View {
 #if os(iOS) || os(visionOS)
         if button == .mute, let onTimedMute {
             view
-                .modifier(TimedMuteHoldModifier(state: $muteHold, onSelect: onTimedMute))
+                .popover(isPresented: $showTimedMuteTip) {
+                    TimedMuteTipContent()
+                }
+                .modifier(TimedMuteHoldModifier(state: $muteHold) { seconds in
+                    UserDefaults.standard.set(true, forKey: UserDefaultKeys.timedMuteUsed)
+                    showTimedMuteTip = false
+                    onTimedMute(seconds)
+                })
                 .zIndex(1)
         } else {
             view
@@ -175,6 +187,7 @@ struct RemoteTipOutcome: Equatable {
     /// Show or hide the headphones mode promo, or nil to leave it alone.
     var headphonesPromo: Bool?
     var showsVolumeHint = false
+    var showsTimedMuteHint = false
 }
 
 /// The tip bookkeeping a press of an audio button does, shared by the button
@@ -182,11 +195,13 @@ struct RemoteTipOutcome: Equatable {
 @MainActor
 enum RemoteTipBookkeeping {
     static let volumeButtons: Set<RemoteButton> = [.volumeUp, .volumeDown, .mute]
+    static let timedMuteHintTapCount = 20
 
     static func record(
         _ button: RemoteButton,
         headphonesModeUnsupported: Bool,
         volumeRoutedOverHDMI: Bool,
+        offersTimedMute: Bool = false,
         defaults: UserDefaults = .standard
     ) -> RemoteTipOutcome {
         var outcome = RemoteTipOutcome()
@@ -205,9 +220,26 @@ enum RemoteTipBookkeeping {
             if !headphonesModeUnsupported {
                 let count = defaults.integer(forKey: UserDefaultKeys.audioInteractionCount) + 1
                 defaults.set(count, forKey: UserDefaultKeys.audioInteractionCount)
-                if !defaults.bool(forKey: UserDefaultKeys.headphonesModeUsed) && count > 2 {
+                if count > 2,
+                    !defaults.bool(forKey: UserDefaultKeys.headphonesModeUsed),
+                    !defaults.bool(forKey: UserDefaultKeys.headphonesModePromoShown)
+                {
+                    defaults.set(true, forKey: UserDefaultKeys.headphonesModePromoShown)
                     outcome.headphonesPromo = true
                 }
+            }
+        }
+        if button == .mute {
+            let count = defaults.integer(forKey: UserDefaultKeys.muteTapCount) + 1
+            defaults.set(count, forKey: UserDefaultKeys.muteTapCount)
+            // The touch pad's mute has no hold menu, so the hint waits for a
+            // mute button that has one.
+            if offersTimedMute, count >= timedMuteHintTapCount,
+                !defaults.bool(forKey: UserDefaultKeys.timedMuteUsed),
+                !defaults.bool(forKey: UserDefaultKeys.timedMuteHintShown)
+            {
+                defaults.set(true, forKey: UserDefaultKeys.timedMuteHintShown)
+                outcome.showsTimedMuteHint = true
             }
         }
         // Advisory only, and only the once - CEC either works on this setup
@@ -289,6 +321,33 @@ struct HeadphonesUnsupportedTipContent: View {
             Text(
                 "This Roku device doesn't support streaming audio to Roam, so headphones mode is unavailable. To see which Roku devices do support it, visit https://www.roku.com/products/compare.",
                 comment: "Body of the popup shown when a user taps a disabled headphones mode button"
+            )
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding()
+        .frame(width: 320, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
+        .presentationCompactAdaptation(.popover)
+    }
+}
+
+struct TimedMuteTipContent: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label(
+                String(
+                    localized: "Hold to mute for a while",
+                    comment: "Title of the popup suggesting a long press on the mute button"
+                ),
+                systemImage: "speaker.slash"
+            )
+            .font(.headline)
+
+            Text(
+                "Press and hold Mute, then slide to pick 30, 60 or 90 seconds. Sound comes back on its own, handy for ad breaks.",
+                comment: "Body of the popup suggesting a long press on the mute button"
             )
             .font(.callout)
             .foregroundStyle(.secondary)

@@ -89,17 +89,24 @@ final actor ThumbnailGenerator {
     /// `imageRead is NULL` and returns nil), the caller concludes the thumbnail
     /// is missing, and generation re-reads the undecodable source and rewrites
     /// the same marker. That ran on every appearance of every broken icon.
-    private func isKnownUndecodable(at thumbnailPath: String) -> Bool {
-        guard
-            let size = try? FileManager.default.attributesOfItem(atPath: thumbnailPath)[.size]
-                as? Int
+    ///
+    /// A source written after the marker (an icon fetched again once its file
+    /// went missing or was unreadable) gets another try.
+    private func isKnownUndecodable(at thumbnailPath: String, source: URL) -> Bool {
+        let fileManager = FileManager.default
+        guard let marker = try? fileManager.attributesOfItem(atPath: thumbnailPath),
+            (marker[.size] as? Int) == 0
         else { return false }
-        return size == 0
+        guard let markedAt = marker[.modificationDate] as? Date,
+            let sourceWrittenAt = (try? fileManager.attributesOfItem(atPath: source.path))?[
+                .modificationDate] as? Date
+        else { return true }
+        return sourceWrittenAt <= markedAt
     }
 
     func loadThumbnail(for path: URL, size: ThumbnailSize) -> sending PlatformImage? {
         let thumbnailPath = self.thumbnailPath(for: path, size: size)
-        if isKnownUndecodable(at: thumbnailPath) {
+        if isKnownUndecodable(at: thumbnailPath, source: path) {
             return nil
         }
         if FileManager.default.fileExists(atPath: thumbnailPath) {
@@ -123,8 +130,8 @@ final actor ThumbnailGenerator {
         // A source that failed to decode once will fail again -- the bytes on
         // disk do not change. Answer from the marker instead of re-reading the
         // source and rewriting the same two empty files on every appearance.
-        if isKnownUndecodable(at: smallThumbnailPath),
-            isKnownUndecodable(at: largeThumbnailPath)
+        if isKnownUndecodable(at: smallThumbnailPath, source: url),
+            isKnownUndecodable(at: largeThumbnailPath, source: url)
         {
             throw NSError(
                 domain: "ThumbnailGeneratorError", code: 1,

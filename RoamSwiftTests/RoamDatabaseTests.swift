@@ -153,7 +153,7 @@ struct DevicePresenceTests {
 
     @Test func unreachableBehindAVPN() {
         var local = home
-        local.vpnActive = true
+        local.vpnInterfaces = ["utun4"]
         #expect(classify(local: local) == .vpn)
         #expect(classify(address: "10.0.0.5", local: local) == .otherNetwork(lastNetwork: nil))
     }
