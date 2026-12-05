@@ -90,16 +90,64 @@ final class TouchPadUITests: XCTestCase {
     }
 
     @MainActor
-    func testBackButtonInBar() throws {
+    func testBarSwipePagesAndTapOpensGrid() throws {
         let app = launch()
         XCTAssertTrue(titleElement(app, firstDevice).waitForExistence(timeout: 15))
-        let back = app.descendants(matching: .any)["TouchPadBackButton"]
-        XCTAssertTrue(back.waitForExistence(timeout: 5))
-        XCTAssertGreaterThanOrEqual(back.frame.width, 44)
-        XCTAssertGreaterThanOrEqual(back.frame.height, 44)
-        back.tap()
-        back.press(forDuration: 0.8)
-        attach(app, "BackButton")
+        let dots = app.buttons["AllDevicesButton"]
+        XCTAssertTrue(dots.waitForExistence(timeout: 5))
+        let frame = dots.frame
+        drag(app, from: CGPoint(x: frame.maxX - 8, y: frame.midY), to: CGPoint(x: frame.minX - 60, y: frame.midY))
+        sleep(2)
+        attach(app, "AfterBarSwipe")
+        XCTAssertEqual(visibleTitle(app), secondDevice, "a swipe across the dots did not page")
+        XCTAssertTrue(dots.exists, "the swipe also opened the device grid")
+
+        drag(app, from: CGPoint(x: frame.minX + 8, y: frame.midY), to: CGPoint(x: frame.maxX + 60, y: frame.midY))
+        sleep(2)
+        XCTAssertEqual(visibleTitle(app), firstDevice, "a swipe back across the dots did not page")
+    }
+
+    @MainActor
+    func testDeviceMenuSwitches() throws {
+        let app = launch()
+        XCTAssertTrue(titleElement(app, firstDevice).waitForExistence(timeout: 15))
+        let menu = app.descendants(matching: .any)["DeviceSwitcherMenu"].firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 5))
+        menu.tap()
+        let item = app.buttons[secondDevice].firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 5))
+        attach(app, "DeviceMenu")
+        item.tap()
+        sleep(2)
+        XCTAssertEqual(visibleTitle(app), secondDevice, "picking a device from the menu did not switch")
+    }
+
+    @MainActor
+    func testAppsRowDoesNotPage() throws {
+        let app = launch()
+        XCTAssertTrue(titleElement(app, firstDevice).waitForExistence(timeout: 15))
+        let dots = app.buttons["AllDevicesButton"]
+        XCTAssertTrue(dots.waitForExistence(timeout: 5))
+        sleep(2)
+        let window = app.windows.firstMatch.frame
+        // The apps row sits just above the bar.
+        let rowY = dots.frame.minY - 90
+        drag(app, from: CGPoint(x: window.width * 0.85, y: rowY), to: CGPoint(x: window.width * 0.1, y: rowY))
+        sleep(1)
+        attach(app, "AfterAppsSwipe")
+        XCTAssertEqual(visibleTitle(app), firstDevice, "a swipe on the apps row paged")
+    }
+
+    @MainActor
+    func testHeadphonesButtonInBar() throws {
+        let app = launch()
+        XCTAssertTrue(titleElement(app, firstDevice).waitForExistence(timeout: 15))
+        let headphones = app.descendants(matching: .any)["TouchPadHeadphonesButton"]
+        XCTAssertTrue(headphones.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(headphones.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(headphones.frame.height, 44)
+        headphones.tap()
+        attach(app, "HeadphonesButton")
     }
 
     @MainActor

@@ -61,8 +61,13 @@
         private let hidesKeyboardToolbarButton: Bool
         private let isActive: Bool
         private let preloads: Bool
-        /// The host's bottom bar carries the touch pad's Back button.
-        private let touchPadBackInBar: Bool
+        /// The phone pager hosts the pad: edge to edge, with headphones mode
+        /// in the pager's bottom bar.
+        #if os(iOS)
+            @Environment(\.deviceSwitcher) private var deviceSwitcher
+        #endif
+        private let touchPadInPager: Bool
+        private let barHeadphonesPresses: Int
 
         // Whether the app row loads its icons. Set once and kept, so paging
         // back to a page doesn't load them again.
@@ -129,7 +134,8 @@
             hidesKeyboardToolbarButton: Bool = false,
             isActive: Bool = true,
             preloads: Bool = false,
-            touchPadBackInBar: Bool = false
+            touchPadInPager: Bool = false,
+            barHeadphonesPresses: Int = 0
         ) {
             self.device = device
             self.unreadMessages = unreadMessages
@@ -138,7 +144,8 @@
             self.hidesKeyboardToolbarButton = hidesKeyboardToolbarButton
             self.isActive = isActive
             self.preloads = preloads
-            self.touchPadBackInBar = touchPadBackInBar
+            self.touchPadInPager = touchPadInPager
+            self.barHeadphonesPresses = barHeadphonesPresses
             self._iconsLoaded = State(initialValue: isActive)
         }
 
@@ -898,17 +905,58 @@
         @ViewBuilder
         private var deviceTitleHeader: some View {
             if let deviceName = selectedDevice?.name {
-                HStack(spacing: 8) {
-                    DevicePresenceIndicator(presence: devicePresence)
-                    Text(deviceName)
-                        .font(.headline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                }
-                .accessibilityElement(children: .combine)
+                #if os(iOS)
+                    if let deviceSwitcher, deviceSwitcher.devices.count > 1 {
+                        deviceMenu(deviceSwitcher, label: deviceTitleLabel(deviceName, showsChevron: true))
+                    } else {
+                        deviceTitleLabel(deviceName, showsChevron: false)
+                    }
+                #else
+                    deviceTitleLabel(deviceName, showsChevron: false)
+                #endif
             }
         }
+
+        private func deviceTitleLabel(_ deviceName: String, showsChevron: Bool) -> some View {
+            HStack(spacing: 8) {
+                DevicePresenceIndicator(presence: devicePresence)
+                Text(deviceName)
+                    .font(.headline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                if showsChevron {
+                    Image(systemName: "chevron.down")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                }
+            }
+            .accessibilityElement(children: .combine)
+        }
+
+        #if os(iOS)
+            private func deviceMenu(_ switcher: DeviceSwitcher, label: some View) -> some View {
+                Menu {
+                    Picker(
+                        String(localized: "Device", comment: "Title of the menu that switches the remote to another device"),
+                        selection: Binding(
+                            get: { switcher.selectedId ?? "" },
+                            set: { switcher.select($0) })
+                    ) {
+                        ForEach(switcher.devices, id: \.id) { device in
+                            Text(device.name).tag(device.id)
+                        }
+                    }
+                } label: {
+                    label.contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(String(
+                    localized: "Switches to another device",
+                    comment: "Accessibility hint on the device name, which opens a menu of devices"))
+                .accessibilityIdentifier("DeviceSwitcherMenu")
+            }
+        #endif
 
         @ViewBuilder
         private var topHeader: some View {
@@ -1311,13 +1359,14 @@
 
             /// In the phone pager the pad runs edge to edge and up to the status bar.
             private var fullBleedPad: Bool {
-                usesTouchPad && touchPadBackInBar
+                usesTouchPad && touchPadInPager
             }
 
             private func touchPad(minHeight: CGFloat) -> some View {
                 TouchPadView(
                     isActive: isActive,
-                    showsBackZone: !touchPadBackInBar,
+                    headphonesInBar: touchPadInPager,
+                    barHeadphonesPresses: barHeadphonesPresses,
                     fullBleed: fullBleedPad,
                     mediaActive: mediaPlayerActive,
                     volumeActivity: volumeActivity,

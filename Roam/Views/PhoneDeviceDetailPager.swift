@@ -1,6 +1,17 @@
 #if os(iOS)
 import SwiftUI
 
+/// Lets the remote's device name list the pager's devices and switch to one.
+struct DeviceSwitcher {
+    let devices: [(id: String, name: String)]
+    let selectedId: String?
+    let select: (String) -> Void
+}
+
+extension EnvironmentValues {
+    @Entry var deviceSwitcher: DeviceSwitcher?
+}
+
 /// The phone's remote screen in one of three layouts. Selection survives
 /// changes between them.
 enum PhoneRemoteLayout {
@@ -36,13 +47,22 @@ struct PhoneDeviceDetailPager: View {
     // user's thumb. Only membership changes are reconciled; see `syncPages`.
     @State private var pagerDeviceIds: [String]
     @State private var showKeyboard: Bool = CommandLine.arguments.contains("-OpenKeyboard")
+    // Each headphones tap in the bar, handled by the active page.
+    @State private var barHeadphonesPresses = 0
+    @State private var deviceNames: [String: String] = [:]
+    // Whether the touch on the dots capsule has moved far enough to be a
+    // swipe, so lifting it does not also open the device grid.
+    @State private var dotsSwiping = false
+    @GestureState private var dotsDragActive = false
+    @State private var pagerScroll = PagerScrollHandle()
     @State private var isAppsScrolling: Bool = false
     @State private var lastPagerWidth: CGFloat = 0
-    // The ScrollView's `.scrollPosition` binding. Held separately from
-    // `selectedDeviceId` so we can briefly drive it to `nil` and back on
-    // width changes to force a re-snap to the current page (otherwise
-    // rotation leaves the page half-scrolled at the old pixel offset).
-    @State private var scrollPositionId: String?
+    // The ScrollView's position. Held separately from `selectedDeviceId` so
+    // we can briefly clear it and scroll back on width changes to force a
+    // re-snap to the current page (otherwise rotation leaves the page
+    // half-scrolled at the old pixel offset), and so a swipe on the bar can
+    // move the pages by points.
+    @State private var scrollPosition: ScrollPosition
     // Debounces the re-snap so we don't fire mid-rotation when the
     // PreferenceKey reports each intermediate width - wait for the
     // animation to settle, then snap once.
@@ -81,7 +101,8 @@ struct PhoneDeviceDetailPager: View {
         self.onBackToHome = onBackToHome
         self.onBlocksDismissChange = onBlocksDismissChange
         _selectedDeviceId = selectedDeviceId
-        _scrollPositionId = State(initialValue: selectedDeviceId.wrappedValue)
+        _scrollPosition = State(initialValue: selectedDeviceId.wrappedValue.map { ScrollPosition(id: $0) }
+            ?? ScrollPosition(idType: String.self))
         _pagerDeviceIds = State(initialValue: allDeviceIds)
     }
 
@@ -101,7 +122,8 @@ struct PhoneDeviceDetailPager: View {
                         deviceId: selectedDeviceId,
                         unreadMessages: unreadMessages,
                         isActive: true,
-                        externalShowKeyboard: $showKeyboard
+                        externalShowKeyboard: $showKeyboard,
+                        barHeadphonesPresses: barHeadphonesPresses
                     )
                     .id(selectedDeviceId)
                 } else {
@@ -168,8 +190,8 @@ struct PhoneDeviceDetailPager: View {
             syncPages(with: newIds)
         }
         .onChange(of: selectedDeviceId, initial: true) { _, newId in
-            scrollPositionId = newId
             guard let newId else { return }
+            scrollPosition.scrollTo(id: newId)
             Task {
                 do {
                     try await RoamDataHandler.shared.makePrimaryDevice(id: newId)
@@ -201,7 +223,8 @@ struct PhoneDeviceDetailPager: View {
                         unreadMessages: unreadMessages,
                         isActive: deviceId == selectedDeviceId,
                         preloads: isNeighborOfSelection(deviceId),
-                        externalShowKeyboard: $showKeyboard
+                        externalShowKeyboard: $showKeyboard,
+                        barHeadphonesPresses: barHeadphonesPresses
                     )
                     .padding(.leading, insets.leading)
                     .padding(.trailing, insets.trailing)
@@ -210,10 +233,32 @@ struct PhoneDeviceDetailPager: View {
                 }
             }
             .scrollTargetLayout()
+            .background(EnclosingScrollViewReader(handle: pagerScroll))
         }
         .scrollIndicators(.hidden)
+        .environment(\.deviceSwitcher, deviceSwitcher)
+        .sensoryFeedback(.selection, trigger: selectedDeviceId)
+        .task(id: pagerDeviceIds) {
+            var names: [String: String] = [:]
+            for id in pagerDeviceIds {
+                names[id] = await RoamDataHandler.shared.requestDevice(id: id)?.name
+            }
+            deviceNames = names
+        }
         .scrollTargetBehavior(.paging)
-        .scrollPosition(id: $scrollPositionId)
+        // The bottom bar otherwise draws its scroll edge blur over the pager,
+        // which only scrolls sideways, as a constant strip behind the buttons.
+        .applyBuilder {
+            if #available(iOS 26.0, *) {
+                $0.scrollEdgeEffectHidden(true, for: .bottom)
+            } else {
+                $0
+            }
+        }
+        .scrollPosition($scrollPosition)
+        // One device fits the pager, which should then not bounce under a
+        // drag that missed the pad and the apps row.
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         .scrollDisabled(isAppsScrolling || showKeyboard)
         // While typing, a sideways swipe closes the keyboard instead of paging.
         .simultaneousGesture(
@@ -369,10 +414,16 @@ struct PhoneDeviceDetailPager: View {
         }
         guard scrollMoved else { return }
         scrollMoved = false
-        guard resnapTask == nil, let settledId = scrollPositionId, settledId != selectedDeviceId else {
+        guard resnapTask == nil, !dotsDragActive else { return }
+        // A rest between pages, where no page id is reported, goes back to
+        // the selected page.
+        guard let settledId = scrollPosition.viewID(type: String.self) else {
+            settleOnSelectedPage()
             return
         }
-        selectedDeviceId = settledId
+        if settledId != selectedDeviceId {
+            selectedDeviceId = settledId
+        }
     }
 
     /// On a real width change (rotation, split-view resize) the paged
@@ -401,12 +452,14 @@ struct PhoneDeviceDetailPager: View {
                 try? await Task.sleep(for: .milliseconds(450))
             }
             guard !Task.isCancelled else { return }
-            scrollPositionId = nil
+            scrollPosition = ScrollPosition(idType: String.self)
             // One runloop tick so SwiftUI registers the change before
-            // we set it back to the target.
+            // we scroll back to the target.
             try? await Task.sleep(for: .milliseconds(16))
             guard !Task.isCancelled else { return }
-            scrollPositionId = target
+            if let target {
+                scrollPosition.scrollTo(id: target)
+            }
             resnapTask = nil
         }
     }
@@ -414,10 +467,12 @@ struct PhoneDeviceDetailPager: View {
     @available(iOS 26.0, *)
     @ToolbarContentBuilder
     private var pagerToolbar: some ToolbarContent {
-        if showsTouchPadBack {
+        if usesTouchPad {
             ToolbarItem(placement: .bottomBar) {
-                TouchPadBackButton(style: .toolbar, press: pressOnActiveDevice)
+                headphonesButton(.toolbar)
             }
+            .sharedBackgroundVisibility(.hidden)
+            ToolbarSpacer(.flexible, placement: .bottomBar)
         }
         if sidebarAvailable {
             ToolbarItem(placement: .bottomBar) {
@@ -450,13 +505,23 @@ struct PhoneDeviceDetailPager: View {
                 }
             }
         }
-        ToolbarSpacer(.flexible, placement: .bottomBar)
-        if appDelegate.voiceCommands.isSupported {
-            ToolbarItem(placement: .bottomBar) {
-                VoiceCommandButton(controller: appDelegate.voiceCommands)
+        if usesTouchPad {
+            // With headphones mode on its own, the mic shares the keyboard's capsule.
+            if appDelegate.voiceCommands.isSupported {
+                ToolbarItem(placement: .bottomBar) {
+                    VoiceCommandButton(controller: appDelegate.voiceCommands, diameter: 36)
+                }
             }
-            .sharedBackgroundVisibility(.hidden)
             ToolbarSpacer(.flexible, placement: .bottomBar)
+        } else {
+            ToolbarSpacer(.flexible, placement: .bottomBar)
+            if appDelegate.voiceCommands.isSupported {
+                ToolbarItem(placement: .bottomBar) {
+                    VoiceCommandButton(controller: appDelegate.voiceCommands)
+                }
+                .sharedBackgroundVisibility(.hidden)
+                ToolbarSpacer(.flexible, placement: .bottomBar)
+            }
         }
         ToolbarItem(placement: .bottomBar) {
             if layout != .pager {
@@ -464,23 +529,10 @@ struct PhoneDeviceDetailPager: View {
             } else {
                 // One item for the dots and the grid, so the bar never runs
                 // out of room and moves this into its overflow menu.
-                Button {
-                    onBackToHome?()
-                } label: {
-                    HStack(spacing: 10) {
-                        if pagerDeviceIds.count > 1, !toolbarIsVertical {
-                            pageDots
-                        }
-                        Image(systemName: "square.grid.2x2")
-                    }
-                    .padding(.horizontal, 4)
-                }
-                .accessibilityIdentifier("AllDevicesButton")
-                .accessibilityLabel(allDevicesTitle)
-                .accessibilityValue(pageIndicatorAccessibility)
-                .tint(.primary)
+                allDevicesControl(showsDots: !toolbarIsVertical, font: .body)
             }
         }
+        .sharedBackgroundVisibility(layout == .pager ? .hidden : .automatic)
         if layout == .pager, pagerDeviceIds.count > 1, toolbarIsVertical, #available(iOS 27.1, *) {
             // The dots stay horizontal, which a vertical bar cannot hold, so
             // the bar ends with an empty slot below the last button and
@@ -545,6 +597,59 @@ struct PhoneDeviceDetailPager: View {
         )
     }
 
+    private var deviceSwitcher: DeviceSwitcher? {
+        guard layout == .pager, pagerDeviceIds.count > 1 else { return nil }
+        return DeviceSwitcher(
+            devices: pagerDeviceIds.map { ($0, deviceNames[$0] ?? "") }.filter { !$0.name.isEmpty },
+            selectedId: selectedDeviceId,
+            select: { id in withAnimation(.snappy) { selectedDeviceId = id } }
+        )
+    }
+
+    /// A sideways drag across the dots scrolls the pages, magnified, like
+    /// swiping Safari's tab bar, while a tap still opens the grid.
+    private var pagingSwipe: some Gesture {
+        DragGesture(minimumDistance: 0)
+            .updating($dotsDragActive) { _, active, _ in active = true }
+            .onChanged { value in
+                if !dotsSwiping, abs(value.translation.width) > 12 {
+                    dotsSwiping = true
+                }
+                guard dotsSwiping else { return }
+                pagerScroll.drag(by: value.translation.width * Self.barDragGain)
+            }
+            .onEnded { value in
+                guard dotsSwiping else {
+                    onBackToHome?()
+                    return
+                }
+                dotsSwiping = false
+                settleBarDrag(velocity: value.velocity.width * Self.barDragGain)
+            }
+    }
+
+    private var selectedIndex: Int? {
+        pagerDeviceIds.firstIndex(where: { $0 == selectedDeviceId })
+    }
+
+    /// Pages travelled per point of thumb travel on the dots, so a short
+    /// slide across the capsule moves a whole page.
+    private static let barDragGain: CGFloat = 2.5
+
+    /// Lands a bar drag on a whole page the way a paging scroll view does:
+    /// the nearest page, or the next one after a flick, then commits the
+    /// selection once the scroll view is there.
+    private func settleBarDrag(velocity: CGFloat) {
+        guard let landed = pagerScroll.settle(velocity: velocity, pageCount: pagerDeviceIds.count) else {
+            settleOnSelectedPage()
+            return
+        }
+        let target = pagerDeviceIds[landed]
+        pagerScroll.animate(toPage: landed, velocity: velocity) {
+            selectedDeviceId = target
+        }
+    }
+
     private var pageDots: some View {
         PageDots(
             count: pagerDeviceIds.count,
@@ -558,7 +663,7 @@ struct PhoneDeviceDetailPager: View {
     /// Carries the touch pad's surface up behind the status bar.
     @ViewBuilder
     private var touchPadStatusStrip: some View {
-        if showsTouchPadBack, layout != .sidebar {
+        if usesTouchPad, layout != .sidebar {
             Color.clear
                 .frame(maxWidth: .infinity)
                 .frame(height: 0)
@@ -567,28 +672,23 @@ struct PhoneDeviceDetailPager: View {
         }
     }
 
-    /// Matches `RemoteViewContained`, which shows the pad's own buttons under
-    /// VoiceOver and Switch Control.
-    private var showsTouchPadBack: Bool {
+    /// Matches `RemoteViewContained`, which shows the button grid instead of
+    /// the pad under VoiceOver and Switch Control.
+    private var usesTouchPad: Bool {
         touchPadEnabled && !voiceOverEnabled && !switchControlEnabled
     }
 
-    /// Back and Home from the bar, sent to the device the active page controls.
-    private func pressOnActiveDevice(_ button: RemoteButton) {
-        guard let client = appDelegate.ecpMonitor.ecpClient else { return }
-        Task {
-            do {
-                try await client.pressButton(button)
-            } catch {
-                Log.connection.notice("Error sending \(button.rawValue, privacy: .public) from the bar: \(error, privacy: .public)")
-            }
-        }
+    private func headphonesButton(_ style: TouchPadHeadphonesButton.Style) -> some View {
+        TouchPadHeadphonesButton(
+            style: style,
+            isEnabled: appDelegate.headphonesMode.isEnabled(for: selectedDeviceId),
+            press: { barHeadphonesPresses += 1 })
     }
 
     private var floatingButtonBar: some View {
         HStack(spacing: 12) {
-            if showsTouchPadBack {
-                TouchPadBackButton(style: .floating, press: pressOnActiveDevice)
+            if usesTouchPad {
+                headphonesButton(.floating)
             }
             keyboardButton
             Spacer()
@@ -638,25 +738,220 @@ struct PhoneDeviceDetailPager: View {
     }
 
     private var allDevicesButton: some View {
-        Button {
-            onBackToHome?()
-        } label: {
-            HStack(spacing: 10) {
-                if pagerDeviceIds.count > 1 {
-                    pageDots
-                }
-                Image(systemName: "square.grid.2x2")
-                    .font(.title3)
+        allDevicesControl(showsDots: true, font: .title3)
+    }
+
+    /// The dots and the grid glyph as one control. A system bar button holds
+    /// a touch until it lifts, so this is drawn here and reads the drag
+    /// itself: a tap opens the grid and a drag moves the pages.
+    private func allDevicesControl(showsDots: Bool, font: Font) -> some View {
+        HStack(spacing: 10) {
+            if showsDots, pagerDeviceIds.count > 1 {
+                pageDots
             }
-            .padding(.horizontal, 12)
-            .frame(minWidth: 44, minHeight: 44)
-            .background(.regularMaterial, in: Capsule())
-            .glassEffectIfSupported(tint: Color.accentColor.opacity(0.18), in: Capsule())
+            Image(systemName: "square.grid.2x2")
+                .font(font)
         }
-        .buttonStyle(.plain)
+        .padding(.horizontal, 14)
+        .frame(minWidth: 48, minHeight: 48)
+        .background(.regularMaterial, in: Capsule())
+        .glassEffectIfSupported(tint: Color.accentColor.opacity(0.18), isInteractive: false, in: Capsule())
+        .contentShape(Capsule())
+        .scaleEffect(dotsDragActive && !dotsSwiping ? 0.94 : 1)
+        .animation(.spring(duration: 0.2), value: dotsDragActive && !dotsSwiping)
+        .gesture(pagingSwipe)
+        .onChange(of: dotsDragActive) { _, active in
+            // A drag the system cancelled never reaches `onEnded`.
+            if !active {
+                settleBarDrag(velocity: 0)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("AllDevicesButton")
         .accessibilityLabel(allDevicesTitle)
         .accessibilityValue(pageIndicatorAccessibility)
+        .accessibilityAction { onBackToHome?() }
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: stepPage(1)
+            case .decrement: stepPage(-1)
+            @unknown default: break
+            }
+        }
+    }
+
+    private func stepPage(_ delta: Int) {
+        guard let index = selectedIndex, pagerDeviceIds.indices.contains(index + delta) else { return }
+        let target = pagerDeviceIds[index + delta]
+        withAnimation(.smooth(duration: 0.3)) {
+            selectedDeviceId = target
+            scrollPosition.scrollTo(id: target)
+        }
+    }
+
+    /// Puts the pager back on a whole page after a drag from the bar.
+    private func settleOnSelectedPage() {
+        dotsSwiping = false
+        guard !pagerScroll.isAnimating, let selectedDeviceId, scrollPosition.viewID(type: String.self) != selectedDeviceId else { return }
+        withAnimation(.smooth(duration: 0.3)) {
+            scrollPosition.scrollTo(id: selectedDeviceId)
+        }
+    }
+}
+
+/// The UIKit scroll view behind the pager, so a drag on the bar can move it
+/// the way a finger on the pages does. SwiftUI's scroll position snaps any
+/// point it is given to a page.
+@MainActor
+final class PagerScrollHandle {
+    weak var scrollView: UIScrollView?
+    private var dragStartX: CGFloat?
+    private(set) var isAnimating = false
+
+    /// Content offsets grow to the right on screen unless a right-to-left
+    /// layout mirrored the scroll view.
+    private var screenDirection: CGFloat {
+        guard let scrollView else { return 1 }
+        let origin = scrollView.convert(CGPoint.zero, to: nil)
+        let unit = scrollView.convert(CGPoint(x: 1, y: 0), to: nil)
+        return unit.x >= origin.x ? 1 : -1
+    }
+
+    func drag(by translation: CGFloat) {
+        guard let scrollView, !isAnimating else { return }
+        let start = dragStartX ?? scrollView.contentOffset.x
+        dragStartX = start
+        let maxX = max(0, scrollView.contentSize.width - scrollView.bounds.width)
+        var x = start - translation * screenDirection
+        // Rubber band past either end, as a scroll view would.
+        if x < 0 {
+            x *= 0.2
+        } else if x > maxX {
+            x = maxX + (x - maxX) * 0.2
+        }
+        scrollView.contentOffset.x = x
+    }
+
+    /// The page a released drag lands on, or nil when no drag moved the pager.
+    /// Clears the drag, so a second call for the same drag returns nil.
+    func settle(velocity: CGFloat, pageCount: Int) -> Int? {
+        defer { dragStartX = nil }
+        guard let scrollView, let start = dragStartX, scrollView.bounds.width > 0, pageCount > 0 else { return nil }
+        let width = scrollView.bounds.width
+        let startPage = Int((start / width).rounded())
+        let position = scrollView.contentOffset.x / width
+        let contentVelocity = -velocity * screenDirection
+        var page = Int(position.rounded())
+        if contentVelocity > 300, position > CGFloat(startPage) {
+            page = startPage + 1
+        } else if contentVelocity < -300, position < CGFloat(startPage) {
+            page = startPage - 1
+        }
+        return min(max(page, 0), pageCount - 1)
+    }
+
+    /// Springs to the page, starting at the finger's speed so a flick
+    /// carries into the snap and a slow release settles gently. Driven a
+    /// frame at a time: a UIView animation sets the final offset at once, and
+    /// the lazy pager then drops the page being left while it is on screen.
+    func animate(toPage page: Int, velocity: CGFloat = 0, completion: @escaping () -> Void) {
+        guard let scrollView else {
+            completion()
+            return
+        }
+        snap?.cancel()
+        isAnimating = true
+        let target = CGFloat(page) * scrollView.bounds.width
+        snap = PagerSnap(
+            scrollView: scrollView,
+            target: target,
+            velocity: -velocity * screenDirection
+        ) { [weak self] in
+            self?.isAnimating = false
+            self?.snap = nil
+            completion()
+        }
+    }
+
+    private var snap: PagerSnap?
+}
+
+/// A critically damped spring on a scroll view's horizontal offset.
+@MainActor
+private final class PagerSnap: NSObject {
+    /// Stiffness of the spring; settles in a little over half a second.
+    private static let omega: CGFloat = 10
+
+    private weak var scrollView: UIScrollView?
+    private let target: CGFloat
+    private let startDisplacement: CGFloat
+    private let startVelocity: CGFloat
+    private let completion: () -> Void
+    private var link: CADisplayLink?
+    private var startTime: CFTimeInterval?
+
+    init(scrollView: UIScrollView, target: CGFloat, velocity: CGFloat, completion: @escaping () -> Void) {
+        self.scrollView = scrollView
+        self.target = target
+        startDisplacement = scrollView.contentOffset.x - target
+        startVelocity = velocity
+        self.completion = completion
+        super.init()
+        let link = CADisplayLink(target: self, selector: #selector(step(_:)))
+        link.add(to: .main, forMode: .common)
+        self.link = link
+    }
+
+    func cancel() {
+        link?.invalidate()
+        link = nil
+    }
+
+    @objc private func step(_ link: CADisplayLink) {
+        guard let scrollView else {
+            finish()
+            return
+        }
+        let start = startTime ?? link.timestamp
+        startTime = start
+        let t = CGFloat(link.targetTimestamp - start)
+        let omega = Self.omega
+        let decay = exp(-omega * t)
+        let displacement = (startDisplacement + (startVelocity + omega * startDisplacement) * t) * decay
+        let speed = (startVelocity - omega * (startVelocity + omega * startDisplacement) * t) * decay
+        if abs(displacement) < 0.5, abs(speed) < 20 || t > 1.5 {
+            scrollView.contentOffset.x = target
+            finish()
+        } else {
+            scrollView.contentOffset.x = target + displacement
+        }
+    }
+
+    private func finish() {
+        cancel()
+        completion()
+    }
+}
+
+/// Hands the nearest enclosing `UIScrollView` to a `PagerScrollHandle`.
+private struct EnclosingScrollViewReader: UIViewRepresentable {
+    let handle: PagerScrollHandle
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) {
+        DispatchQueue.main.async {
+            var current = view.superview
+            while let candidate = current, !(candidate is UIScrollView) {
+                current = candidate.superview
+            }
+            handle.scrollView = current as? UIScrollView
+        }
     }
 }
 
@@ -666,18 +961,20 @@ private struct PhoneDetailPage: View {
     let isActive: Bool
     var preloads: Bool = false
     @Binding var externalShowKeyboard: Bool
+    let barHeadphonesPresses: Int
 
     @State private var deviceLoader: DeviceLoader
 
     init(
         deviceId: String, unreadMessages: Int, isActive: Bool, preloads: Bool = false,
-        externalShowKeyboard: Binding<Bool>
+        externalShowKeyboard: Binding<Bool>, barHeadphonesPresses: Int
     ) {
         self.deviceId = deviceId
         self.unreadMessages = unreadMessages
         self.isActive = isActive
         self.preloads = preloads
         self._externalShowKeyboard = externalShowKeyboard
+        self.barHeadphonesPresses = barHeadphonesPresses
         _deviceLoader = State(initialValue: DeviceLoader(deviceId: deviceId, dataHandler: .shared))
     }
 
@@ -689,7 +986,8 @@ private struct PhoneDetailPage: View {
             hidesKeyboardToolbarButton: true,
             isActive: isActive,
             preloads: preloads,
-            touchPadBackInBar: true
+            touchPadInPager: true,
+            barHeadphonesPresses: barHeadphonesPresses
         )
     }
 }

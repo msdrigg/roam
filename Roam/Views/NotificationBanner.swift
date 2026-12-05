@@ -218,13 +218,21 @@ private struct BannerFullMessage: View {
     let systemImage: String
     let tint: Color
 
-    @State private var height: CGFloat = 160
-
     var body: some View {
+        #if os(iOS)
+            FittedSheet { content }
+        #else
+            content
+        #endif
+    }
+
+    private var content: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Image(systemName: systemImage)
                 .foregroundStyle(tint)
+            // The popover inherits the banner pill's two-line limit.
             Text(message)
+                .lineLimit(nil)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
@@ -232,14 +240,32 @@ private struct BannerFullMessage: View {
         .padding(20)
         .padding(.top, 8)
         .frame(idealWidth: 360)
-        .onGeometryChange(for: CGFloat.self, of: \.size.height) { height = $0 }
-        #if os(iOS)
+    }
+}
+
+#if os(iOS)
+    /// Sizes the detent to the scroll content plus the sheet's safe-area
+    /// insets, and scrolls when that exceeds the screen at large type sizes.
+    private struct FittedSheet<Content: View>: View {
+        @ViewBuilder let content: Content
+        @State private var height: CGFloat = 200
+
+        var body: some View {
+            ScrollView {
+                content
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                geometry.contentSize.height + geometry.contentInsets.top + geometry.contentInsets.bottom
+            } action: { _, newHeight in
+                height = newHeight
+            }
             .presentationCompactAdaptation(.sheet)
             .presentationDetents([.height(height)])
             .presentationDragIndicator(.visible)
-        #endif
+        }
     }
-}
+#endif
 
 struct BannerDismissButton: View {
     let action: () -> Void

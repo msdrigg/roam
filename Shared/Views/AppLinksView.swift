@@ -164,6 +164,9 @@ struct AppLinksView: View {
 #endif
                 }
                 .scrollClipDisabled()
+                // A row that fits without scrolling would otherwise hand a
+                // sideways drag to the pager and nudge the whole page.
+                .scrollBounceBehavior(.always, axes: .horizontal)
                 .safeAreaPadding(.horizontal, 4)
                 .onScrollPhaseChange { _, newPhase in
                     isInnerScrolling = newPhase != .idle

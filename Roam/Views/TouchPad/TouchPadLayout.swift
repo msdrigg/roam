@@ -40,19 +40,21 @@ struct TouchPadLayout: Equatable {
     let size: CGSize
     let isRightToLeft: Bool
     let showsBackZone: Bool
+    let showsHeadphonesZone: Bool
     let header: CGRect
     let headerDeadSpace: [CGRect]
     let zones: [TouchPadZone]
     let rail: CGRect
     let field: CGRect
 
-    init(size: CGSize, isRightToLeft: Bool, showsBackZone: Bool) {
+    init(size: CGSize, isRightToLeft: Bool, showsBackZone: Bool, showsHeadphonesZone: Bool = true) {
         let tuning = TouchPadTuning.self
         let width = max(0, size.width)
         let height = max(0, size.height)
         self.size = CGSize(width: width, height: height)
         self.isRightToLeft = isRightToLeft
         self.showsBackZone = showsBackZone
+        self.showsHeadphonesZone = showsHeadphonesZone
 
         let headerHeight = min(tuning.headerHeight, height)
         let header = CGRect(x: 0, y: 0, width: width, height: headerHeight)
@@ -68,7 +70,8 @@ struct TouchPadLayout: Equatable {
         let zoneWidth = min(tuning.headerZoneWidth, header.width / 4)
         var zones: [TouchPadZone] = []
         var x = header.minX
-        for button in showsBackZone ? [RemoteButton.headphonesMode, .back] : [.headphonesMode] {
+        let leading: [RemoteButton] = (showsHeadphonesZone ? [.headphonesMode] : []) + (showsBackZone ? [.back] : [])
+        for button in leading {
             zones.append(TouchPadZone(
                 button: button, frame: mirror(CGRect(x: x, y: 0, width: zoneWidth, height: headerHeight))))
             x += zoneWidth
