@@ -44,7 +44,9 @@ struct CenterController: View {
                                             .labelStyle(.titleOnly)
                                             .frame(width: buttonWidth, height: buttonHeight)
                                             .lineLimit(1)
-                                            .minimumScaleFactor(0.6)
+                                            .allowsTightening(true)
+                                            // The iOS d-pad cell is 28pt wide; "موافق" and "ਠੀਕ ਹੈ" need about 0.5.
+                                            .minimumScaleFactor(0.4)
                                             .scaleEffect((pressCount[button.1] ?? 0) != pressCounter(button.1) ? 1.15 :
                                                 1.0)
                                             .animation(

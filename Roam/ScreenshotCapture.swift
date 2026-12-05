@@ -31,6 +31,56 @@ enum MacScreenshotCapture {
         CommandLine.arguments.contains("-OpenMenuBarExtra")
     }
 
+    #if DEBUG
+        /// Gives captures a fixed window size whatever the developer last
+        /// left. Autosave is turned off first so the developer's own saved
+        /// frames survive the run.
+        @MainActor
+        private static func layOutWindowsForCapture() {
+            let size = NSSize(width: 1120, height: 780)
+            for window in NSApp.windows {
+                switch window.identifier?.rawValue {
+                case "main":
+                    window.setFrameAutosaveName("")
+                    if let split = firstSplitView(in: window.contentView) {
+                        split.autosaveName = nil
+                        split.setPosition(300, ofDividerAt: 0)
+                    }
+                    window.setContentSize(size)
+                    window.center()
+                    if wantsMenuBarExtra {
+                        // The menu bar capture shows only the menu bar remote.
+                        // Closing the window would drop the app to an accessory
+                        // and leave it unable to come to the front.
+                        window.alphaValue = 0
+                        window.ignoresMouseEvents = true
+                    } else {
+                        // An inactive window draws the remote dimmed.
+                        NSApp.activate(ignoringOtherApps: true)
+                        window.makeKeyAndOrderFront(nil)
+                    }
+                case "com_apple_SwiftUI_Settings_window":
+                    window.setFrameAutosaveName("")
+                    window.setContentSize(NSSize(width: window.contentLayoutRect.width, height: size.height))
+                case "keyboard-shortcuts":
+                    window.setFrameAutosaveName("")
+                    window.setContentSize(NSSize(width: window.contentLayoutRect.width, height: size.height))
+                default:
+                    break
+                }
+            }
+        }
+
+        private static func firstSplitView(in view: NSView?) -> NSSplitView? {
+            guard let view else { return nil }
+            if let split = view as? NSSplitView { return split }
+            for sub in view.subviews {
+                if let found = firstSplitView(in: sub) { return found }
+            }
+            return nil
+        }
+    #endif
+
     static var menuBarExtraReportPath: String? {
         let args = CommandLine.arguments
         guard let i = args.firstIndex(of: "-MenuBarExtraReportPath"),
@@ -40,6 +90,26 @@ enum MacScreenshotCapture {
 
     @MainActor
     static func scheduleIfRequested(appDelegate _: RoamAppDelegate) {
+        #if DEBUG
+            if inScreenshotTestingContext() {
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(1.5))
+                    layOutWindowsForCapture()
+                }
+                // Keyboard shortcuts opened with Cmd-K match the remote's height.
+                NotificationCenter.default.addObserver(
+                    forName: NSWindow.didBecomeKeyNotification, object: nil, queue: .main
+                ) { note in
+                    let window = note.object as? NSWindow
+                    MainActor.assumeIsolated {
+                        guard let window, window.identifier?.rawValue == "keyboard-shortcuts",
+                              window.contentLayoutRect.height < 780 else { return }
+                        window.setFrameAutosaveName("")
+                        window.setContentSize(NSSize(width: window.contentLayoutRect.width, height: 780))
+                    }
+                }
+            }
+        #endif
         guard wantsMenuBarExtra else { return }
 
         // NOTE: `showMenuBar` must already be true when the app's scene

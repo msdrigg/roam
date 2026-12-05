@@ -47,8 +47,19 @@ final class HeadphonesModeController {
     }
 
     func isEnabled(for deviceId: String?) -> Bool {
-        deviceId != nil && self.deviceId == deviceId
+        #if DEBUG
+            // Screenshots show the mode on without streaming: launch with
+            // `-HeadphonesModePreview YES`.
+            if Self.isPreview {
+                return deviceId != nil
+            }
+        #endif
+        return deviceId != nil && self.deviceId == deviceId
     }
+
+    #if DEBUG
+        private static let isPreview = UserDefaults.standard.bool(forKey: "HeadphonesModePreview")
+    #endif
 
     func toggle(device: Device?, ecpSession: ECPWebsocketClient?) {
         if let device, isEnabled(for: device.id) {

@@ -94,6 +94,17 @@
             !(selectedDevice?.supportsDatagram ?? true)
         }
 
+        /// `-HeadphonesModePreview YES` shows the mode on for screenshots
+        /// without starting the audio stream.
+        private var headphonesModeShown: Bool {
+            #if DEBUG
+                if UserDefaults.standard.bool(forKey: "HeadphonesModePreview") {
+                    return selectedDevice != nil
+                }
+            #endif
+            return headphonesModeEnabled
+        }
+
         private var devicePresence: DevicePresence {
             DeviceLivenessMonitor.shared.presence(selectedDevice)
         }
@@ -666,7 +677,7 @@
                     ButtonGrid(
                         pressCounter: buttonPressCount,
                         action: pressButton,
-                        enabled: headphonesModeEnabled ? Set([.headphonesMode]) : Set([]),
+                        enabled: headphonesModeShown ? Set([.headphonesMode]) : Set([]),
                         disabled: Set([]),
                         usesNativeGlassButtons: isInMenuBar,
                         volumeRoutedOverHDMI: volumeRoutedOverHDMI,

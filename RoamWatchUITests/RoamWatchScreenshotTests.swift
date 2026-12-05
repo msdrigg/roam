@@ -19,78 +19,45 @@ final class RoamWatchUITestsScreenshotTests: XCTestCase {
     func captureScreenshots(locale: Locale) async throws {
         print("Capturing screenshot's for \(locale.identifier)")
         let app = XCUIApplication()
-        // Preserve the full BCP-47 identifier (e.g. fr-CA, en-GB) - passing
-        // only the bare languageCode would lose the regional variant.
-        app.launchArguments += ["-AppleLanguages", "(\(locale.identifier))"]
         // -AppleLocale expects NSLocale's underscore form (fr_CA, not fr-CA).
+        app.launchArguments += ["-AppleLanguages", "(\(locale.identifier))"]
         app.launchArguments += ["-AppleLocale", locale.identifier.replacingOccurrences(of: "-", with: "_")]
         app.launchArguments += ["-DataTesting"]
 
         app.launch()
-
-        let scanningAttachmentDark = XCTAttachment(screenshot: app.screenshot())
-        scanningAttachmentDark.lifetime = .keepAlways
-        scanningAttachmentDark.name = "\(locale.identifier)/4/ScreenScanning"
-        add(scanningAttachmentDark)
-
+        try await Task.sleep(nanoseconds: 2_000_000_000)
+        attach(app, "\(locale.identifier)/9/ScreenScanning")
         app.terminate()
 
-        app.launchArguments += ["-DataLoadTestingData"]
-        app.launchArguments += ["-ScreenshotTesting"]
+        app.launchArguments += ["-DataLoadTestingData", "-ScreenshotTesting"]
         app.launch()
+        try await Task.sleep(nanoseconds: 4_000_000_000)
+        attach(app, "\(locale.identifier)/1/Primary")
+
+        // The vertical page transition settles in well under a second.
+        app.otherElements["MainTabView"].waitForClickable().swipeUp()
+        try await Task.sleep(nanoseconds: 1_500_000_000)
+        attach(app, "\(locale.identifier)/2/Controls")
+
+        app.otherElements["MainTabView"].waitForClickable().swipeUp()
         try await Task.sleep(nanoseconds: 2_000_000_000)
-
-        let primaryAttachment = XCTAttachment(screenshot: app.screenshot())
-        primaryAttachment.lifetime = .keepAlways
-        primaryAttachment.name = "\(locale.identifier)/1/Primary"
-        add(primaryAttachment)
-
-        app.otherElements["MainTabView"].waitForClickable().swipeUp()
-
-        // Wait for 0.3 s
-        try await Task.sleep(nanoseconds: 300_000_000)
-
-        let secondaryAttachment = XCTAttachment(screenshot: app.screenshot())
-        secondaryAttachment.lifetime = .keepAlways
-        secondaryAttachment.name = "\(locale.identifier)/2/Secondary"
-        add(secondaryAttachment)
-
-        app.otherElements["MainTabView"].waitForClickable().swipeUp()
-
-        // Wait for 0.3 s
-        try await Task.sleep(nanoseconds: 300_000_000)
-
-        let appsAttachment = XCTAttachment(screenshot: app.screenshot())
-        appsAttachment.lifetime = .keepAlways
-        appsAttachment.name = "\(locale.identifier)/3/Apps"
-        add(appsAttachment)
+        attach(app, "\(locale.identifier)/3/Apps")
 
         let devicePickerButton = app.buttons["DevicePicker"].firstMatch
-
-        let buttonFrame = devicePickerButton.frame
-        let bottomMiddleX = buttonFrame.midX
-        let bottomMiddleY = buttonFrame.maxY
-        let bottomMiddleCoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
-            .withOffset(CGVector(dx: bottomMiddleX, dy: bottomMiddleY))
-
-        // Perform the tap at the calculated coordinate
-        bottomMiddleCoordinate.tap()
-
-        // Wait for 0.3 s
-        try await Task.sleep(nanoseconds: 300_000_000)
-
-        let dpAttachment = XCTAttachment(screenshot: app.screenshot())
-        dpAttachment.lifetime = .keepAlways
-        dpAttachment.name = "\(locale.identifier)/5/DevicePickerOpen"
-        add(dpAttachment)
-
-        // Skip the SettingsButton + DeviceItem flow on watch - the current
-        // DevicePicker layout doesn't surface a hittable SettingsButton in the
-        // shown state. The 5 captures above (ScreenScanning, Primary,
-        // Secondary, Apps, DevicePickerOpen) are sufficient for a watchOS
-        // App Store set (Apple requires ≥ 3 per display type).
+        if devicePickerButton.waitForExistence(timeout: 5) {
+            devicePickerButton.tap()
+            try await Task.sleep(nanoseconds: 5_000_000_000)
+            attach(app, "\(locale.identifier)/4/DevicePicker")
+        }
 
         app.terminate()
+    }
+
+    private func attach(_ app: XCUIApplication, _ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.lifetime = .keepAlways
+        attachment.name = name
+        add(attachment)
     }
 }
 

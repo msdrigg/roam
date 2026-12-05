@@ -673,7 +673,9 @@ print("complete rc=\\(rc.rawValue)")
             return (int(parts[0]), int(parts[1]))
         return None
 
-    def resize_roam_window(self, x: int, y: int, width: int, height: int) -> None:
+    def resize_roam_window(
+        self, x: int, y: int, width: int, height: int, title: str | None = None
+    ) -> None:
         """Position + size Roam's main window via the Accessibility API.
 
         SwiftUI brings the window up at a restored/ideal size that often
@@ -688,7 +690,19 @@ guard let app = NSRunningApplication.runningApplications(
 let ax = AXUIElementCreateApplication(app.processIdentifier)
 var wRef: CFTypeRef?
 AXUIElementCopyAttributeValue(ax, kAXWindowsAttribute as CFString, &wRef)
-guard let ws = wRef as? [AXUIElement], let win = ws.first else {{ exit(1) }}
+guard let ws = wRef as? [AXUIElement] else {{ exit(1) }}
+let wanted: String? = {json.dumps(title) if title else "nil"}
+func titleOf(_ w: AXUIElement) -> String? {{
+    var t: CFTypeRef?
+    AXUIElementCopyAttributeValue(w, kAXTitleAttribute as CFString, &t)
+    return t as? String
+}}
+let match: AXUIElement?
+if let wanted {{ match = ws.first {{ titleOf($0) == wanted }} }} else {{ match = ws.first }}
+guard let win = match else {{
+    print("windows: \\(ws.map {{ titleOf($0) ?? "?" }})")
+    exit(1)
+}}
 var pos = CGPoint(x: {x}, y: {y})
 var size = CGSize(width: {width}, height: {height})
 AXUIElementSetAttributeValue(win, kAXPositionAttribute as CFString, AXValueCreate(.cgPoint, &pos)!)
@@ -1026,6 +1040,11 @@ def run_interactive_setup(vm: "TartVM") -> None:
     )
 
 
+# Separate from the default DerivedData so concurrent iOS/visionOS
+# xcodebuilds do not contend for the same build database.
+TART_DERIVED_DATA = os.path.expanduser("~/Library/Developer/Xcode/DerivedData-tart")
+
+
 def build_roam_app() -> str:
     """Build the macOS Debug Roam.app on the host and return its path.
 
@@ -1051,26 +1070,19 @@ def build_roam_app() -> str:
         # heavier x86_64+arm64 universal binary.)
         f"-destination 'platform=macOS,arch=arm64' "
         f"-configuration Debug "
+        f"-derivedDataPath {shlex.quote(TART_DERIVED_DATA)} "
         f"ENABLE_DEBUG_DYLIB=NO "
         f"-quiet | {pipe_cmd}",
         shell=True, check=True,
     )
-    derived = os.path.expanduser("~/Library/Developer/Xcode/DerivedData")
-    candidates: list[str] = []
-    if os.path.isdir(derived):
-        for entry in os.listdir(derived):
-            if entry.startswith("Roam-"):
-                candidate = os.path.join(
-                    derived, entry, "Build", "Products", "Debug", "Roam.app"
-                )
-                if os.path.isdir(candidate):
-                    candidates.append(candidate)
-    if not candidates:
+    app_path = os.path.join(
+        TART_DERIVED_DATA, "Build", "Products", "Debug", "Roam.app"
+    )
+    if not os.path.isdir(app_path):
         raise RuntimeError(
-            "Built Roam.app not found under DerivedData. Check that the "
+            f"Built Roam.app not found at {app_path}. Check that the "
             "xcodebuild invocation produced a Debug macOS build."
         )
-    app_path = max(candidates, key=os.path.getmtime)
 
     # Zip the bundle next to itself (preserving the embedded code
     # signature). The guest extracts this single file rather than the

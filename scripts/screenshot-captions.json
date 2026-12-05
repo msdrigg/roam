@@ -1,0 +1,1140 @@
+{
+  "devices": {
+    "6.9": [
+      [
+        "Primary",
+        "remote_iphone"
+      ],
+      [
+        "TouchPad",
+        "touchpad"
+      ],
+      [
+        "VoiceSearch",
+        "voice"
+      ],
+      [
+        "Headphones",
+        "headphones_iphone"
+      ],
+      [
+        "KeyboardOpen",
+        "keyboard"
+      ],
+      [
+        "Home",
+        "home"
+      ],
+      [
+        "Settings",
+        "settings_ios"
+      ]
+    ],
+    "6.5": [
+      [
+        "Primary",
+        "remote_iphone"
+      ],
+      [
+        "TouchPad",
+        "touchpad"
+      ],
+      [
+        "VoiceSearch",
+        "voice"
+      ],
+      [
+        "Headphones",
+        "headphones_iphone"
+      ],
+      [
+        "KeyboardOpen",
+        "keyboard"
+      ],
+      [
+        "Home",
+        "home"
+      ],
+      [
+        "Settings",
+        "settings_ios"
+      ]
+    ],
+    "Duo": [
+      [
+        "Primary",
+        "remote_iphone"
+      ],
+      [
+        "TouchPad",
+        "touchpad"
+      ],
+      [
+        "VoiceSearch",
+        "voice"
+      ],
+      [
+        "Headphones",
+        "headphones_iphone"
+      ],
+      [
+        "KeyboardOpen",
+        "keyboard"
+      ],
+      [
+        "Home",
+        "home"
+      ],
+      [
+        "Settings",
+        "settings_ios"
+      ]
+    ],
+    "13": [
+      [
+        "Primary",
+        "remote_ipad"
+      ],
+      [
+        "TouchPad",
+        "touchpad"
+      ],
+      [
+        "VoiceSearch",
+        "voice"
+      ],
+      [
+        "Headphones",
+        "headphones_ipad"
+      ],
+      [
+        "KeyboardOpen",
+        "keyboard"
+      ],
+      [
+        "Settings",
+        "settings_ios"
+      ]
+    ],
+    "desktop": [
+      [
+        "Primary",
+        "mac_primary"
+      ],
+      [
+        "KeyboardTyping",
+        "mac_keyboard"
+      ],
+      [
+        "VoiceSearch",
+        "voice"
+      ],
+      [
+        "Headphones",
+        "headphones_mac"
+      ],
+      [
+        "MenuBarExtra",
+        "menubar"
+      ],
+      [
+        "Settings",
+        "settings"
+      ]
+    ],
+    "3840_2160": [
+      [
+        "Primary",
+        "remote_vision"
+      ],
+      [
+        "VoiceSearch",
+        "voice"
+      ],
+      [
+        "Headphones",
+        "headphones_vision"
+      ],
+      [
+        "KeyboardOpen",
+        "keyboard"
+      ],
+      [
+        "Settings",
+        "settings"
+      ]
+    ],
+    "Watch46": [
+      [
+        "Primary",
+        "watch_remote"
+      ],
+      [
+        "Controls",
+        "watch_playback"
+      ],
+      [
+        "Apps",
+        "watch_apps"
+      ],
+      [
+        "DevicePicker",
+        "watch_devices"
+      ]
+    ]
+  },
+  "captions": {
+    "remote_iphone": {
+      "en": [
+        "Your Roku remote, on iPhone",
+        "Finds the TVs on your Wi-Fi by itself."
+      ],
+      "ar": [
+        "جهاز تحكم Roku على iPhone",
+        "يعثر تلقائيًا على أجهزة التلفاز في شبكة Wi-Fi لديك."
+      ],
+      "fr": [
+        "Votre télécommande Roku sur iPhone",
+        "Détecte automatiquement les téléviseurs de votre Wi-Fi."
+      ],
+      "fr-CA": [
+        "Votre télécommande Roku sur iPhone",
+        "Détecte automatiquement les télés sur votre Wi-Fi."
+      ],
+      "de": [
+        "Ihre Roku-Fernbedienung auf dem iPhone",
+        "Findet die Fernseher in Ihrem WLAN von selbst."
+      ],
+      "it": [
+        "Il tuo telecomando Roku su iPhone",
+        "Trova da solo le TV sulla tua rete Wi-Fi."
+      ],
+      "es": [
+        "Tu mando Roku, en el iPhone",
+        "Detecta automáticamente los televisores de tu red wifi."
+      ],
+      "es-419": [
+        "Tu control remoto Roku, en el iPhone",
+        "Detecta automáticamente las TV de tu red Wi-Fi."
+      ],
+      "pt-PT": [
+        "O seu comando Roku no iPhone",
+        "Deteta automaticamente as TV da sua rede Wi-Fi."
+      ],
+      "pt-BR": [
+        "Seu controle Roku no iPhone",
+        "Encontra sozinho as TVs da sua rede Wi-Fi."
+      ],
+      "vi": [
+        "Điều khiển Roku trên iPhone",
+        "Tự động tìm TV trong mạng Wi-Fi của bạn."
+      ],
+      "zh-Hans": [
+        "iPhone 上的 Roku 遥控器",
+        "自动发现您 Wi-Fi 中的电视。"
+      ]
+    },
+    "remote_ipad": {
+      "en": [
+        "Your Roku remote, on iPad",
+        "Finds the TVs on your Wi-Fi by itself."
+      ],
+      "ar": [
+        "جهاز تحكم Roku على iPad",
+        "يعثر تلقائيًا على أجهزة التلفاز في شبكة Wi-Fi لديك."
+      ],
+      "fr": [
+        "Votre télécommande Roku sur iPad",
+        "Détecte automatiquement les téléviseurs de votre Wi-Fi."
+      ],
+      "fr-CA": [
+        "Votre télécommande Roku sur iPad",
+        "Détecte automatiquement les télés sur votre Wi-Fi."
+      ],
+      "de": [
+        "Ihre Roku-Fernbedienung auf dem iPad",
+        "Findet die Fernseher in Ihrem WLAN von selbst."
+      ],
+      "it": [
+        "Il tuo telecomando Roku su iPad",
+        "Trova da solo le TV sulla tua rete Wi-Fi."
+      ],
+      "es": [
+        "Tu mando Roku, en el iPad",
+        "Detecta automáticamente los televisores de tu red wifi."
+      ],
+      "es-419": [
+        "Tu control remoto Roku, en el iPad",
+        "Detecta automáticamente las TV de tu red Wi-Fi."
+      ],
+      "pt-PT": [
+        "O seu comando Roku no iPad",
+        "Deteta automaticamente as TV da sua rede Wi-Fi."
+      ],
+      "pt-BR": [
+        "Seu controle Roku no iPad",
+        "Encontra sozinho as TVs da sua rede Wi-Fi."
+      ],
+      "vi": [
+        "Điều khiển Roku trên iPad",
+        "Tự động tìm TV trong mạng Wi-Fi của bạn."
+      ],
+      "zh-Hans": [
+        "iPad 上的 Roku 遥控器",
+        "自动发现您 Wi-Fi 中的电视。"
+      ]
+    },
+    "remote_vision": {
+      "en": [
+        "Your Roku remote, on Vision Pro",
+        "Place it anywhere in your space."
+      ],
+      "ar": [
+        "جهاز تحكم Roku على Vision Pro",
+        "ضعه في أي مكان في مساحتك."
+      ],
+      "fr": [
+        "Votre télécommande Roku sur Vision Pro",
+        "Placez-la où vous voulez dans votre espace."
+      ],
+      "fr-CA": [
+        "Votre télécommande Roku sur Vision Pro",
+        "Placez-la où vous voulez dans votre espace."
+      ],
+      "de": [
+        "Ihre Roku-Fernbedienung auf der Vision Pro",
+        "Platzieren Sie sie überall in Ihrem Raum."
+      ],
+      "it": [
+        "Il tuo telecomando Roku su Vision Pro",
+        "Posizionalo dove vuoi nel tuo spazio."
+      ],
+      "es": [
+        "Tu mando Roku, en el Vision Pro",
+        "Colócalo donde quieras en tu espacio."
+      ],
+      "es-419": [
+        "Tu control remoto Roku, en Vision Pro",
+        "Colócalo donde quieras en tu espacio."
+      ],
+      "pt-PT": [
+        "O seu comando Roku no Vision Pro",
+        "Coloque-o onde quiser no seu espaço."
+      ],
+      "pt-BR": [
+        "Seu controle Roku no Vision Pro",
+        "Coloque-o onde quiser no seu espaço."
+      ],
+      "vi": [
+        "Điều khiển Roku trên Vision Pro",
+        "Đặt ở bất cứ đâu trong không gian của bạn."
+      ],
+      "zh-Hans": [
+        "Vision Pro 上的 Roku 遥控器",
+        "放在您空间中的任意位置。"
+      ]
+    },
+    "touchpad": {
+      "en": [
+        "Swipe to navigate",
+        "Prefer gestures? Use the touch pad remote."
+      ],
+      "ar": [
+        "اسحب للتنقل",
+        "تفضّل الإيماءات؟ استخدم لوحة اللمس."
+      ],
+      "fr": [
+        "Balayez pour naviguer",
+        "Envie de gestes ? Passez au pavé tactile."
+      ],
+      "fr-CA": [
+        "Balayez pour naviguer",
+        "Envie de gestes? Passez au pavé tactile."
+      ],
+      "de": [
+        "Wischen statt Tippen",
+        "Lieber Gesten? Nutzen Sie das Touchpad."
+      ],
+      "it": [
+        "Scorri per navigare",
+        "Preferisci i gesti? Usa il touchpad."
+      ],
+      "es": [
+        "Desliza para navegar",
+        "¿Prefieres gestos? Usa el panel táctil."
+      ],
+      "es-419": [
+        "Desliza para navegar",
+        "¿Prefieres gestos? Usa el panel táctil."
+      ],
+      "pt-PT": [
+        "Deslize para navegar",
+        "Prefere gestos? Use o painel tátil."
+      ],
+      "pt-BR": [
+        "Deslize para navegar",
+        "Prefere gestos? Use o touchpad."
+      ],
+      "vi": [
+        "Vuốt để điều hướng",
+        "Thích cử chỉ? Dùng bàn di cảm ứng."
+      ],
+      "zh-Hans": [
+        "滑动即可操作",
+        "喜欢手势？试试触控板遥控器。"
+      ]
+    },
+    "voice": {
+      "en": [
+        "Talk to your TV",
+        "Open apps, search and pause with your voice."
+      ],
+      "ar": [
+        "تحدّث إلى التلفاز",
+        "افتح التطبيقات وابحث وأوقف التشغيل بصوتك."
+      ],
+      "fr": [
+        "Parlez à votre téléviseur",
+        "Ouvrez des apps, cherchez et mettez en pause à la voix."
+      ],
+      "fr-CA": [
+        "Parlez à votre télé",
+        "Ouvrez des apps, cherchez et mettez en pause à la voix."
+      ],
+      "de": [
+        "Sprechen Sie mit Ihrem Fernseher",
+        "Apps öffnen, suchen und pausieren per Sprache."
+      ],
+      "it": [
+        "Parla con la tua TV",
+        "Apri app, cerca e metti in pausa con la voce."
+      ],
+      "es": [
+        "Habla con tu televisor",
+        "Abre apps, busca y pausa con la voz."
+      ],
+      "es-419": [
+        "Habla con tu TV",
+        "Abre apps, busca y pausa con la voz."
+      ],
+      "pt-PT": [
+        "Fale com a sua TV",
+        "Abra apps, pesquise e pause com a voz."
+      ],
+      "pt-BR": [
+        "Fale com sua TV",
+        "Abra apps, pesquise e pause usando a voz."
+      ],
+      "vi": [
+        "Nói chuyện với TV",
+        "Mở ứng dụng, tìm kiếm và tạm dừng bằng giọng nói."
+      ],
+      "zh-Hans": [
+        "对电视说话",
+        "用语音打开应用、搜索和暂停。"
+      ]
+    },
+    "headphones_iphone": {
+      "en": [
+        "Listen privately",
+        "Headphones mode plays your TV's sound on your iPhone."
+      ],
+      "ar": [
+        "استمع بخصوصية",
+        "يشغّل وضع السماعات صوت التلفاز على iPhone."
+      ],
+      "fr": [
+        "Écoutez en privé",
+        "Le mode casque diffuse le son du téléviseur sur votre iPhone."
+      ],
+      "fr-CA": [
+        "Écoutez en privé",
+        "Le mode écouteurs diffuse le son de la télé sur votre iPhone."
+      ],
+      "de": [
+        "Privat zuhören",
+        "Der Kopfhörermodus spielt den TV-Ton auf Ihrem iPhone ab."
+      ],
+      "it": [
+        "Ascolta in privato",
+        "La modalità cuffie riproduce l’audio della TV sul tuo iPhone."
+      ],
+      "es": [
+        "Escucha en privado",
+        "El modo auriculares reproduce el sonido del televisor en tu iPhone."
+      ],
+      "es-419": [
+        "Escucha en privado",
+        "El modo audífonos reproduce el audio de la TV en tu iPhone."
+      ],
+      "pt-PT": [
+        "Ouça em privado",
+        "O modo de auscultadores reproduz o som da TV no seu iPhone."
+      ],
+      "pt-BR": [
+        "Ouça só você",
+        "O modo de fones de ouvido toca o som da TV no seu iPhone."
+      ],
+      "vi": [
+        "Nghe riêng tư",
+        "Chế độ tai nghe phát âm thanh TV trên iPhone của bạn."
+      ],
+      "zh-Hans": [
+        "私密收听",
+        "耳机模式在 iPhone 上播放电视声音。"
+      ]
+    },
+    "headphones_ipad": {
+      "en": [
+        "Listen privately",
+        "Headphones mode plays your TV's sound on your iPad."
+      ],
+      "ar": [
+        "استمع بخصوصية",
+        "يشغّل وضع السماعات صوت التلفاز على iPad."
+      ],
+      "fr": [
+        "Écoutez en privé",
+        "Le mode casque diffuse le son du téléviseur sur votre iPad."
+      ],
+      "fr-CA": [
+        "Écoutez en privé",
+        "Le mode écouteurs diffuse le son de la télé sur votre iPad."
+      ],
+      "de": [
+        "Privat zuhören",
+        "Der Kopfhörermodus spielt den TV-Ton auf Ihrem iPad ab."
+      ],
+      "it": [
+        "Ascolta in privato",
+        "La modalità cuffie riproduce l’audio della TV sul tuo iPad."
+      ],
+      "es": [
+        "Escucha en privado",
+        "El modo auriculares reproduce el sonido del televisor en tu iPad."
+      ],
+      "es-419": [
+        "Escucha en privado",
+        "El modo audífonos reproduce el audio de la TV en tu iPad."
+      ],
+      "pt-PT": [
+        "Ouça em privado",
+        "O modo de auscultadores reproduz o som da TV no seu iPad."
+      ],
+      "pt-BR": [
+        "Ouça só você",
+        "O modo de fones de ouvido toca o som da TV no seu iPad."
+      ],
+      "vi": [
+        "Nghe riêng tư",
+        "Chế độ tai nghe phát âm thanh TV trên iPad của bạn."
+      ],
+      "zh-Hans": [
+        "私密收听",
+        "耳机模式在 iPad 上播放电视声音。"
+      ]
+    },
+    "headphones_mac": {
+      "en": [
+        "Listen privately",
+        "Headphones mode plays your TV's sound on your Mac."
+      ],
+      "ar": [
+        "استمع بخصوصية",
+        "يشغّل وضع السماعات صوت التلفاز على Mac."
+      ],
+      "fr": [
+        "Écoutez en privé",
+        "Le mode casque diffuse le son du téléviseur sur votre Mac."
+      ],
+      "fr-CA": [
+        "Écoutez en privé",
+        "Le mode écouteurs diffuse le son de la télé sur votre Mac."
+      ],
+      "de": [
+        "Privat zuhören",
+        "Der Kopfhörermodus spielt den TV-Ton auf Ihrem Mac ab."
+      ],
+      "it": [
+        "Ascolta in privato",
+        "La modalità cuffie riproduce l’audio della TV sul tuo Mac."
+      ],
+      "es": [
+        "Escucha en privado",
+        "El modo auriculares reproduce el sonido del televisor en tu Mac."
+      ],
+      "es-419": [
+        "Escucha en privado",
+        "El modo audífonos reproduce el audio de la TV en tu Mac."
+      ],
+      "pt-PT": [
+        "Ouça em privado",
+        "O modo de auscultadores reproduz o som da TV no seu Mac."
+      ],
+      "pt-BR": [
+        "Ouça só você",
+        "O modo de fones de ouvido toca o som da TV no seu Mac."
+      ],
+      "vi": [
+        "Nghe riêng tư",
+        "Chế độ tai nghe phát âm thanh TV trên Mac của bạn."
+      ],
+      "zh-Hans": [
+        "私密收听",
+        "耳机模式在 Mac 上播放电视声音。"
+      ]
+    },
+    "headphones_vision": {
+      "en": [
+        "Listen privately",
+        "Headphones mode plays your TV's sound on your Vision Pro."
+      ],
+      "ar": [
+        "استمع بخصوصية",
+        "يشغّل وضع السماعات صوت التلفاز على Vision Pro."
+      ],
+      "fr": [
+        "Écoutez en privé",
+        "Le mode casque diffuse le son du téléviseur sur votre Vision Pro."
+      ],
+      "fr-CA": [
+        "Écoutez en privé",
+        "Le mode écouteurs diffuse le son de la télé sur votre Vision Pro."
+      ],
+      "de": [
+        "Privat zuhören",
+        "Der Kopfhörermodus spielt den TV-Ton auf Ihrer Vision Pro ab."
+      ],
+      "it": [
+        "Ascolta in privato",
+        "La modalità cuffie riproduce l’audio della TV sul tuo Vision Pro."
+      ],
+      "es": [
+        "Escucha en privado",
+        "El modo auriculares reproduce el sonido del televisor en tu Vision Pro."
+      ],
+      "es-419": [
+        "Escucha en privado",
+        "El modo audífonos reproduce el audio de la TV en tu Vision Pro."
+      ],
+      "pt-PT": [
+        "Ouça em privado",
+        "O modo de auscultadores reproduz o som da TV no seu Vision Pro."
+      ],
+      "pt-BR": [
+        "Ouça só você",
+        "O modo de fones de ouvido toca o som da TV no seu Vision Pro."
+      ],
+      "vi": [
+        "Nghe riêng tư",
+        "Chế độ tai nghe phát âm thanh TV trên Vision Pro của bạn."
+      ],
+      "zh-Hans": [
+        "私密收听",
+        "耳机模式在 Vision Pro 上播放电视声音。"
+      ]
+    },
+    "keyboard": {
+      "en": [
+        "Type on your TV",
+        "Search and sign in without the on-screen keyboard."
+      ],
+      "ar": [
+        "اكتب على التلفاز",
+        "ابحث وسجّل الدخول دون لوحة المفاتيح على الشاشة."
+      ],
+      "fr": [
+        "Tapez sur votre téléviseur",
+        "Recherchez et connectez-vous sans le clavier à l’écran."
+      ],
+      "fr-CA": [
+        "Tapez sur votre télé",
+        "Recherchez et connectez-vous sans le clavier à l’écran."
+      ],
+      "de": [
+        "Auf dem Fernseher tippen",
+        "Suchen und anmelden ohne Bildschirmtastatur."
+      ],
+      "it": [
+        "Scrivi sulla tua TV",
+        "Cerca e accedi senza la tastiera a schermo."
+      ],
+      "es": [
+        "Escribe en tu televisor",
+        "Busca e inicia sesión sin el teclado en pantalla."
+      ],
+      "es-419": [
+        "Escribe en tu TV",
+        "Busca e inicia sesión sin el teclado en pantalla."
+      ],
+      "pt-PT": [
+        "Escreva na sua TV",
+        "Pesquise e inicie sessão sem o teclado no ecrã."
+      ],
+      "pt-BR": [
+        "Digite na sua TV",
+        "Pesquise e faça login sem o teclado na tela."
+      ],
+      "vi": [
+        "Gõ phím trên TV",
+        "Tìm kiếm và đăng nhập không cần bàn phím trên màn hình."
+      ],
+      "zh-Hans": [
+        "在电视上打字",
+        "搜索和登录，无需屏幕键盘。"
+      ]
+    },
+    "home": {
+      "en": [
+        "All your TVs in one place",
+        "See them all at once, or swipe between them."
+      ],
+      "ar": [
+        "كل أجهزة التلفاز في مكان واحد",
+        "شاهدها كلها معًا، أو اسحب للتنقل بينها."
+      ],
+      "fr": [
+        "Tous vos téléviseurs au même endroit",
+        "Voyez-les d’un coup d’œil, ou balayez de l’un à l’autre."
+      ],
+      "fr-CA": [
+        "Toutes vos télés au même endroit",
+        "Voyez-les d’un coup d’œil, ou balayez de l’une à l’autre."
+      ],
+      "de": [
+        "Alle Fernseher an einem Ort",
+        "Alle auf einen Blick, oder wischen Sie zwischen ihnen."
+      ],
+      "it": [
+        "Tutte le tue TV in un unico posto",
+        "Vedile tutte insieme o scorri dall’una all’altra."
+      ],
+      "es": [
+        "Todos tus televisores en un lugar",
+        "Velos todos a la vez o desliza entre ellos."
+      ],
+      "es-419": [
+        "Todas tus TV en un solo lugar",
+        "Velas todas a la vez o desliza entre ellas."
+      ],
+      "pt-PT": [
+        "Todas as suas TV num só lugar",
+        "Veja-as todas de uma vez ou deslize entre elas."
+      ],
+      "pt-BR": [
+        "Todas as suas TVs em um só lugar",
+        "Veja todas de uma vez ou deslize entre elas."
+      ],
+      "vi": [
+        "Mọi TV ở cùng một nơi",
+        "Xem tất cả cùng lúc, hoặc vuốt để chuyển TV."
+      ],
+      "zh-Hans": [
+        "所有电视，一处掌握",
+        "一览全部电视，或滑动切换。"
+      ]
+    },
+    "settings_ios": {
+      "en": [
+        "Make it yours",
+        "Volume buttons, touch pad, auto scan and more."
+      ],
+      "ar": [
+        "اجعله على ذوقك",
+        "أزرار الصوت ولوحة اللمس والبحث التلقائي والمزيد."
+      ],
+      "fr": [
+        "À votre image",
+        "Boutons de volume, pavé tactile, recherche auto et plus."
+      ],
+      "fr-CA": [
+        "À votre image",
+        "Boutons de volume, pavé tactile, recherche auto et plus."
+      ],
+      "de": [
+        "Ganz nach Ihrem Geschmack",
+        "Lautstärketasten, Touchpad, automatische Suche und mehr."
+      ],
+      "it": [
+        "Fallo tuo",
+        "Tasti del volume, touch pad, ricerca automatica e altro."
+      ],
+      "es": [
+        "Hazlo tuyo",
+        "Botones de volumen, panel táctil, búsqueda automática y más."
+      ],
+      "es-419": [
+        "Hazlo tuyo",
+        "Botones de volumen, panel táctil, búsqueda automática y más."
+      ],
+      "pt-PT": [
+        "Torne-o seu",
+        "Botões de volume, painel tátil, pesquisa automática e mais."
+      ],
+      "pt-BR": [
+        "Do seu jeito",
+        "Botões de volume, touch pad, busca automática e mais."
+      ],
+      "vi": [
+        "Theo phong cách của bạn",
+        "Nút âm lượng, bàn di cảm ứng, tự động quét và hơn thế."
+      ],
+      "zh-Hans": [
+        "随心定制",
+        "音量按钮、触控板、自动扫描等。"
+      ]
+    },
+    "settings": {
+      "en": [
+        "Make it yours",
+        "Choose an accent color and more."
+      ],
+      "ar": [
+        "اجعله على ذوقك",
+        "اختر لون التمييز والمزيد."
+      ],
+      "fr": [
+        "À votre image",
+        "Choisissez la couleur d’accentuation, et plus encore."
+      ],
+      "fr-CA": [
+        "À votre image",
+        "Choisissez la couleur d’accentuation, et plus encore."
+      ],
+      "de": [
+        "Ganz nach Ihrem Geschmack",
+        "Wählen Sie Akzentfarbe und mehr."
+      ],
+      "it": [
+        "Fallo tuo",
+        "Scegli il colore accento e altro ancora."
+      ],
+      "es": [
+        "Hazlo tuyo",
+        "Elige el color de acento y mucho más."
+      ],
+      "es-419": [
+        "Hazlo tuyo",
+        "Elige el color de acento y mucho más."
+      ],
+      "pt-PT": [
+        "Torne-o seu",
+        "Escolha a cor de destaque e muito mais."
+      ],
+      "pt-BR": [
+        "Do seu jeito",
+        "Escolha a cor de destaque e muito mais."
+      ],
+      "vi": [
+        "Theo phong cách của bạn",
+        "Chọn màu nhấn và nhiều hơn nữa."
+      ],
+      "zh-Hans": [
+        "随心定制",
+        "选择强调色等更多设置。"
+      ]
+    },
+    "mac_primary": {
+      "en": [
+        "Every control, one click away",
+        "Every TV in the sidebar, every button in one window."
+      ],
+      "ar": [
+        "كل عنصر تحكم على بُعد نقرة",
+        "كل أجهزة التلفاز في الشريط الجانبي، وكل الأزرار في نافذة واحدة."
+      ],
+      "fr": [
+        "Chaque commande à portée de clic",
+        "Toutes vos TV dans la barre latérale, tous les boutons dans une fenêtre."
+      ],
+      "fr-CA": [
+        "Chaque commande à portée de clic",
+        "Toutes vos télés dans la barre latérale, tous les boutons dans une fenêtre."
+      ],
+      "de": [
+        "Jede Taste nur einen Klick entfernt",
+        "Alle Fernseher in der Seitenleiste, alle Tasten in einem Fenster."
+      ],
+      "it": [
+        "Ogni comando a un clic di distanza",
+        "Tutte le TV nella barra laterale, tutti i tasti in una finestra."
+      ],
+      "es": [
+        "Cada control, a un clic",
+        "Todas tus teles en la barra lateral, todos los botones en una ventana."
+      ],
+      "es-419": [
+        "Cada control, a un clic",
+        "Todas tus TV en la barra lateral, todos los botones en una ventana."
+      ],
+      "pt-PT": [
+        "Cada controlo à distância de um clique",
+        "Todas as TV na barra lateral, todos os botões numa janela."
+      ],
+      "pt-BR": [
+        "Cada controle a um clique",
+        "Todas as TVs na barra lateral, todos os botões em uma janela."
+      ],
+      "vi": [
+        "Mọi nút chỉ cách một cú nhấp",
+        "Mọi TV ở thanh bên, mọi nút trong một cửa sổ."
+      ],
+      "zh-Hans": [
+        "所有控制，一键即达",
+        "所有电视都在边栏，所有按钮都在一个窗口。"
+      ]
+    },
+    "mac_keyboard": {
+      "en": [
+        "Control your TV from the keyboard",
+        "Type into the TV, with a shortcut for every button."
+      ],
+      "ar": [
+        "تحكّم في التلفاز من لوحة المفاتيح",
+        "اكتب على التلفاز، مع اختصار لكل زر."
+      ],
+      "fr": [
+        "Pilotez votre téléviseur au clavier",
+        "Saisissez du texte, avec un raccourci pour chaque bouton."
+      ],
+      "fr-CA": [
+        "Pilotez votre télé au clavier",
+        "Saisissez du texte, avec un raccourci pour chaque bouton."
+      ],
+      "de": [
+        "Steuern Sie den Fernseher per Tastatur",
+        "Text eingeben, mit einer Tastenkombination für jede Taste."
+      ],
+      "it": [
+        "Controlla la TV dalla tastiera",
+        "Scrivi sulla TV, con una scorciatoia per ogni tasto."
+      ],
+      "es": [
+        "Controla el televisor con el teclado",
+        "Escribe en el televisor y usa un atajo para cada botón."
+      ],
+      "es-419": [
+        "Controla la TV con el teclado",
+        "Escribe en la TV y usa un atajo para cada botón."
+      ],
+      "pt-PT": [
+        "Controle a TV com o teclado",
+        "Escreva na TV, com um atalho para cada botão."
+      ],
+      "pt-BR": [
+        "Controle a TV pelo teclado",
+        "Digite na TV, com um atalho para cada botão."
+      ],
+      "vi": [
+        "Điều khiển TV bằng bàn phím",
+        "Gõ chữ lên TV, có phím tắt cho mọi nút."
+      ],
+      "zh-Hans": [
+        "用键盘控制电视",
+        "在电视上输入文字，每个按钮都有快捷键。"
+      ]
+    },
+    "menubar": {
+      "en": [
+        "Right in the menu bar",
+        "A compact remote, without opening a window."
+      ],
+      "ar": [
+        "مباشرة في شريط القائمة",
+        "جهاز تحكم صغير دون فتح أي نافذة."
+      ],
+      "fr": [
+        "Directement dans la barre des menus",
+        "Une télécommande compacte, sans ouvrir de fenêtre."
+      ],
+      "fr-CA": [
+        "Directement dans la barre des menus",
+        "Une télécommande compacte, sans ouvrir de fenêtre."
+      ],
+      "de": [
+        "Direkt in der Menüleiste",
+        "Eine kompakte Fernbedienung, ganz ohne Fenster."
+      ],
+      "it": [
+        "Direttamente nella barra dei menu",
+        "Un telecomando compatto, senza aprire finestre."
+      ],
+      "es": [
+        "Directamente en la barra de menús",
+        "Un mando compacto, sin abrir ninguna ventana."
+      ],
+      "es-419": [
+        "Directamente en la barra de menús",
+        "Un control remoto compacto, sin abrir ventanas."
+      ],
+      "pt-PT": [
+        "Diretamente na barra de menus",
+        "Um comando compacto, sem abrir janelas."
+      ],
+      "pt-BR": [
+        "Direto na barra de menus",
+        "Um controle compacto, sem abrir janelas."
+      ],
+      "vi": [
+        "Ngay trên thanh menu",
+        "Điều khiển gọn nhẹ, không cần mở cửa sổ."
+      ],
+      "zh-Hans": [
+        "就在菜单栏中",
+        "小巧的遥控器，无需打开窗口。"
+      ]
+    },
+    "watch_remote": {
+      "en": [
+        "Your remote, on your wrist"
+      ],
+      "ar": [
+        "جهاز التحكم على معصمك"
+      ],
+      "fr": [
+        "La télécommande au poignet"
+      ],
+      "fr-CA": [
+        "La télécommande au poignet"
+      ],
+      "de": [
+        "Die Fernbedienung am Handgelenk"
+      ],
+      "it": [
+        "Il telecomando al polso"
+      ],
+      "es": [
+        "El mando en tu muñeca"
+      ],
+      "es-419": [
+        "El control en tu muñeca"
+      ],
+      "pt-PT": [
+        "O comando no seu pulso"
+      ],
+      "pt-BR": [
+        "O controle no seu pulso"
+      ],
+      "vi": [
+        "Điều khiển trên cổ tay"
+      ],
+      "zh-Hans": [
+        "手腕上的遥控器"
+      ]
+    },
+    "watch_playback": {
+      "en": [
+        "Control playback"
+      ],
+      "ar": [
+        "تحكّم في التشغيل"
+      ],
+      "fr": [
+        "Contrôlez la lecture"
+      ],
+      "fr-CA": [
+        "Contrôlez la lecture"
+      ],
+      "de": [
+        "Wiedergabe steuern"
+      ],
+      "it": [
+        "Controlla la riproduzione"
+      ],
+      "es": [
+        "Controla la reproducción"
+      ],
+      "es-419": [
+        "Controla la reproducción"
+      ],
+      "pt-PT": [
+        "Controle a reprodução"
+      ],
+      "pt-BR": [
+        "Controle a reprodução"
+      ],
+      "vi": [
+        "Điều khiển phát lại"
+      ],
+      "zh-Hans": [
+        "控制播放"
+      ]
+    },
+    "watch_apps": {
+      "en": [
+        "Open any app"
+      ],
+      "ar": [
+        "افتح أي تطبيق"
+      ],
+      "fr": [
+        "Ouvrez n’importe quelle app"
+      ],
+      "fr-CA": [
+        "Ouvrez n’importe quelle app"
+      ],
+      "de": [
+        "Jede App öffnen"
+      ],
+      "it": [
+        "Apri qualsiasi app"
+      ],
+      "es": [
+        "Abre cualquier app"
+      ],
+      "es-419": [
+        "Abre cualquier app"
+      ],
+      "pt-PT": [
+        "Abra qualquer app"
+      ],
+      "pt-BR": [
+        "Abra qualquer app"
+      ],
+      "vi": [
+        "Mở mọi ứng dụng"
+      ],
+      "zh-Hans": [
+        "打开任意应用"
+      ]
+    },
+    "watch_devices": {
+      "en": [
+        "Switch TVs"
+      ],
+      "ar": [
+        "بدّل بين أجهزة التلفاز"
+      ],
+      "fr": [
+        "Changez de téléviseur"
+      ],
+      "fr-CA": [
+        "Changez de télé"
+      ],
+      "de": [
+        "Fernseher wechseln"
+      ],
+      "it": [
+        "Cambia TV"
+      ],
+      "es": [
+        "Cambia de televisor"
+      ],
+      "es-419": [
+        "Cambia de TV"
+      ],
+      "pt-PT": [
+        "Mude de TV"
+      ],
+      "pt-BR": [
+        "Troque de TV"
+      ],
+      "vi": [
+        "Chuyển TV"
+      ],
+      "zh-Hans": [
+        "切换电视"
+      ]
+    }
+  }
+}

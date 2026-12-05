@@ -181,7 +181,7 @@ class AppStoreConnect:
     async def get_upcoming_app_store_versions(
         self, app_id: str
     ) -> list["AppStoreVersion"]:
-        url = f"{BASE_API}/v1/apps/{app_id}/appStoreVersions?filter[appStoreState]=PREPARE_FOR_SUBMISSION&include=appStoreVersionLocalizations&fields[apps]=&fields[appStoreVersionLocalizations]=locale&limit[appStoreVersionLocalizations]=50"
+        url = f"{BASE_API}/v1/apps/{app_id}/appStoreVersions?filter[appStoreState]=PREPARE_FOR_SUBMISSION,DEVELOPER_REJECTED,REJECTED,METADATA_REJECTED&include=appStoreVersionLocalizations&fields[apps]=&fields[appStoreVersionLocalizations]=locale&limit[appStoreVersionLocalizations]=50"
         data = await self._api_call(url, method=HttpMethod.GET)
 
         # Map localization ID to its attributes for easy lookup
@@ -600,7 +600,7 @@ class LocalizedMetadata:
 # `_get_*_screenshots` from returning stale files when the pipeline has
 # moved on (e.g. switching macOS from xcresult-recovery to direct app
 # launch, or adding new visionOS Keyboard/Settings states).
-SCREENSHOT_SCHEMA_VERSION = "2026-05-28-v6-tart"
+SCREENSHOT_SCHEMA_VERSION = "2026-12-05-v7-touchpad-voice-headphones"
 
 
 def _ensure_cache_schema(cache_root: str) -> None:
@@ -771,6 +771,48 @@ def _recover_pngs_from_xcresult_data(
     return len(pngs)
 
 
+def _export_attachments_via_xcresulttool(
+    xcresult_path: str, export_path: str, device_name: str
+) -> int:
+    """Copy screenshot attachments out of an xcresult with `xcresulttool`.
+
+    xcparse cannot read Xcode 27 result bundles. Each attachment's
+    `suggestedHumanReadableName` already has the `{locale}{index}{name}_0_{UUID}`
+    form `_collect_locale_screenshots` matches. Returns the number copied.
+    """
+    with tempfile.TemporaryDirectory() as tmp:
+        proc = subprocess.run(
+            [
+                "xcrun",
+                "xcresulttool",
+                "export",
+                "attachments",
+                "--path",
+                xcresult_path,
+                "--output-path",
+                tmp,
+            ],
+            capture_output=True,
+        )
+        manifest_path = os.path.join(tmp, "manifest.json")
+        if proc.returncode != 0 or not os.path.isfile(manifest_path):
+            return 0
+        with open(manifest_path) as f:
+            manifest = json.load(f)
+        out_dir = os.path.join(export_path, device_name)
+        os.makedirs(out_dir, exist_ok=True)
+        copied = 0
+        for test in manifest:
+            for attachment in test.get("attachments", []):
+                name = attachment.get("suggestedHumanReadableName", "")
+                src = os.path.join(tmp, attachment.get("exportedFileName", ""))
+                if not name.lower().endswith(".png") or not os.path.isfile(src):
+                    continue
+                shutil.copyfile(src, os.path.join(out_dir, name))
+                copied += 1
+        return copied
+
+
 def _rotate_simulator_via_menu(orientation: str) -> bool:
     """Click Simulator.app's Device → Orientation → <orientation> menu via
     osascript to rotate the booted device. Unlike Cmd+→ which only flips
@@ -924,6 +966,18 @@ def _capture_ipad_landscape_via_simctl(
     """
     import uuid as _uuid
 
+    # Xcode 27 replaced Simulator.app with Device Hub, which has no scriptable
+    # Orientation menu. Bail out before `simctl shutdown all` below stops
+    # every other booted simulator for nothing.
+    simulator_app = subprocess.run(
+        ["mdfind", "kMDItemCFBundleIdentifier == 'com.apple.iphonesimulator'"],
+        capture_output=True,
+        text=True,
+    )
+    if not simulator_app.stdout.strip():
+        print(f"  Skipping iPad landscape for {locale_id}: Simulator.app is not installed")
+        return False
+
     udid = _resolve_device_udid_by_name(device_name)
     if udid is None:
         print(
@@ -997,6 +1051,8 @@ def _capture_ipad_landscape_via_simctl(
                 "-DataTesting",
                 "-DataLoadTestingData",
                 "-ScreenshotTesting",
+                "-touchPadEnabled",
+                "NO",
             ],
             capture_output=True,
         )
@@ -1028,7 +1084,7 @@ def _capture_ipad_landscape_via_simctl(
         # stable frame produced under ar-SA.
         import hashlib as _hashlib
 
-        fn = f"{locale_id}3LandscapePrimary_0_{_uuid.uuid4().hex.upper()}.png"
+        fn = f"{locale_id}8LandscapePrimary_0_{_uuid.uuid4().hex.upper()}.png"
         out_path = os.path.join(landscape_subdir, fn)
         prev_hash = None
         stable_count = 0
@@ -1525,46 +1581,23 @@ class MetadataManager:
         # visionOS camera back so the floating dictation/keyboard pill is
         # inside the captured 3840×2160 framebuffer instead of below it.
         # State indices match the iOS test convention so the existing
-        # _collect_locale_screenshots helper sorts them consistently
-        # (Primary first, then KeyboardOpen, then Settings, then ScreenScanning).
+        # _collect_locale_screenshots helper sorts them consistently.
         # The visionOS app honors -OpenKeyboard / -OpenSettings to pre-set
         # the corresponding view state on launch (see RemoteRoot.swift +
         # RemoteView.swift), so simctl can capture each state without needing
         # to drive UI taps (XCTest's screenshots return 1x1 placeholders on
         # the visionOS sim).
+        demo_args = ["-DataLoadTestingData", "-ScreenshotTesting", "-DataTesting"]
+        # KeyboardOpen runs last because its camera move persists in the sim.
+        # The first relaunch after the warm-up holds the placeholder window
+        # for 20s or more.
         states = [
-            (4, "ScreenScanning", ["-DataTesting"], 6, None),
-            (
-                1,
-                "Primary",
-                ["-DataLoadTestingData", "-ScreenshotTesting", "-DataTesting"],
-                8,
-                None,
-            ),
-            (
-                5,
-                "KeyboardOpen",
-                [
-                    "-DataLoadTestingData",
-                    "-ScreenshotTesting",
-                    "-DataTesting",
-                    "-OpenKeyboard",
-                ],
-                8,
-                "vision_keyboard_camera",
-            ),
-            (
-                7,
-                "Settings",
-                [
-                    "-DataLoadTestingData",
-                    "-ScreenshotTesting",
-                    "-DataTesting",
-                    "-OpenSettings",
-                ],
-                8,
-                None,
-            ),
+            (1, "Primary", demo_args, 30, None),
+            (3, "VoiceSearch", [*demo_args, "-VoiceCommandPreview", "listening"], 10, None),
+            (4, "Headphones", [*demo_args, "-HeadphonesModePreview", "YES"], 8, None),
+            (7, "Settings", [*demo_args, "-OpenSettings"], 8, None),
+            (9, "ScreenScanning", ["-DataTesting"], 6, None),
+            (5, "KeyboardOpen", [*demo_args, "-OpenKeyboard"], 8, "vision_keyboard_camera"),
         ]
 
         # Boot sim if not already.
@@ -1588,6 +1621,14 @@ class MetadataManager:
                 f"simctl install failed: {install_proc.stderr.decode('utf-8', errors='replace')}"
             )
             return None
+
+        # The first launch after an install or boot spends 20s or more on the
+        # placeholder window, so warm the app up before the timed states.
+        subprocess.run(
+            ["xcrun", "simctl", "launch", "booted", bundle_id, *common_args, *demo_args],
+            capture_output=True,
+        )
+        time.sleep(30)
 
         captured_any = False
         for state_index, state_name, extra_args, settle, post_action in states:
@@ -1672,6 +1713,17 @@ class MetadataManager:
         and the screenshot is taken anyway. Requires Accessibility permission
         for the process driving osascript.
         """
+        # Without Simulator.app (Xcode 27 ships Device Hub) `tell application
+        # "Simulator"` raises a "Where is Simulator?" dialog and blocks.
+        simulator_app = subprocess.run(
+            ["mdfind", "kMDItemCFBundleIdentifier == 'com.apple.iphonesimulator'"],
+            capture_output=True,
+            text=True,
+        )
+        if not simulator_app.stdout.strip():
+            print("  Skipping visionOS camera move: Simulator.app is not installed")
+            return
+
         toggle_script = (
             'tell application "Simulator" to activate\n'
             "delay 0.4\n"
@@ -1717,6 +1769,60 @@ class MetadataManager:
                 "  Warning: visionOS camera reposition failed: "
                 f"{camera.stderr.decode('utf-8', errors='replace').strip()}"
             )
+
+    def _get_mac_screenshots_on_host(
+        self, device_name: str, locale_id: str
+    ) -> str | None:
+        """Capture Roam's own windows on this Mac (see
+        scripts/mac_host_screenshots.py). Set ROAM_MAC_SCREENSHOTS_TART=1 to
+        capture the whole desktop of a Tart VM instead."""
+        import uuid as _uuid
+
+        from mac_host_screenshots import capture_menubar, capture_state
+
+        export_dir = os.path.join(
+            tempfile.gettempdir(), "auto-screenshots", device_name, f"{locale_id}.export"
+        )
+        device_subdir = os.path.join(export_dir, "Mac")
+        if os.path.isdir(device_subdir) and any(
+            f.lower().endswith(".png") for f in os.listdir(device_subdir)
+        ):
+            print(f"Reusing cached macOS screenshots for {locale_id} ({device_subdir})")
+            return export_dir
+        os.makedirs(device_subdir, exist_ok=True)
+
+        demo = ["-DataLoadTestingData", "-ScreenshotTesting", "-DataTesting"]
+        # Valued arguments go before the bare flags. A bare flag takes the
+        # next argument as its value, and a value left stranded is opened as
+        # a document, so the main window never appears.
+        # (order, attachment name, launch args, windows, settle seconds)
+        states = [
+            (1, "Primary", demo, ["main"], 6.0),
+            (2, "KeyboardTyping", ["-OpenKeyboardShortcuts", *demo], ["main", "shortcuts"], 6.0),
+            (3, "VoiceSearch", ["-VoiceCommandPreview", "listening", *demo], ["main"], 6.0),
+            (4, "Headphones", ["-HeadphonesModePreview", "YES", *demo], ["main"], 6.0),
+            # Waits for a click on the real menu bar item, see capture_menubar.
+            (6, "MenuBarExtra", demo, ["menubar"], 0.0),
+            (7, "Settings", ["-OpenSettings", *demo], ["settings"], 6.0),
+            (8, "ScreenScanning", ["-DataTesting"], ["main"], 6.0),
+        ]
+
+        captured_any = False
+        for order, name, launch_args, kinds, settle in states:
+            fn = f"{locale_id}{order}{name}_0_{_uuid.uuid4().hex.upper()}.png"
+            dst = os.path.join(device_subdir, fn)
+            try:
+                if kinds == ["menubar"]:
+                    ok = capture_menubar(launch_args, dst, locale_id)
+                else:
+                    ok = capture_state(launch_args, kinds, dst, locale_id, settle)
+            except Exception as e:
+                print(f"  Warning: capture failed for {locale_id} {name}: {e}")
+                continue
+            if ok:
+                captured_any = True
+                print(f"  Captured macOS {name} for {locale_id} ({fn})")
+        return export_dir if captured_any else None
 
     def _get_mac_screenshots_via_tart(
         self, device_name: str, locale_id: str
@@ -1765,19 +1871,13 @@ class MetadataManager:
         # (state_index, attachment_name, extra_launch_args, settle_seconds,
         #  capture_kind). capture_kind is "full" for whole-display captures
         # and "menubar" for the cropped menu-bar capture.
+        demo = ["-DataLoadTestingData", "-ScreenshotTesting", "-DataTesting"]
         states = [
-            (4, "ScreenScanning", ["-DataTesting"], 8.0, "full"),
-            (
-                1,
-                "Primary",
-                [
-                    "-DataLoadTestingData",
-                    "-ScreenshotTesting",
-                    "-DataTesting",
-                ],
-                9.0,
-                "full",
-            ),
+            (8, "ScreenScanning", ["-DataTesting"], 8.0, "full"),
+            (1, "Primary", demo, 9.0, "full"),
+            (2, "KeyboardTyping", ["-OpenKeyboardShortcuts", *demo], 9.0, "full"),
+            (3, "VoiceSearch", ["-VoiceCommandPreview", "listening", *demo], 9.0, "full"),
+            (4, "Headphones", ["-HeadphonesModePreview", "YES", *demo], 9.0, "full"),
             (
                 7,
                 "Settings",
@@ -1846,9 +1946,24 @@ class MetadataManager:
             # frame that isn't centered; an AX resize gives a consistent,
             # attractive presentation. Skip for Settings (its sheet sizes
             # itself) and MenuBarExtra (no main window in play).
-            if state_name in ("ScreenScanning", "Primary"):
-                disp_w, disp_h = vm.display
-                win_w, win_h = 1440, 900
+            disp_w, disp_h = vm.display
+            win_w, win_h = 1440, 900
+            if state_name == "KeyboardTyping":
+                # The remote and the shortcuts panel side by side.
+                panel_w = 620
+                gap = 40
+                left = (disp_w - win_w - gap - panel_w) // 2
+                top = (disp_h - win_h) // 2
+                vm.resize_roam_window(x=left, y=top, width=win_w, height=win_h, title="Roam")
+                vm.resize_roam_window(
+                    x=left + win_w + gap,
+                    y=top,
+                    width=panel_w,
+                    height=win_h,
+                    title="Keyboard Shortcuts",
+                )
+                time.sleep(1.0)
+            elif state_name not in ("Settings", "MenuBarExtra"):
                 vm.resize_roam_window(
                     x=(disp_w - win_w) // 2,
                     y=(disp_h - win_h) // 2,
@@ -1926,7 +2041,9 @@ class MetadataManager:
         # we `screencapture` the whole display (full-screen states) or
         # the menu-bar region (MenuBarExtra state) over SSH.
         if device_name == "Mac" or "MacBook" in device_name:
-            return self._get_mac_screenshots_via_tart(device_name, locale_id)
+            if os.environ.get("ROAM_MAC_SCREENSHOTS_TART") == "1":
+                return self._get_mac_screenshots_via_tart(device_name, locale_id)
+            return self._get_mac_screenshots_on_host(device_name, locale_id)
 
         # simctl cannot fold the Duo, so its two displays are captured in
         # separate passes by scripts/duo_screenshots.py ahead of this run.
@@ -2017,6 +2134,69 @@ class MetadataManager:
             "-only-testing",
             f"{test_scheme}/{test_class}/testCaptureScreenshots",
         ]
+
+        # A parallel run tests on a throwaway clone, which would not carry
+        # the status bar override set here.
+        sim_udid = None
+        if "Simulator" in destination:
+            sim_udid = _resolve_device_udid_by_name(device_name)
+        if sim_udid:
+            command += ["-parallel-testing-enabled", "NO"]
+            subprocess.run(["xcrun", "simctl", "boot", sim_udid], capture_output=True)
+            subprocess.run(
+                ["xcrun", "simctl", "bootstatus", sim_udid, "-b"],
+                capture_output=True,
+                timeout=300,
+            )
+            subprocess.run(
+                ["xcrun", "simctl", "ui", sim_udid, "appearance", "dark"],
+                capture_output=True,
+            )
+            status_bar = ["--time", "9:41"]
+            if "Watch" not in device_name:
+                status_bar += [
+                    "--dataNetwork",
+                    "wifi",
+                    "--wifiMode",
+                    "active",
+                    "--wifiBars",
+                    "3",
+                    "--cellularMode",
+                    "active",
+                    "--cellularBars",
+                    "4",
+                    "--batteryState",
+                    "charged",
+                    "--batteryLevel",
+                    "100",
+                ]
+            subprocess.run(
+                ["xcrun", "simctl", "status_bar", sim_udid, "override", *status_bar],
+                capture_output=True,
+            )
+            # A fresh simulator covers the first keyboard with the
+            # slide-to-type introduction. The keyboard reads the flag from
+            # com.apple.keyboard.preferences.
+            for domain, key in (
+                ("com.apple.keyboard.preferences", "DidShowContinuousPathIntroduction"),
+                ("com.apple.Preferences", "DidShowContinuousPathIntroduction"),
+                ("com.apple.Preferences", "KeyboardDidShowProductivityTutorial"),
+            ):
+                subprocess.run(
+                    [
+                        "xcrun",
+                        "simctl",
+                        "spawn",
+                        sim_udid,
+                        "defaults",
+                        "write",
+                        domain,
+                        key,
+                        "-bool",
+                        "YES",
+                    ],
+                    capture_output=True,
+                )
 
         print(f"Running UI tests for {device_name} in {locale_id}...")
         # xcodebuild on macOS reliably hangs after a successful test run
@@ -2126,6 +2306,12 @@ class MetadataManager:
                     if fn.lower().endswith((".png", ".jpg", ".jpeg")):
                         return True
             return False
+
+        if not _export_has_pngs(screenshots_dir_export) and "Mac" not in device_name:
+            exported = _export_attachments_via_xcresulttool(
+                screenshots_dir, screenshots_dir_export, device_name
+            )
+            print(f"  xcparse produced no PNGs; xcresulttool exported {exported}")
 
         if not _export_has_pngs(screenshots_dir_export):
             print(
@@ -2369,6 +2555,15 @@ async def main():
         action="store_true",
         default=False,
     )
+    parser.add_argument(
+        "--no-frame",
+        help=(
+            "Upload the raw captures instead of the captioned versions "
+            "frame_screenshots.py renders from them."
+        ),
+        action="store_true",
+        default=False,
+    )
     args = parser.parse_args()
     only_locales: set[str] | None = None
     if args.only_locales:
@@ -2527,8 +2722,22 @@ async def main():
                         print(f"    Screenshot path not found: {export.path}")
                         continue
 
+                    source_dir = export.path
+                    from frame_screenshots import CANVASES, frame_export
+
+                    if not args.no_frame and export.size in CANVASES:
+                        try:
+                            source_dir = frame_export(export.path, locale_id, export.size)
+                        except Exception as e:
+                            print(f"    Framing {export.size} failed, skipping: {e}")
+                            continue
+                        if source_dir is None:
+                            print(f"    No captures to frame for {export.size}, skipping")
+                            continue
+                        print(f"    Framed {export.size} screenshots in {source_dir}")
+
                     candidates = _collect_locale_screenshots(
-                        export.path, locale_id, max_count=max_screenshots_per_set * 2
+                        source_dir, locale_id, max_count=max_screenshots_per_set * 2
                     )
                     valid_paths: list[str] = []
                     for path in candidates:

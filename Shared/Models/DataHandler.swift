@@ -148,6 +148,17 @@ actor RoamDataHandler {
 
     @MainActor
     private static func getForShared() -> Self {
+        #if DEBUG && os(macOS)
+            // A Debug build on a developer Mac can reach the real app group
+            // database, and loading test data clears it first.
+            if usingTestingData() || loadTestingData(), let database = try? RoamDatabase.openVolatile() {
+                return self.init(
+                    database: database,
+                    persistentDatabaseURL: nil,
+                    persistentLockURL: nil,
+                    legacyRootPath: nil)
+            }
+        #endif
         let containerURL = roamAppGroupContainerURL()
         guard let containerURL else {
             Log.backend.error("Failed to get app group container URL")

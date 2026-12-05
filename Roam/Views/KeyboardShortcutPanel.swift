@@ -810,10 +810,12 @@ struct KeyboardShortcutPanel: View {
     var body: some View {
         Form {
 #if os(macOS)
-            TipView(GlobalKeyboardShortcutTip(), action: { _ in
-                openURL(URL(string: "shortcuts://create-shortcut")!)
-            })
-            .customAccentColorTint()
+            if !inScreenshotTestingContext() {
+                TipView(GlobalKeyboardShortcutTip(), action: { _ in
+                    openURL(URL(string: "shortcuts://create-shortcut")!)
+                })
+                .customAccentColorTint()
+            }
 #endif
             headerRow
             ForEach(shortcuts, id: \.id) { shortcut in

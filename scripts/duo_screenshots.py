@@ -48,20 +48,26 @@ NO_PASTE_OFFER = ["-disablePastedUrlSuggestions", "YES"]
 # -ScreenshotTesting alone. There is no ScreenScanning shot: a Duo launch is
 # slow enough that discovery finds whatever real TVs share the Mac's network
 # before the first frame.
+D_PAD = ["-touchPadEnabled", "NO", *NO_PASTE_OFFER]
+TOUCH_PAD = ["-touchPadEnabled", "YES", "-touchPadCoachShown", "YES", *NO_PASTE_OFFER]
+
 STATES = [
     (0, "Seed", ["-DataTesting", "-DataLoadTestingData", "-ScreenshotTesting"], False),
-    (1, "Primary", ["-ScreenshotTesting", *NO_PASTE_OFFER], True),
-    (5, "KeyboardOpen", ["-ScreenshotTesting", "-OpenKeyboard", *NO_PASTE_OFFER], True),
-    (7, "Settings", ["-ScreenshotTesting", "-OpenSettings"], True),
+    (1, "Primary", ["-ScreenshotTesting", *D_PAD], True),
+    (2, "TouchPad", ["-ScreenshotTesting", *TOUCH_PAD], True),
+    (3, "VoiceSearch", ["-ScreenshotTesting", "-VoiceCommandPreview", "listening", *TOUCH_PAD], True),
+    (4, "Headphones", ["-ScreenshotTesting", "-HeadphonesModePreview", "YES", *D_PAD], True),
+    (5, "KeyboardOpen", ["-ScreenshotTesting", "-OpenKeyboard", *D_PAD], True),
+    (7, "Settings", ["-ScreenshotTesting", "-OpenSettings", *D_PAD], True),
 ]
 
 # Launches on the Duo simulator take anywhere from a few seconds to a minute
 # before the first frame, so wait for content and then let animations settle.
 FIRST_FRAME_TIMEOUT = 150
-SETTLE_SECONDS = 6
+SETTLE_SECONDS = 10
 
 
-def simctl(*args: str, check: bool = True, timeout: float = 60) -> str:
+def simctl(*args: str, check: bool = True, timeout: float = 180) -> str:
     proc = subprocess.run(
         ["xcrun", "simctl", *args], capture_output=True, text=True, timeout=timeout
     )
@@ -183,6 +189,11 @@ def prepare_device(udid: str, app_path: str) -> None:
         "status_bar", udid, "override", "--time", "9:41", "--batteryState", "charged",
         "--batteryLevel", "100", "--wifiBars", "3", "--cellularBars", "4",
     )
+    # The first slide-to-type keyboard otherwise opens under its introduction.
+    simctl(
+        "spawn", udid, "defaults", "write", "com.apple.keyboard.preferences",
+        "DidShowContinuousPathIntroduction", "-bool", "YES",
+    )
     simctl("install", udid, app_path, timeout=300)
 
 
@@ -200,7 +211,7 @@ def capture_locale(udid: str, display: str, display_id: str, locale: str) -> int
         for index, name, args, keep in STATES:
             simctl("terminate", udid, BUNDLE_ID, check=False)
             time.sleep(1)
-            simctl("launch", udid, BUNDLE_ID, *locale_args, *args)
+            simctl("launch", udid, BUNDLE_ID, *locale_args, *args, timeout=FIRST_FRAME_TIMEOUT)
             wait_for_content(udid, display_id, scratch)
             if not keep:
                 continue
@@ -253,7 +264,7 @@ def main() -> None:
 
     # The inactive display stays black, which is how a wrong posture shows.
     with tempfile.TemporaryDirectory() as scratch:
-        simctl("launch", udid, BUNDLE_ID, "-DataTesting", *NO_PASTE_OFFER)
+        simctl("launch", udid, BUNDLE_ID, "-DataTesting", *NO_PASTE_OFFER, timeout=FIRST_FRAME_TIMEOUT)
         wait_for_content(udid, display_id, scratch)
         probe = os.path.join(scratch, "posture.png")
         screenshot(udid, display_id, probe)

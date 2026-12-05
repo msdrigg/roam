@@ -96,177 +96,100 @@ final class RoamUITestsScreenshotTests: XCTestCase {
 
     // MARK: - iPhone
 
+    private static let demoArgs = ["-DataTesting", "-DataLoadTestingData", "-ScreenshotTesting"]
+    private static let dPadArgs = ["-touchPadEnabled", "NO"]
+    private static let touchPadArgs = ["-touchPadEnabled", "YES", "-touchPadCoachShown", "YES"]
+    private static let voiceArgs = ["-VoiceCommandPreview", "listening"]
+    private static let headphonesArgs = ["-HeadphonesModePreview", "YES"]
+
+    /// Relaunches the app with `args`, waits `settle` seconds and attaches a
+    /// screenshot named `<locale>/<order>/<name>`.
+    @MainActor
+    private func capture(
+        _ order: Int, _ name: String, locale: Locale, args: [String], settle: Double,
+        fullScreen: Bool = false
+    ) async throws {
+        let app = XCUIApplication()
+        appendLocaleArgs(app, locale: locale)
+        app.launchArguments += args
+        app.launch()
+        try await Task.sleep(nanoseconds: UInt64(settle * 1_000_000_000))
+        let shot = fullScreen ? XCUIScreen.main.screenshot() : app.screenshot()
+        addScreenshot(shot, name: "\(locale.identifier)/\(order)/\(name)")
+        app.terminate()
+    }
+
     @MainActor
     private func captureIPhoneScreenshots(locale: Locale) async throws {
-        // 1. Empty-state ScreenScanning capture (no loaded test data).
-        let scanningApp = XCUIApplication()
-        appendLocaleArgs(scanningApp, locale: locale)
-        scanningApp.launchArguments += ["-DataTesting"]
-        scanningApp.launch()
-        try await Task.sleep(nanoseconds: 1_500_000_000)
-        addScreenshot(scanningApp.screenshot(), name: "\(locale.identifier)/4/ScreenScanning")
-        scanningApp.terminate()
-
-        // 2. Primary (detail pager auto-opens to first device). The settle
-        //    covers: blocking data load → PhoneHomeView appear → 150ms
-        //    auto-push delay → .zoom push animation → PhoneDetailPage's
-        //    DeviceLoader populating the per-page device. On a cold
-        //    first launch the chain takes ~5s; shorter waits leave
-        //    selectedDevice nil and render the remote in its disabled
-        //    (grey) state with no device-name header.
+        // On a cold launch the data load, the auto-push into the detail pager
+        // and the per-page device load take about 5s. A shorter wait renders
+        // the remote disabled (grey) with no device header.
         let primaryApp = XCUIApplication()
         appendLocaleArgs(primaryApp, locale: locale)
-        primaryApp.launchArguments += ["-DataTesting", "-DataLoadTestingData", "-ScreenshotTesting"]
+        primaryApp.launchArguments += Self.demoArgs + Self.dPadArgs
         primaryApp.launch()
         try await Task.sleep(nanoseconds: 7_000_000_000)
         addScreenshot(primaryApp.screenshot(), name: "\(locale.identifier)/1/Primary")
 
-        // 3. Tap "All devices" button to navigate back to the home grid.
-        //    The `.zoom` navigation pop animation takes ~0.4s; wait
-        //    2.5s past the tap so the home grid has fully settled and we
-        //    don't capture a half-zoomed device card.
+        // The control reads a zero-distance drag, which an XCUI tap can end
+        // before SwiftUI sees it, so retry until the pager is gone.
         let allDevicesButton = primaryApp.buttons["AllDevicesButton"]
-        if allDevicesButton.waitForExistence(timeout: 5) && allDevicesButton.isHittable {
-            allDevicesButton.tap()
-            try await Task.sleep(nanoseconds: 2_500_000_000)
-            addScreenshot(
-                primaryApp.screenshot(), name: "\(locale.identifier)/2/Home"
-            )
-        } else {
-            print("AllDevicesButton not hittable - skipping Home capture")
+        var attempts = 0
+        while attempts < 4, allDevicesButton.waitForExistence(timeout: 3), allDevicesButton.isHittable {
+            attempts += 1
+            allDevicesButton.press(forDuration: 0.2)
+            try await Task.sleep(nanoseconds: 1_500_000_000)
         }
-
+        if allDevicesButton.exists && allDevicesButton.isHittable {
+            print("AllDevicesButton did not open the device list - skipping Home capture")
+        } else {
+            try await Task.sleep(nanoseconds: 1_500_000_000)
+            addScreenshot(primaryApp.screenshot(), name: "\(locale.identifier)/6/Home")
+        }
         primaryApp.terminate()
 
-        // 4. Settings - relaunch with -OpenSettings so RemoteRoot's
-        //    `applyLaunchSettingsIfRequested` pushes the Settings sheet on
-        //    first appear. Driving the bottom-bar SettingsButton via XCUI
-        //    was unreliable on the 6.5" iPhone 11 sim (the chain of
-        //    Primary → AllDevicesButton → SettingsButton occasionally lost
-        //    the sheet behind animations) - the launch arg always works.
-        let settingsApp = XCUIApplication()
-        appendLocaleArgs(settingsApp, locale: locale)
-        settingsApp.launchArguments += [
-            "-DataTesting", "-DataLoadTestingData", "-ScreenshotTesting",
-            "-OpenSettings",
-        ]
-        settingsApp.launch()
-        try await Task.sleep(nanoseconds: 3_000_000_000)
-        addScreenshot(
-            settingsApp.screenshot(), name: "\(locale.identifier)/7/Settings"
-        )
-        settingsApp.terminate()
+        try await capture(2, "TouchPad", locale: locale, args: Self.demoArgs + Self.touchPadArgs, settle: 7)
+        try await capture(
+            3, "VoiceSearch", locale: locale, args: Self.demoArgs + Self.touchPadArgs + Self.voiceArgs, settle: 8)
+        try await capture(
+            4, "Headphones", locale: locale, args: Self.demoArgs + Self.dPadArgs + Self.headphonesArgs, settle: 7)
+        // The launch arg is more reliable than tapping the keyboard button
+        // under non-en locales. `app.screenshot()` leaves out the system
+        // keyboard's window, so this one captures the whole screen.
+        try await capture(
+            5, "KeyboardOpen", locale: locale, args: Self.demoArgs + Self.dPadArgs + ["-OpenKeyboard"], settle: 5,
+            fullScreen: true)
+        try await capture(
+            7, "Settings", locale: locale, args: Self.demoArgs + Self.dPadArgs + ["-OpenSettings"], settle: 3)
 
-        // 5. Keyboard open - relaunch with -OpenKeyboard so the
-        //    PhoneDeviceDetailPager auto-shows the keyboard entry text
-        //    field from first appear (and the system software keyboard
-        //    follows because the TextField becomes first responder).
-        //    Driving the toolbar/floating keyboard button via XCUI is
-        //    brittle under non-en locales - the launch arg is reliable.
-        let keyboardApp = XCUIApplication()
-        appendLocaleArgs(keyboardApp, locale: locale)
-        keyboardApp.launchArguments += [
-            "-DataTesting", "-DataLoadTestingData", "-ScreenshotTesting",
-            "-OpenKeyboard",
-        ]
-        keyboardApp.launch()
-        try await Task.sleep(nanoseconds: 4_000_000_000)
-        addScreenshot(
-            keyboardApp.screenshot(), name: "\(locale.identifier)/5/KeyboardOpen"
-        )
-        keyboardApp.terminate()
-
-        // 6. Landscape primary - relaunch with -ForceLandscapeLeft so the
-        //    app drives the rotation via UIWindowScene.requestGeometryUpdate
-        //    (XCUIDevice.shared.orientation is a no-op on Xcode 26 sims).
-        //    Capture via XCUIScreen.main.screenshot() which writes the
-        //    device-native framebuffer (always portrait pixel dims). The
-        //    Python orchestrator post-rotates the PNG 90° CW to satisfy
-        //    App Store Connect's landscape dim requirement.
-        //
-        //    `simctl io booted screenshot` was tried as a "real landscape"
-        //    capture, but the device framebuffer stays portrait regardless
-        //    of how the Simulator window is rotated - the rotation only
-        //    affects the host window's visual presentation, not the
-        //    captured pixels.
-        let landscapeApp = XCUIApplication()
-        appendLocaleArgs(landscapeApp, locale: locale)
-        landscapeApp.launchArguments += [
-            "-DataTesting", "-DataLoadTestingData", "-ScreenshotTesting",
-            "-ForceLandscapeLeft",
-        ]
-        landscapeApp.launch()
-        try await Task.sleep(nanoseconds: 5_000_000_000)
-        addScreenshot(
-            XCUIScreen.main.screenshot(),
-            name: "\(locale.identifier)/3/LandscapePrimary"
-        )
-        landscapeApp.terminate()
+        // XCUIDevice.shared.orientation is a no-op on these sims, so the app
+        // rotates itself. XCUIScreen returns the portrait framebuffer and
+        // sync-metadata.py rotates the PNG afterwards.
+        try await capture(
+            8, "LandscapePrimary", locale: locale, args: Self.demoArgs + Self.dPadArgs + ["-ForceLandscapeLeft"],
+            settle: 5, fullScreen: true)
+        try await capture(9, "ScreenScanning", locale: locale, args: ["-DataTesting"], settle: 1.5)
     }
 
     // MARK: - iPad
 
     @MainActor
     private func captureIPadScreenshots(locale: Locale) async throws {
-        // 1. ScreenScanning - empty sidebar + scanning state.
-        let scanningApp = XCUIApplication()
-        appendLocaleArgs(scanningApp, locale: locale)
-        scanningApp.launchArguments += ["-DataTesting"]
-        scanningApp.launch()
-        try await Task.sleep(nanoseconds: 1_500_000_000)
-        addScreenshot(
-            scanningApp.screenshot(), name: "\(locale.identifier)/4/ScreenScanning"
-        )
-        scanningApp.terminate()
-
-        // 2. Primary remote with sidebar populated.
-        let primaryApp = XCUIApplication()
-        appendLocaleArgs(primaryApp, locale: locale)
-        primaryApp.launchArguments += ["-DataTesting", "-DataLoadTestingData", "-ScreenshotTesting"]
-        primaryApp.launch()
-        try await Task.sleep(nanoseconds: 3_000_000_000)
-        addScreenshot(primaryApp.screenshot(), name: "\(locale.identifier)/1/Primary")
-        primaryApp.terminate()
-
-        // 3. Keyboard open - relaunch with -OpenKeyboard so the keyboard
-        //    overlay is up from first appear. Driving via the toolbar
-        //    button is flaky on the iPad sim under non-en locales.
-        let keyboardApp = XCUIApplication()
-        appendLocaleArgs(keyboardApp, locale: locale)
-        keyboardApp.launchArguments += [
-            "-DataTesting", "-DataLoadTestingData", "-ScreenshotTesting",
-            "-OpenKeyboard",
-        ]
-        keyboardApp.launch()
-        try await Task.sleep(nanoseconds: 4_000_000_000)
-        addScreenshot(keyboardApp.screenshot(), name: "\(locale.identifier)/5/KeyboardOpen")
-        keyboardApp.terminate()
-
-        // 4. Settings - relaunch with -OpenSettings to surface the
-        //    Settings sheet on appear.
-        let settingsApp = XCUIApplication()
-        appendLocaleArgs(settingsApp, locale: locale)
-        settingsApp.launchArguments += [
-            "-DataTesting", "-DataLoadTestingData", "-ScreenshotTesting",
-            "-OpenSettings",
-        ]
-        settingsApp.launch()
-        try await Task.sleep(nanoseconds: 2_500_000_000)
-        addScreenshot(settingsApp.screenshot(), name: "\(locale.identifier)/7/Settings")
-        settingsApp.terminate()
-
-        // 5. Landscape primary - captured by the Python orchestrator via
-        //    `simctl io booted screenshot` after rotating the booted sim
-        //    through Simulator.app's Device → Orientation → Landscape Left
-        //    menu (sent via osascript). On Xcode 26 iPad sims:
-        //      - XCUIDevice.shared.orientation is a no-op.
-        //      - requestGeometryUpdate(.landscapeLeft) returns success but
-        //        the iPad scene stays portrait because the iPad app isn't
-        //        UIRequiresFullScreen - orientation is system-controlled.
-        //      - A system-side menu rotation DOES change the scene, and
-        //        Roam's Info.plist supports all 4 orientations so it
-        //        responds with a real landscape layout.
-        //    Nothing to do from the test side.
+        try await capture(1, "Primary", locale: locale, args: Self.demoArgs + Self.dPadArgs, settle: 4)
+        try await capture(2, "TouchPad", locale: locale, args: Self.demoArgs + Self.touchPadArgs, settle: 4)
+        try await capture(
+            3, "VoiceSearch", locale: locale, args: Self.demoArgs + Self.touchPadArgs + Self.voiceArgs, settle: 6)
+        try await capture(
+            4, "Headphones", locale: locale, args: Self.demoArgs + Self.dPadArgs + Self.headphonesArgs, settle: 4)
+        try await capture(
+            5, "KeyboardOpen", locale: locale, args: Self.demoArgs + Self.dPadArgs + ["-OpenKeyboard"], settle: 5,
+            fullScreen: true)
+        try await capture(
+            7, "Settings", locale: locale, args: Self.demoArgs + Self.dPadArgs + ["-OpenSettings"], settle: 3)
+        // 8 LandscapePrimary is captured by sync-metadata.py, which rotates
+        // the sim through Simulator's menu. An iPad app that is not
+        // UIRequiresFullScreen cannot force its own orientation.
+        try await capture(9, "ScreenScanning", locale: locale, args: ["-DataTesting"], settle: 1.5)
     }
 
 #elseif os(visionOS)

@@ -75,6 +75,11 @@ struct RemoteView: View {
     private func applyMacLaunchSettingsIfRequested() {
         guard !didApplyMacLaunchSettings else { return }
         didApplyMacLaunchSettings = true
+        #if DEBUG
+        if CommandLine.arguments.contains("-OpenKeyboardShortcuts") {
+            openWindow(id: "keyboard-shortcuts")
+        }
+        #endif
         guard CommandLine.arguments.contains("-OpenSettings") else { return }
         openMacSettings()
     }
