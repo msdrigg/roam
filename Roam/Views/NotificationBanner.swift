@@ -96,6 +96,9 @@ struct NotificationBanner: View {
     let onClick: (() -> Void)?
 
     @AppStorageColor(UserDefaultKeys.customAccentColor) private var customAccentColor: Color = .accentColor
+    @State private var shownHeight: CGFloat = 0
+    @State private var fullHeight: CGFloat = 0
+    @State private var showsFullMessage = false
 
     init(
         message: String,
@@ -125,6 +128,27 @@ struct NotificationBanner: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+            } else if isTruncated {
+                Button {
+                    showsFullMessage = true
+                } label: {
+                    HStack(spacing: 8) {
+                        icon
+                        messageText
+                        Image(systemName: "chevron.forward")
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(.secondary)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(String(
+                    localized: "Shows the whole message",
+                    comment: "Accessibility hint on a banner whose text is cut off"
+                ))
+                .popover(isPresented: $showsFullMessage) {
+                    BannerFullMessage(message: message, systemImage: systemImage ?? level.systemImage, tint: tint)
+                }
             } else {
                 icon
                 messageText
@@ -144,9 +168,23 @@ struct NotificationBanner: View {
             .foregroundStyle(tint)
     }
 
+    private var isTruncated: Bool {
+        fullHeight > shownHeight + 1
+    }
+
+    /// Measures the text at its full height beside the clipped one, so a
+    /// message only becomes tappable when two lines cut it off.
     private var messageText: some View {
         Text(message)
             .truncationMode(.tail)
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) { shownHeight = $0 }
+            .background {
+                Text(message)
+                    .lineLimit(nil)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .hidden()
+                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { fullHeight = $0 }
+            }
     }
 
     private var tint: Color {
@@ -170,6 +208,36 @@ struct NotificationBanner: View {
             case .error: "exclamationmark.octagon.fill"
             }
         }
+    }
+}
+
+/// A banner's whole message, in a sheet sized to it on iPhone and a popover
+/// elsewhere.
+private struct BannerFullMessage: View {
+    let message: String
+    let systemImage: String
+    let tint: Color
+
+    @State private var height: CGFloat = 160
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: systemImage)
+                .foregroundStyle(tint)
+            Text(message)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .font(.body)
+        .padding(20)
+        .padding(.top, 8)
+        .frame(idealWidth: 360)
+        .onGeometryChange(for: CGFloat.self, of: \.size.height) { height = $0 }
+        #if os(iOS)
+            .presentationCompactAdaptation(.sheet)
+            .presentationDetents([.height(height)])
+            .presentationDragIndicator(.visible)
+        #endif
     }
 }
 
