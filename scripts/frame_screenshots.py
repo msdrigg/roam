@@ -209,7 +209,7 @@ def build_html(layout: Layout, caption: Caption, shot_path: str, size_key: str, 
         fonts = '"SF Pro Display", "Helvetica Neue", "PingFang SC", sans-serif'
         word_break = "keep-all"
     return f"""<!DOCTYPE html>
-<html lang="{lang}" dir="{'rtl' if rtl else 'ltr'}"><head><meta charset="utf-8"><style>
+<html lang="{lang}"><head><meta charset="utf-8"><style>
 html, body {{ margin: 0; width: {w}px; height: {h}px; overflow: hidden; }}
 body {{
   position: relative;
@@ -240,7 +240,7 @@ img {{
   box-shadow: 0 {shadow * 0.6}px {shadow * 2.2}px rgba(0, 0, 0, 0.6), 0 0 0 {border}px rgba(255, 255, 255, 0.12);
 }}
 </style></head><body>
-<div id="cap"><h1>{html.escape(caption.headline)}</h1>{sub_html}</div>
+<div id="cap" dir="{'rtl' if rtl else 'ltr'}"><h1>{html.escape(caption.headline)}</h1>{sub_html}</div>
 <img src="{shot_url}">
 <script>{FIT_SCRIPT}</script>
 </body></html>
