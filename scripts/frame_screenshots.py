@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Frame raw App Store captures as captioned marketing screenshots.
 
-Each capture is laid out in HTML (dark accent gradient, headline, subline,
+Each capture is laid out in HTML (violet gradient with a glow behind the device, headline, subline,
 the screenshot below it) and rendered at the exact App Store Connect size by
 headless Chrome. Captions and the per-device shot list live in
 `screenshot-captions.json` next to this file.
@@ -214,8 +214,8 @@ html, body {{ margin: 0; width: {w}px; height: {h}px; overflow: hidden; }}
 body {{
   position: relative;
   background:
-    radial-gradient(ellipse 85% 55% at 50% 0%, rgba(127, 84, 254, 0.34), rgba(127, 84, 254, 0) 72%),
-    linear-gradient(180deg, #1a1336 0%, #0e0b1f 52%, #08070f 100%);
+    radial-gradient(ellipse 75% 45% at 50% 70%, rgba(139, 98, 255, 0.75), rgba(139, 98, 255, 0) 75%),
+    linear-gradient(180deg, #2a1d5c 0%, #3a2780 55%, #4a32a3 100%);
   color: #fff;
   font-family: {fonts};
   -webkit-font-smoothing: antialiased;
@@ -232,7 +232,7 @@ h1 {{
 }}
 p {{
   margin: {gap}px 0 0; max-width: 100%; font-size: {sub_px}px; font-weight: 500;
-  line-height: {sub_lh}; color: #b7b0cf; text-wrap: balance;
+  line-height: {sub_lh}; color: #cdc2f2; text-wrap: balance;
 }}
 img {{
   position: absolute; left: {sx}px; top: {sy}px; width: {sw}px; height: {sh}px;
