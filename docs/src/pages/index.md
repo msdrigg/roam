@@ -59,7 +59,7 @@ Roam offers everything you want and nothing you don't
 -   Headphones mode/private listening
     -   Private listening plays TV audio through your device on supported Roku devices.
     -   Private listening is supported in Roam on Mac, iPad, iPhone, Apple Watch, VisionOS, and Apple TV, but it does not work on every Roku TV.
-    -   On Apple Watch it is off by default. Turn it on in the watch app's **Settings -> Headphones mode**, then use the headphones button. Listen on headphones paired with the watch, and keep the iPhone with Roam nearby. The button only shows for Rokus that support it. This is new, so reports of problems are welcome.
+    -   On Apple Watch it is off by default. Turn it on in the watch app's **Settings -> Headphones mode**, then use the headphones button. Listen on headphones paired with the watch, and keep the iPhone with Roam nearby. watchOS doesn't let the watch receive TV audio directly, so it only works while the watch is connected to the iPhone, which relays the audio. The button only shows for Rokus that support it. This is new, so reports of problems are welcome.
 
 ## Common Issues
 

@@ -23,6 +23,13 @@ struct WatchOSNote: View {
                     comment: "Description of watchOS discovery alternatives"
                 )
             }
+
+            Section("Headphones mode") {
+                Text(
+                    "WatchOS doesn't let the watch receive TV audio directly, so headphones mode only works while your watch is connected to your iPhone, which relays the audio.",
+                    comment: "WatchOS note explaining that watch headphones mode needs the iPhone connection"
+                )
+            }
         }
     }
 }

@@ -686,6 +686,89 @@
                 }
             }
         },
+        "WatchOS doesn't let the watch receive TV audio directly, so headphones mode only works while your watch is connected to your iPhone, which relays the audio.": {
+            "comment": "WatchOS note explaining that watch headphones mode needs the iPhone connection",
+            "localizations": {
+                "ar": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "لا يسمح WatchOS للساعة باستقبال صوت التلفزيون مباشرة، لذا يعمل وضع السماعات فقط عندما تكون ساعتك متصلة بجهاز iPhone الذي ينقل الصوت."
+                    }
+                },
+                "de": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "WatchOS erlaubt der Uhr nicht, TV-Audio direkt zu empfangen. Der Kopfhörermodus funktioniert daher nur, solange deine Uhr mit deinem iPhone verbunden ist, das den Ton weiterleitet."
+                    }
+                },
+                "es": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "WatchOS no permite que el reloj reciba el audio del TV directamente, así que el modo auriculares solo funciona mientras tu reloj está conectado a tu iPhone, que retransmite el audio."
+                    }
+                },
+                "es-419": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "WatchOS no permite que el reloj reciba el audio de la TV directamente, así que el modo audífonos solo funciona mientras tu reloj está conectado a tu iPhone, que retransmite el audio."
+                    }
+                },
+                "fil": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Hindi pinapayagan ng WatchOS ang relo na direktang tumanggap ng audio ng TV, kaya gumagana lang ang modo ng mga headphone habang nakakonekta ang iyong relo sa iyong iPhone, na siyang nagpapasa ng audio."
+                    }
+                },
+                "fr": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "WatchOS ne permet pas à la montre de recevoir directement l'audio du téléviseur. Le mode casque ne fonctionne donc que lorsque votre montre est connectée à votre iPhone, qui relaie l'audio."
+                    }
+                },
+                "fr-CA": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "WatchOS ne permet pas à la montre de recevoir directement l'audio du téléviseur. Le mode écouteurs ne fonctionne donc que lorsque votre montre est connectée à votre iPhone, qui relaie l'audio."
+                    }
+                },
+                "it": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "WatchOS non consente all'orologio di ricevere direttamente l'audio della TV, quindi la modalità cuffie funziona solo mentre l'orologio è connesso all'iPhone, che inoltra l'audio."
+                    }
+                },
+                "pa": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "WatchOS ਘੜੀ ਨੂੰ TV ਦੀ ਆਡੀਓ ਸਿੱਧੀ ਪ੍ਰਾਪਤ ਨਹੀਂ ਕਰਨ ਦਿੰਦਾ, ਇਸ ਲਈ ਹੈੱਡਫੋਨ ਮੋਡ ਸਿਰਫ਼ ਉਦੋਂ ਕੰਮ ਕਰਦਾ ਹੈ ਜਦੋਂ ਤੁਹਾਡੀ ਘੜੀ ਤੁਹਾਡੇ iPhone ਨਾਲ ਜੁੜੀ ਹੋਵੇ, ਜੋ ਆਡੀਓ ਅੱਗੇ ਭੇਜਦਾ ਹੈ।"
+                    }
+                },
+                "pt-BR": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "O WatchOS não permite que o relógio receba o áudio da TV diretamente, então o modo de fones de ouvido só funciona enquanto seu relógio está conectado ao seu iPhone, que retransmite o áudio."
+                    }
+                },
+                "pt-PT": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "O WatchOS não permite que o relógio receba o áudio da TV diretamente, por isso o modo de auscultadores só funciona enquanto o relógio estiver ligado ao iPhone, que retransmite o áudio."
+                    }
+                },
+                "vi": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "WatchOS không cho phép đồng hồ nhận âm thanh TV trực tiếp, vì vậy chế độ tai nghe chỉ hoạt động khi đồng hồ được kết nối với iPhone, thiết bị sẽ chuyển tiếp âm thanh."
+                    }
+                },
+                "zh-Hans": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "WatchOS 不允许手表直接接收电视音频，因此耳机模式仅在手表连接到 iPhone 时可用，由 iPhone 转发音频。"
+                    }
+                }
+            }
+        },
         "“%@”": {
             "comment": "The words the user said, shown under a voice command result",
             "localizations": {

@@ -53,7 +53,7 @@ Apple Watch and limited-control fixes:
 Private listening:
 
 - Private listening is supported on Mac, iPad, iPhone, Apple Watch, VisionOS, and Apple TV, but it does not work on every Roku TV.
-- Apple Watch headphones mode is new and off by default: in the watch app open Settings -> Headphones mode, then use the headphones button. Audio plays on headphones paired with the watch, and the iPhone with Roam should be nearby. The button only shows for Rokus that support it.
+- Apple Watch headphones mode is new and off by default: in the watch app open Settings -> Headphones mode, then use the headphones button. Audio plays on headphones paired with the watch, and the iPhone with Roam should be nearby. Because of watchOS limitations the watch cannot receive TV audio directly, so it only works while the watch is connected to the iPhone, which relays the audio (no standalone Wi-Fi or cellular use). The button only shows for Rokus that support it.
 - If private listening works in the official Roku app but not in Roam, ask the user for the Roku model name and relevant details, then bring in human support.
 
 Keyboard input and iPad arrows:
