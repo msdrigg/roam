@@ -284,3 +284,106 @@ struct PastedUrlTests {
         #expect(parse("https://app.plex.tv/desktop") == ["13535", "", ""])
     }
 }
+
+struct ReviewPromptPolicyTests {
+    private func freshDefaults() -> UserDefaults {
+        let suite = "com.msdrigg.roam.tests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        return defaults
+    }
+
+    @Test func waitsForRepeatDayOrHighEngagement() {
+        let defaults = freshDefaults()
+        let now = Date(timeIntervalSince1970: 1_765_000_000)
+
+        // 10 standard actions on day 1 do not prompt yet.
+        defaults.set(1, forKey: "usageDayCount")
+        for _ in 0..<10 {
+            #expect(!ReviewPromptPolicy.recordActionAndShouldPrompt(
+                defaults: defaults,
+                currentVersion: "1.69",
+                now: now
+            ))
+        }
+
+        // Returning on day 2 makes the next action prompt.
+        defaults.set(2, forKey: "usageDayCount")
+        #expect(ReviewPromptPolicy.recordActionAndShouldPrompt(
+            defaults: defaults,
+            currentVersion: "1.69",
+            now: now
+        ))
+    }
+
+    @Test func promptsOnDelightMomentOnceThresholdReached() {
+        let defaults = freshDefaults()
+        let now = Date(timeIntervalSince1970: 1_765_000_000)
+
+        defaults.set(1, forKey: "usageDayCount")
+        defaults.set(3, forKey: "userMajorAction")
+
+        // A delight moment (voice search / headphones) adds weight 3 -> reaches 6 and prompts.
+        #expect(ReviewPromptPolicy.recordActionAndShouldPrompt(
+            weight: 3,
+            isDelightMoment: true,
+            defaults: defaults,
+            currentVersion: "1.69",
+            now: now
+        ))
+        #expect(defaults.string(forKey: "appVersionAtLastReviewRequest") == "1.69")
+        #expect(defaults.object(forKey: "dateOfLastReviewRequest") as? Date == now)
+    }
+
+    @Test func respectsVersionAndSameVersionCooldowns() {
+        let defaults = freshDefaults()
+        let cal = Calendar(identifier: .gregorian)
+        let t0 = Date(timeIntervalSince1970: 1_765_000_000)
+
+        defaults.set(2, forKey: "usageDayCount")
+        defaults.set(15, forKey: "userMajorAction")
+
+        #expect(ReviewPromptPolicy.recordActionAndShouldPrompt(
+            defaults: defaults,
+            currentVersion: "1.69",
+            now: t0,
+            calendar: cal
+        ))
+
+        // 20 days later on a newer version: still inside 30-day cooldown.
+        let t20 = cal.date(byAdding: .day, value: 20, to: t0)!
+        #expect(!ReviewPromptPolicy.shouldPrompt(
+            defaults: defaults,
+            currentVersion: "1.70",
+            now: t20,
+            calendar: cal
+        ))
+
+        // 31 days later on a newer version: eligible.
+        let t31 = cal.date(byAdding: .day, value: 31, to: t0)!
+        #expect(ReviewPromptPolicy.shouldPrompt(
+            defaults: defaults,
+            currentVersion: "1.70",
+            now: t31,
+            calendar: cal
+        ))
+
+        // 60 days later on the SAME version: blocked until 120 days.
+        let t60 = cal.date(byAdding: .day, value: 60, to: t0)!
+        #expect(!ReviewPromptPolicy.shouldPrompt(
+            defaults: defaults,
+            currentVersion: "1.69",
+            now: t60,
+            calendar: cal
+        ))
+
+        // 121 days later on the SAME version: eligible again.
+        let t121 = cal.date(byAdding: .day, value: 121, to: t0)!
+        #expect(ReviewPromptPolicy.shouldPrompt(
+            defaults: defaults,
+            currentVersion: "1.69",
+            now: t121,
+            calendar: cal
+        ))
+    }
+}

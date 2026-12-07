@@ -389,6 +389,16 @@
                         }
                     }
                 }
+                .onChange(of: voiceCommands.successCount) { oldCount, newCount in
+                    guard newCount > oldCount else { return }
+                    recordReviewAction(weight: 3, isDelightMoment: true, delay: .milliseconds(1200))
+                }
+                .task(id: "\(headphonesModeEnabled),\(selectedDevice?.location ?? "--")-review") {
+                    guard headphonesModeEnabled, selectedDevice != nil else { return }
+                    try? await Task.sleep(for: .seconds(4))
+                    guard !Task.isCancelled, headphonesModeEnabled, headphonesError == nil else { return }
+                    recordReviewAction(weight: 3, isDelightMoment: true)
+                }
         }
 
         private var configuredContent: some View {
@@ -781,22 +791,24 @@
             }
         }
 
-        private func handleMajorUserAction() {
-            var count = UserDefaults.standard.integer(forKey: UserDefaultKeys.userMajorActionCount)
-            count += 1
-            UserDefaults.standard.set(count, forKey: UserDefaultKeys.userMajorActionCount)
-
-            if shouldRequestReview() {
-                Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(500))
-                    requestReview()
-                }
-
-                UserDefaults.standard.set(
-                    Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString"),
-                    forKey: UserDefaultKeys.appVersionAtLastReviewRequest
-                )
-                UserDefaults.standard.set(Date(), forKey: UserDefaultKeys.dateOfLastReviewRequest)
+        @MainActor
+        private func recordReviewAction(
+            weight: Int = 1,
+            isDelightMoment: Bool = false,
+            delay: Duration = .milliseconds(500)
+        ) {
+            guard !runningInPreview, !inUITestingContext(), !inScreenshotTestingContext() else {
+                return
+            }
+            guard ReviewPromptPolicy.recordActionAndShouldPrompt(
+                weight: weight,
+                isDelightMoment: isDelightMoment
+            ) else {
+                return
+            }
+            Task { @MainActor in
+                try? await Task.sleep(for: delay)
+                requestReview()
             }
         }
 
@@ -808,8 +820,10 @@
             donateAppLaunchIntent(app)
             incrementButtonPressCount(.inputAV1)
             Task {
+                guard let ecpSession else { return }
                 do {
-                    try await ecpSession?.launchApp(app.id)
+                    try await ecpSession.launchApp(app.id)
+                    recordReviewAction()
                 } catch {
                     Log.connection.error(
                         "Error opening app \(app.id, privacy: .public): \(error, privacy: .public)")
@@ -820,18 +834,20 @@
         private func pressButton(_ button: RemoteButton) {
             incrementButtonPressCount(button)
             KeyboardShortcutsRemoteTip.usedRemote.sendDonation()
-            if globalMajorActions.contains(button) {
-                handleMajorUserAction()
-            }
             donateButtonIntent(button)
             if button == .headphonesMode {
                 headphonesModeEnabled.toggle()
                 return
             }
 
+            let isMajor = globalMajorActions.contains(button)
             Task {
+                guard let ecpSession else { return }
                 do {
-                    try await ecpSession?.pressButton(button)
+                    try await ecpSession.pressButton(button)
+                    if isMajor {
+                        recordReviewAction()
+                    }
                 } catch {
                     Log.connection.notice(
                         "Error sending button to device via ecp: \(error, privacy: .public)")
@@ -859,11 +875,10 @@
             let character = key.character
             Log.userInteraction.debug("Getting keyboard press \(character, privacy: .public)")
             KeyboardShortcutsRemoteTip.usedRemote.sendDonation()
+            var isMajor = false
             if let button = RemoteButton.fromCharacter(character: character) {
                 incrementButtonPressCount(button)
-                if globalMajorActions.contains(button) {
-                    handleMajorUserAction()
-                }
+                isMajor = globalMajorActions.contains(button)
                 donateButtonIntent(button)
             }
 
@@ -872,6 +887,9 @@
                 do {
                     try await ecpSession.pressCharacter(
                         getModifiedCharacter(key, modifiers: modifiers))
+                    if isMajor {
+                        recordReviewAction()
+                    }
                 } catch {
                     Log.connection
                         .error(
@@ -879,39 +897,6 @@
                         )
                 }
             }
-        }
-
-        private func shouldRequestReview() -> Bool {
-            let userActionCount = UserDefaults.standard.integer(
-                forKey: UserDefaultKeys.userMajorActionCount)
-            let lastVersionAsked = UserDefaults.standard.string(
-                forKey: UserDefaultKeys.appVersionAtLastReviewRequest)
-            let lastDateAsked =
-                UserDefaults.standard.object(forKey: UserDefaultKeys.dateOfLastReviewRequest)
-                as? Date
-
-            guard
-                let currentVersion = Bundle.main.object(
-                    forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-            else {
-                return false
-            }
-
-            if userActionCount < 10 {
-                return false
-            }
-
-            if currentVersion == lastVersionAsked {
-                return false
-            }
-
-            if let lastDate = lastDateAsked,
-                Calendar.current.date(byAdding: .month, value: 1, to: lastDate)! > Date()
-            {
-                return false
-            }
-
-            return true
         }
     }
 
