@@ -14,15 +14,33 @@ enum TouchPadTuning {
     static let menuGap: CGFloat = 12
 
     // One finger.
-    static let firstStep: CGFloat = 22
-    static let nextStep: CGFloat = 36
-    static let perpendicularFactor: CGFloat = 1.5
+    static let firstStep: CGFloat = 28
+    /// Virtual distance from the first step to the second along the same
+    /// direction, wider so a single flick does not overshoot into a double move.
+    static let secondStep: CGFloat = 80
+    /// Virtual distance per step after the second. At slow speeds gain is 1,
+    /// so this is also the physical spacing of a slow drag.
+    static let nextStep: CGFloat = 64
+    static let perpendicularFactor: CGFloat = 1.3
+    /// Finger speed (pt/s) below which virtual distance equals physical distance.
+    static let lowSpeed: CGFloat = 180
+    /// Finger speed (pt/s) where velocity gain reaches `maxSpeedGain`.
+    static let highSpeed: CGFloat = 1100
+    static let maxSpeedGain: CGFloat = 3.2
+    /// EMA time constants for ramping speed up and down. Ramping up slowly keeps
+    /// brief single flicks at one step; ramping down quickly drops back to fine
+    /// spacing as soon as the finger slows.
+    static let speedAttack: TimeInterval = 0.09
+    static let speedRelease: TimeInterval = 0.025
     static let tapSlop: CGFloat = 10
     static let holdDelay: TimeInterval = 0.45
     static let forceThreshold: Double = 0.75
-    static let restSlop: CGFloat = 6
-    static let restDelay: TimeInterval = 0.35
-    static let restBreak: CGFloat = 10
+    static let forceReleaseThreshold: Double = 0.45
+    /// Tight deadzone so slow drags keep resetting the rest timer instead of
+    /// entering key repeat.
+    static let restSlop: CGFloat = 3
+    static let restDelay: TimeInterval = 1.0
+    static let restBreak: CGFloat = 6
     static let repeatInterval: TimeInterval = 1.0 / 6
     static let fastRepeatInterval: TimeInterval = 1.0 / 12
     static let fastRepeatAfter: TimeInterval = 1.5
@@ -96,7 +114,10 @@ struct TouchPadEngine {
         let start: CGPoint
         let startTime: TimeInterval
         var point: CGPoint
-        var anchor: CGPoint
+        var lastTime: TimeInterval
+        var alongProgress: CGFloat = 0
+        var acrossProgress: CGFloat = 0
+        var smoothedSpeed: CGFloat = 0
         var maxTravel: CGFloat = 0
         var steps = 0
         var axis: Axis = .horizontal
@@ -104,6 +125,7 @@ struct TouchPadEngine {
         var restPoint: CGPoint
         var restSince: TimeInterval
         var repeatStart: TimeInterval?
+        var repeatByForce = false
         var nextRepeat: TimeInterval = 0
         var repeatsMedia = false
         var holdFired = false
@@ -316,7 +338,7 @@ struct TouchPadEngine {
             default:
                 var single = Single(
                     id: touch.id, origin: region, start: touch.point, startTime: touch.time,
-                    point: touch.point, anchor: touch.point, restPoint: touch.point, restSince: touch.time)
+                    point: touch.point, lastTime: touch.time, restPoint: touch.point, restSince: touch.time)
                 checkForce(touch, single: &single, into: &events)
                 gesture = .single(single)
             }
@@ -378,7 +400,7 @@ struct TouchPadEngine {
         guard max(abs(dx), abs(dy)) >= TouchPadTuning.tapSlop, abs(dx) > abs(dy) else { return nil }
         return Single(
             id: rail.id, origin: .field, start: rail.start, startTime: rail.startTime,
-            point: rail.start, anchor: rail.start, restPoint: rail.start, restSince: rail.startTime)
+            point: rail.start, lastTime: rail.startTime, restPoint: rail.start, restSince: rail.startTime)
     }
 
     private mutating func ended(_ touch: TouchPadTouch, into events: inout [TouchPadEvent]) {
@@ -420,51 +442,83 @@ struct TouchPadEngine {
     }
 
     private mutating func moveSingle(_ single: inout Single, to touch: TouchPadTouch, into events: inout [TouchPadEvent]) {
-        single.point = touch.point
         single.maxTravel = max(single.maxTravel, Self.distance(touch.point, single.start))
         checkForce(touch, single: &single, into: &events)
-        guard !single.holdFired else { return }
+        guard !single.holdFired else {
+            single.point = touch.point
+            single.lastTime = touch.time
+            return
+        }
 
         if single.steps == 0 {
+            single.point = touch.point
+            single.lastTime = touch.time
             let dx = touch.point.x - single.start.x
             let dy = touch.point.y - single.start.y
             guard max(abs(dx), abs(dy)) >= TouchPadTuning.firstStep else { return }
             let axis: Axis = abs(dx) >= abs(dy) ? .horizontal : .vertical
             step(&single, axis: axis, positive: (axis == .horizontal ? dx : dy) > 0, at: touch, into: &events)
-            single.anchor = touch.point
+            single.alongProgress = 0
+            single.acrossProgress = 0
+            single.smoothedSpeed = 0
             events.append(.swiped)
             return
         }
 
         if single.repeatStart != nil {
-            guard Self.distance(touch.point, single.restPoint) > TouchPadTuning.restBreak else { return }
+            single.point = touch.point
+            single.lastTime = touch.time
+            let movedOut = Self.distance(touch.point, single.restPoint) > TouchPadTuning.restBreak
+            let releasedForce =
+                single.repeatByForce && (touch.force.map { $0 < TouchPadTuning.forceReleaseThreshold } ?? false)
+            guard movedOut || releasedForce else { return }
             single.repeatStart = nil
-            single.anchor = touch.point
+            single.repeatByForce = false
+            single.alongProgress = 0
+            single.acrossProgress = 0
+            single.smoothedSpeed = 0
             single.restPoint = touch.point
             single.restSince = touch.time
             return
         }
 
-        let next = TouchPadTuning.nextStep
-        let perpendicularNeeded = next * TouchPadTuning.perpendicularFactor
+        let dx = touch.point.x - single.point.x
+        let dy = touch.point.y - single.point.y
+        let dt = touch.time - single.lastTime
+        single.point = touch.point
+        single.lastTime = touch.time
+
+        if dt > 0.0001 {
+            let instantSpeed = (dx * dx + dy * dy).squareRoot() / CGFloat(dt)
+            let tau = instantSpeed > single.smoothedSpeed
+                ? TouchPadTuning.speedAttack : TouchPadTuning.speedRelease
+            let alpha = CGFloat(1 - exp(-dt / tau))
+            single.smoothedSpeed += (instantSpeed - single.smoothedSpeed) * alpha
+        }
+
+        let gain = Self.speedGain(for: single.smoothedSpeed)
+        single.alongProgress += (single.axis == .horizontal ? dx : dy) * gain
+        single.acrossProgress += (single.axis == .horizontal ? dy : dx) * gain
+
+        let perpendicularNeeded = TouchPadTuning.nextStep * TouchPadTuning.perpendicularFactor
         while true {
-            let dx = touch.point.x - single.anchor.x
-            let dy = touch.point.y - single.anchor.y
-            let along = single.axis == .horizontal ? dx : dy
-            let across = single.axis == .horizontal ? dy : dx
-            if abs(across) >= perpendicularNeeded, abs(across) > abs(along) {
+            let continuingFirst =
+                single.steps == 1
+                && (single.alongProgress > 0) == (single.lastDirection == .right || single.lastDirection == .down)
+            let needed = continuingFirst ? TouchPadTuning.secondStep : TouchPadTuning.nextStep
+            if abs(single.acrossProgress) >= perpendicularNeeded,
+                abs(single.acrossProgress) > abs(single.alongProgress)
+            {
                 let axis: Axis = single.axis == .horizontal ? .vertical : .horizontal
-                step(&single, axis: axis, positive: across > 0, at: touch, into: &events)
-                single.anchor = touch.point
+                step(&single, axis: axis, positive: single.acrossProgress > 0, at: touch, into: &events)
+                single.alongProgress = 0
+                single.acrossProgress = 0
                 break
-            } else if abs(along) >= next {
-                step(&single, axis: single.axis, positive: along > 0, at: touch, into: &events)
-                let shift = along > 0 ? next : -next
-                if single.axis == .horizontal {
-                    single.anchor = CGPoint(x: single.anchor.x + shift, y: touch.point.y)
-                } else {
-                    single.anchor = CGPoint(x: touch.point.x, y: single.anchor.y + shift)
-                }
+            } else if abs(single.alongProgress) >= needed {
+                let positive = single.alongProgress > 0
+                step(&single, axis: single.axis, positive: positive, at: touch, into: &events)
+                single.alongProgress -= positive ? needed : -needed
+                single.acrossProgress = 0
             } else {
                 break
             }
@@ -472,7 +526,37 @@ struct TouchPadEngine {
         if Self.distance(touch.point, single.restPoint) > TouchPadTuning.restSlop {
             single.restPoint = touch.point
             single.restSince = touch.time
+        } else if let force = touch.force, force > TouchPadTuning.forceThreshold {
+            emitRepeat(&single, at: touch.time, byForce: true, into: &events)
         }
+    }
+
+    private func emitRepeat(
+        _ single: inout Single, at time: TimeInterval, byForce: Bool, into events: inout [TouchPadEvent]
+    ) {
+        if single.repeatStart == nil {
+            single.repeatStart = time
+            single.repeatByForce = byForce
+            single.repeatsMedia =
+                mediaActive && (single.lastDirection == .left || single.lastDirection == .right)
+        }
+        if single.repeatsMedia {
+            let scan: RemoteButton = single.lastDirection == .left ? .rewind : .fastForward
+            events += [.press(scan, echo: true), .haptic(.medium)]
+            single.nextRepeat = time + TouchPadTuning.mediaRepeatInterval
+        } else {
+            events += [.press(single.lastDirection, echo: false), .haptic(.light)]
+            let fast = time - (single.repeatStart ?? time) >= TouchPadTuning.fastRepeatAfter
+            single.nextRepeat =
+                time + (fast ? TouchPadTuning.fastRepeatInterval : TouchPadTuning.repeatInterval)
+        }
+    }
+
+    private static func speedGain(for speed: CGFloat) -> CGFloat {
+        guard speed > TouchPadTuning.lowSpeed else { return 1 }
+        let span = TouchPadTuning.highSpeed - TouchPadTuning.lowSpeed
+        let fraction = min(1, (speed - TouchPadTuning.lowSpeed) / span)
+        return 1 + (TouchPadTuning.maxSpeedGain - 1) * fraction
     }
 
     private func step(
@@ -604,21 +688,7 @@ struct TouchPadEngine {
                     events += [.press(.playPause, echo: true), .haptic(.heavy)]
                 }
             } else {
-                if single.repeatStart == nil {
-                    single.repeatStart = time
-                    single.repeatsMedia =
-                        mediaActive && (single.lastDirection == .left || single.lastDirection == .right)
-                }
-                if single.repeatsMedia {
-                    let scan: RemoteButton = single.lastDirection == .left ? .rewind : .fastForward
-                    events += [.press(scan, echo: true), .haptic(.medium)]
-                    single.nextRepeat = time + TouchPadTuning.mediaRepeatInterval
-                } else {
-                    events += [.press(single.lastDirection, echo: false), .haptic(.light)]
-                    let fast = time - (single.repeatStart ?? time) >= TouchPadTuning.fastRepeatAfter
-                    single.nextRepeat =
-                        time + (fast ? TouchPadTuning.fastRepeatInterval : TouchPadTuning.repeatInterval)
-                }
+                emitRepeat(&single, at: time, byForce: single.repeatByForce, into: &events)
             }
             gesture = .single(single)
         case .rail(var rail):

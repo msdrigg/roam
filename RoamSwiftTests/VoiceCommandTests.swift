@@ -44,11 +44,47 @@ struct VoiceInterpreterTests {
         #expect(result.recipeId == "search")
     }
 
-    @Test(arguments: ["star trek", "Ted Lasso", "the great british baking show", "comedies from the nineties"])
+    @Test(arguments: [
+        "star trek", "Ted Lasso", "the great british baking show", "comedies from the nineties",
+        "channel", "live", "kids", "music",
+    ])
     func barePhraseFallsThroughToSearch(phrase: String) throws {
         let result = try #require(plan(phrase))
         #expect(result.actions == [.search(query: phrase)])
         #expect(result.recipeId == SearchRecipe.fallbackId)
+    }
+
+    @Test(arguments: [
+        ("netflix", "12"),
+        ("Netflix.", "12"),
+        ("hey roku netflix", "12"),
+        ("roku netflix", "12"),
+        ("the netflix app", "12"),
+        ("roku channel", "151908"),
+        ("The Roku Channel", "151908"),
+        ("hey roku roku channel", "151908"),
+        ("roku channel please", "151908"),
+        ("youtube", "837"),
+        ("disney plus", "291097"),
+        ("disney", "291097"),
+        ("prime video", "13"),
+        ("hbo max", "61322"),
+        ("tubi", "41468"),
+    ])
+    func bareInstalledAppLaunches(phrase: String, appId: String) throws {
+        let result = try #require(plan(phrase))
+        guard case .launch(let launched, _) = result.actions.first else {
+            Issue.record("\(phrase) planned \(result.actions)")
+            return
+        }
+        #expect(launched.id == appId, "\(phrase) matched \(launched.name)")
+    }
+
+    @Test func rokuWakeWordStillStripsForCommands() throws {
+        let paused = try #require(plan("roku pause"))
+        #expect(paused.actions == [.transport(.pause)])
+        let searched = try #require(plan("roku search for star trek"))
+        #expect(searched.actions == [.search(query: "star trek")])
     }
 
     @Test(arguments: [
@@ -515,6 +551,31 @@ struct VoiceModelPlannerTests {
         #expect(refined(phrase, .openApp, "crunchyroll") == base(phrase))
         #expect(refined("ugh just make it stop for a second", .pause).actions == [.transport(.pause)])
         #expect(refined("it is way too loud in here", .volumeDown).actions.count == RemoteKeyRecipe.volumeSteps)
+    }
+
+    @Test func modelPromptIncludesInstalledApps() {
+        let prompt = VoiceModelPlanner.prompt(for: "can you put on roku channel", apps: voiceTestApps)
+        #expect(prompt.contains("Installed apps:"))
+        #expect(prompt.contains("Netflix"))
+        #expect(prompt.contains("The Roku Channel"))
+        #expect(prompt.hasSuffix("Request: can you put on roku channel"))
+
+        let emptyPrompt = VoiceModelPlanner.prompt(for: "find a comedy", apps: [])
+        #expect(emptyPrompt == "Request: find a comedy")
+    }
+
+    @Test func canonicalInstalledAppFromModelLaunchesWhenMentioned() {
+        let rokuPhrase = "could you maybe pull up roku channel for me"
+        let rokuPlan = refined(rokuPhrase, .openApp, "The Roku Channel")
+        #expect(rokuPlan.actions == [.launch(app: app("151908"), spoken: "roku channel")])
+
+        let primePhrase = "let's see what's on amazon right now"
+        let primePlan = refined(primePhrase, .openApp, "Prime Video")
+        #expect(primePlan.actions == [.launch(app: app("13"), spoken: "amazon")])
+
+        // Reject an installed app the user never mentioned.
+        let mystery = "could you find a good mystery movie tonight"
+        #expect(refined(mystery, .openApp, "Netflix") == base(mystery))
     }
 
     @Test func aSearchTemplateOnlyAcceptsATrimmedQuery() {

@@ -54,10 +54,17 @@ private struct Driver {
         }
     }
 
-    mutating func drag(from start: CGPoint, to end: CGPoint, steps: Int = 20, id: Int = 1) {
+    mutating func drag(
+        from start: CGPoint, to end: CGPoint, steps: Int = 20, duration: TimeInterval? = nil, id: Int = 1
+    ) {
+        let stepInterval = duration.map { $0 / Double(steps) } ?? 0.01
         for index in 1...steps {
             let fraction = CGFloat(index) / CGFloat(steps)
-            move(start.x + (end.x - start.x) * fraction, start.y + (end.y - start.y) * fraction, id: id)
+            now += stepInterval
+            send(
+                id, .moved,
+                start.x + (end.x - start.x) * fraction,
+                start.y + (end.y - start.y) * fraction)
         }
     }
 
@@ -109,45 +116,107 @@ struct TouchPadEngineTests {
         #expect(swipes.count == 1)
     }
 
-    @Test func firstStepNeeds22Points() {
+    @Test func firstStepNeeds28Points() {
         var driver = Driver()
         driver.down(196, 236)
-        driver.drag(from: CGPoint(x: 196, y: 236), to: CGPoint(x: 217, y: 236))
+        driver.drag(from: CGPoint(x: 196, y: 236), to: CGPoint(x: 223, y: 236))
         #expect(driver.presses.isEmpty)
-        driver.move(218, 236)
+        driver.move(224, 236)
         #expect(driver.presses == [RemoteButton.right])
+    }
+
+    @Test(arguments: [
+        (CGFloat(65), 0.09),
+        (CGFloat(80), 0.09),
+        (CGFloat(80), 0.14),
+    ])
+    func quickSingleFlickStaysOneStep(distance: CGFloat, duration: TimeInterval) {
+        var driver = Driver()
+        driver.down(120, 236)
+        driver.drag(
+            from: CGPoint(x: 120, y: 236),
+            to: CGPoint(x: 120 + distance, y: 236),
+            steps: 10,
+            duration: duration)
+        driver.up(120 + distance, 236)
+        #expect(driver.presses == [RemoteButton.right])
+    }
+
+    @Test func fastDragTakesMoreStepsThanSlowDrag() {
+        var slow = Driver()
+        slow.down(60, 236)
+        slow.drag(from: CGPoint(x: 60, y: 236), to: CGPoint(x: 220, y: 236), steps: 90, duration: 1.5)
+        slow.up(220, 236)
+
+        var fast = Driver()
+        fast.down(60, 236)
+        fast.drag(from: CGPoint(x: 60, y: 236), to: CGPoint(x: 220, y: 236), steps: 16, duration: 0.16)
+        fast.up(220, 236)
+
+        #expect(Set(slow.presses) == [.right])
+        #expect(Set(fast.presses) == [.right])
+        #expect(slow.presses.count == 2)
+        #expect(fast.presses.count > slow.presses.count)
+    }
+
+    @Test func fastThenSlowInOneSwipe() {
+        var driver = Driver()
+        driver.down(40, 236)
+        // Fast segment: 160pt in 0.16s covers several steps.
+        driver.drag(from: CGPoint(x: 40, y: 236), to: CGPoint(x: 200, y: 236), steps: 16, duration: 0.16)
+        let afterFast = driver.presses.count
+        #expect(afterFast >= 4)
+
+        // Slow segment without lifting: 120pt in 1.2s adds only a couple of fine steps.
+        driver.drag(from: CGPoint(x: 200, y: 236), to: CGPoint(x: 320, y: 236), steps: 72, duration: 1.2)
+        driver.up(320, 236)
+        let slowAdded = driver.presses.count - afterFast
+        #expect(slowAdded >= 1 && slowAdded <= 2)
     }
 
     @Test func longDragWalksSeveralSteps() {
         var driver = Driver()
-        driver.down(80, 236)
-        driver.drag(from: CGPoint(x: 80, y: 236), to: CGPoint(x: 212, y: 236), steps: 40)
-        #expect(driver.presses == [RemoteButton.right, .right, .right, .right])
+        driver.down(60, 236)
+        driver.drag(from: CGPoint(x: 60, y: 236), to: CGPoint(x: 300, y: 236), steps: 24, duration: 0.24)
+        #expect(Set(driver.presses) == [.right])
+        #expect(driver.presses.count >= 6)
     }
 
-    @Test func perpendicularNeedsOneAndAHalfSteps() {
+    @Test func perpendicularNeedsMoreThanAStep() {
         var driver = Driver()
         driver.down(120, 200)
-        driver.drag(from: CGPoint(x: 120, y: 200), to: CGPoint(x: 145, y: 200), steps: 5)
+        driver.drag(from: CGPoint(x: 120, y: 200), to: CGPoint(x: 150, y: 200), steps: 5, duration: 0.2)
         #expect(driver.presses == [RemoteButton.right])
-        driver.drag(from: CGPoint(x: 145, y: 200), to: CGPoint(x: 150, y: 250), steps: 10)
+        driver.drag(from: CGPoint(x: 150, y: 200), to: CGPoint(x: 155, y: 278), steps: 30, duration: 0.6)
         #expect(driver.presses == [RemoteButton.right])
-        driver.move(150, 256)
+        driver.drag(from: CGPoint(x: 155, y: 278), to: CGPoint(x: 155, y: 290), steps: 5, duration: 0.1)
         #expect(driver.presses == [RemoteButton.right, .down])
+    }
+
+    @Test func slowCreepDoesNotTriggerRepeat() {
+        var driver = Driver()
+        driver.down(80, 236)
+        driver.drag(from: CGPoint(x: 80, y: 236), to: CGPoint(x: 112, y: 236), steps: 10, duration: 0.3)
+        #expect(driver.presses == [RemoteButton.right])
+        driver.clear()
+        // Creep 25pt over 2.5s (10 pt/s): well past restDelay, below slow-step threshold.
+        driver.drag(from: CGPoint(x: 112, y: 236), to: CGPoint(x: 137, y: 236), steps: 125, duration: 2.5)
+        driver.up(137, 236)
+        #expect(driver.presses.isEmpty)
     }
 
     @Test func swipeAndRestRepeatsThenRamps() {
         var driver = Driver()
         driver.down(120, 236)
-        driver.drag(from: CGPoint(x: 120, y: 236), to: CGPoint(x: 145, y: 236), steps: 5)
+        driver.drag(from: CGPoint(x: 120, y: 236), to: CGPoint(x: 150, y: 236), steps: 5)
         let stepTime = driver.now
         driver.clear()
-        driver.wait(0.3)
+        driver.wait(0.95)
         #expect(driver.presses.isEmpty)
         driver.wait(3)
         let times = driver.pressTimes
         #expect(Set(driver.presses) == [.right])
-        #expect(abs(times[0] - (stepTime + 0.35)) < 0.01)
+        #expect(abs(times[0] - (stepTime + TouchPadTuning.restDelay)) < 0.01)
         #expect(abs((times[1] - times[0]) - 1.0 / 6) < 0.01)
         let late = times.filter { $0 > times[0] + 1.6 }
         #expect(late.count >= 2)
@@ -157,11 +226,12 @@ struct TouchPadEngineTests {
     @Test func movingEndsTheRepeat() {
         var driver = Driver()
         driver.down(120, 236)
-        driver.drag(from: CGPoint(x: 120, y: 236), to: CGPoint(x: 145, y: 236), steps: 5)
-        driver.wait(0.6)
+        driver.drag(from: CGPoint(x: 120, y: 236), to: CGPoint(x: 150, y: 236), steps: 5)
+        driver.wait(1.3)
         let count = driver.presses.count
-        driver.move(145, 250)
-        driver.wait(0.2)
+        #expect(count >= 2)
+        driver.move(150, 250)
+        driver.wait(0.5)
         #expect(driver.presses.count == count)
     }
 
@@ -199,13 +269,26 @@ struct TouchPadEngineTests {
         #expect(driver.presses == [RemoteButton.options])
     }
 
-    @Test func forceAfterAStepDoesNothing() {
+    @Test func forceAfterAStepRepeatsDirectionAndStopsOnRelease() {
         var driver = Driver()
         driver.down(120, 236)
-        driver.drag(from: CGPoint(x: 120, y: 236), to: CGPoint(x: 145, y: 236), steps: 5)
-        driver.send(1, .moved, 145, 236, force: 0.95)
-        driver.up(145, 236)
+        driver.drag(from: CGPoint(x: 120, y: 236), to: CGPoint(x: 150, y: 236), steps: 5)
         #expect(driver.presses == [RemoteButton.right])
+        driver.clear()
+        // Firm press while resting repeats the direction immediately, without sending Options.
+        driver.now += 0.05
+        driver.send(1, .moved, 150, 236, force: 0.95)
+        #expect(driver.presses == [RemoteButton.right])
+        #expect(!driver.presses.contains(.options))
+        driver.wait(0.4)
+        let repeatedCount = driver.presses.count
+        #expect(repeatedCount >= 3)
+        // Easing off pressure stops the repeat.
+        driver.now += 0.02
+        driver.send(1, .moved, 150, 236, force: 0.2)
+        driver.wait(0.5)
+        #expect(driver.presses.count == repeatedCount)
+        driver.up(150, 236)
     }
 
     @Test func lightForceIsAnOrdinaryTap() {
@@ -221,9 +304,9 @@ struct TouchPadEngineTests {
         var driver = Driver()
         driver.engine.mediaActive = true
         driver.down(120, 236)
-        driver.drag(from: CGPoint(x: 120, y: 236), to: CGPoint(x: 145, y: 236), steps: 5)
+        driver.drag(from: CGPoint(x: 120, y: 236), to: CGPoint(x: 150, y: 236), steps: 5)
         driver.clear()
-        driver.wait(2.4)
+        driver.wait(3.1)
         #expect(driver.presses == [RemoteButton.fastForward, .fastForward, .fastForward])
         #expect(driver.events.contains(.press(.fastForward, echo: true)))
         let times = driver.pressTimes
@@ -234,18 +317,18 @@ struct TouchPadEngineTests {
         var driver = Driver()
         driver.engine.mediaActive = true
         driver.down(250, 236)
-        driver.drag(from: CGPoint(x: 250, y: 236), to: CGPoint(x: 225, y: 236), steps: 5)
+        driver.drag(from: CGPoint(x: 250, y: 236), to: CGPoint(x: 220, y: 236), steps: 5)
         driver.clear()
-        driver.wait(0.4)
+        driver.wait(1.1)
         #expect(driver.presses == [RemoteButton.rewind])
     }
 
     @Test func sidewaysRestRepeatsArrowsWithoutMedia() {
         var driver = Driver()
         driver.down(120, 236)
-        driver.drag(from: CGPoint(x: 120, y: 236), to: CGPoint(x: 145, y: 236), steps: 5)
+        driver.drag(from: CGPoint(x: 120, y: 236), to: CGPoint(x: 150, y: 236), steps: 5)
         driver.clear()
-        driver.wait(1)
+        driver.wait(1.6)
         #expect(Set(driver.presses) == [.right])
         #expect(driver.presses.count > 3)
     }
@@ -254,9 +337,9 @@ struct TouchPadEngineTests {
         var driver = Driver()
         driver.engine.mediaActive = true
         driver.down(196, 200)
-        driver.drag(from: CGPoint(x: 196, y: 200), to: CGPoint(x: 196, y: 225), steps: 5)
+        driver.drag(from: CGPoint(x: 196, y: 200), to: CGPoint(x: 196, y: 230), steps: 5)
         driver.clear()
-        driver.wait(1)
+        driver.wait(1.6)
         #expect(Set(driver.presses) == [.down])
         #expect(driver.presses.count > 3)
     }
@@ -345,10 +428,10 @@ struct TouchPadEngineTests {
     @Test func lateSecondFingerIsIgnored() {
         var driver = Driver()
         driver.down(120, 236, id: 1)
-        driver.drag(from: CGPoint(x: 120, y: 236), to: CGPoint(x: 145, y: 236), steps: 5)
+        driver.drag(from: CGPoint(x: 120, y: 236), to: CGPoint(x: 150, y: 236), steps: 5)
         driver.down(250, 150, id: 2)
         driver.up(250, 150, id: 2)
-        driver.up(145, 236, id: 1)
+        driver.up(150, 236, id: 1)
         #expect(driver.presses == [RemoteButton.right])
     }
 

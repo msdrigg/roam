@@ -22,7 +22,7 @@ struct VoiceModelIntent: Equatable, Sendable {
 protocol VoiceIntentRefiner: Sendable {
     /// Called when listening starts, so the model is loaded by the time speech ends.
     func prewarm(locale: Locale) async
-    func intent(for transcript: String, locale: Locale) async -> VoiceModelIntent?
+    func intent(for transcript: String, apps: [VoiceApp], locale: Locale) async -> VoiceModelIntent?
 }
 
 enum VoiceIntentRefiners {
@@ -42,12 +42,30 @@ enum VoiceModelPlanner {
     /// A bare phrase this short is almost always a title already.
     static let bareWordLimit = 3
     static let searchQueryWordLimit = 4
+    /// Cap installed app names in the prompt so a long channel list does not
+    /// crowd the on-device model's context window.
+    static let maxPromptApps = 60
 
     static func wantsRefinement(_ plan: VoiceActionPlan) -> Bool {
         guard plan.actions.count == 1, case .search(let query) = plan.actions[0] else { return false }
         let words = query.split(separator: " ").count
         if plan.recipeId == SearchRecipe.fallbackId { return words >= bareWordLimit }
         return words >= searchQueryWordLimit
+    }
+
+    static func prompt(for transcript: String, apps: [VoiceApp]) -> String {
+        var seen = Set<String>()
+        var names: [String] = []
+        for app in apps {
+            let trimmed = app.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, seen.insert(trimmed.lowercased()).inserted else { continue }
+            names.append(trimmed)
+            if names.count >= maxPromptApps { break }
+        }
+        guard !names.isEmpty else {
+            return "Request: \(transcript)"
+        }
+        return "Installed apps: \(names.joined(separator: ", "))\nRequest: \(transcript)"
     }
 
     /// The model's plan, or `base` when its answer cannot be trusted.
@@ -70,15 +88,25 @@ enum VoiceModelPlanner {
             guard let query = quoted(intent.subject, from: base.transcript, locale: locale) else { return base }
             return made("search", [.search(query: query)])
         case .openApp:
-            guard !searchOnly, let name = quoted(intent.subject, from: base.transcript, locale: locale) else {
-                return base
+            guard !searchOnly else { return base }
+            if let name = quoted(intent.subject, from: base.transcript, locale: locale) {
+                if let match = VoiceAppMatcher.bestMatch(for: name, in: apps),
+                    match.score >= LaunchAppRecipe.launchThreshold
+                {
+                    return made("launch", [.launch(app: match.app, spoken: name)])
+                }
+                return made("search", [.search(query: name)])
             }
-            if let match = VoiceAppMatcher.bestMatch(for: name, in: apps),
-                match.score >= LaunchAppRecipe.launchThreshold
+            // The model can return a canonical name from the installed apps list
+            // (for example "The Roku Channel" for "roku channel" or "Prime Video"
+            // for "amazon"). Accept it only when the transcript mentions that app.
+            if let match = VoiceAppMatcher.bestMatch(for: intent.subject, in: apps),
+                match.score >= LaunchAppRecipe.launchThreshold,
+                let spoken = mentionedName(for: match.app, in: base.transcript, locale: locale)
             {
-                return made("launch", [.launch(app: match.app, spoken: name)])
+                return made("launch", [.launch(app: match.app, spoken: spoken)])
             }
-            return made("search", [.search(query: name)])
+            return base
         case .pause: return transport(.pause)
         case .play: return transport(.play)
         case .rewind: return transport(.rewind)
@@ -93,6 +121,32 @@ enum VoiceModelPlanner {
         case .volumeDown: return key(.volumeDown, count: RemoteKeyRecipe.volumeSteps)
         case .other: return base
         }
+    }
+
+    /// Returns the words from `transcript` that name `app` (by one of its forms
+    /// or aliases), or nil when the transcript does not mention `app`.
+    static func mentionedName(for app: VoiceApp, in transcript: String, locale: Locale) -> String? {
+        let forms = VoiceAppMatcher.nameForms(app.name)
+        var candidates = forms
+        for (alias, targets) in VoiceAppMatcher.aliases
+        where targets.contains(where: { forms.contains(VoiceAppMatcher.fold($0)) }) {
+            candidates.append(alias)
+        }
+        for candidate in candidates {
+            if let found = quoted(candidate, from: transcript, locale: locale) {
+                return found
+            }
+        }
+        let spoken = VoiceUtterance.tokenize(transcript, locale: locale)
+        let compactForms = Set(forms.map { $0.replacingOccurrences(of: " ", with: "") })
+        if spoken.count >= 2 {
+            for index in 0..<(spoken.count - 1) {
+                if compactForms.contains(spoken[index].folded + spoken[index + 1].folded) {
+                    return "\(spoken[index].original) \(spoken[index + 1].original)"
+                }
+            }
+        }
+        return nil
     }
 
     /// `subject` as the speaker said it, or nil unless its words appear in
@@ -126,7 +180,7 @@ enum VoiceModelPlanner {
         var kind: Kind
         @Guide(
             description:
-                "For search: only the title, person or genre to look for, copied word for word from the request with no extra words. For openApp: only the app name. Otherwise empty."
+                "For search: only the title, person or genre to look for, copied word for word from the request with no extra words. For openApp: the app name from the installed apps list, or as spoken. Otherwise empty."
         )
         var subject: String
     }
@@ -138,9 +192,12 @@ enum VoiceModelPlanner {
         static let timeout: Duration = .seconds(3)
         static let instructions = """
             You turn one spoken request to a TV remote into an action. The request is speech recognition output, so it may be wordy.
+            The prompt may include the list of apps installed on this TV.
             For search, subject is only the thing to look up (a title, actor, director or genre), copied exactly from the request. \
             Drop politeness, hedging and words such as "find", "if anywhere has", "something with", "on any channel".
-            Use openApp only when the request names a streaming app to open. Asking to watch or find a title is search.
+            Use openApp when the request asks to open or switch to one of the installed apps (or just names an installed app), \
+            and set subject to that app's exact name from the installed apps list (or the spoken app name if not listed). \
+            Asking to watch or find a movie, show, actor or genre is search.
             """
 
         private var warm: LanguageModelSession?
@@ -161,14 +218,15 @@ enum VoiceModelPlanner {
             warm = session
         }
 
-        func intent(for transcript: String, locale: Locale) async -> VoiceModelIntent? {
+        func intent(for transcript: String, apps: [VoiceApp], locale: Locale) async -> VoiceModelIntent? {
             guard usable(for: locale) else { return nil }
             let session = warm ?? makeSession()
             warm = nil
+            let prompt = VoiceModelPlanner.prompt(for: transcript, apps: apps)
             let started = ContinuousClock.now
             let work = Task { () -> VoiceModelIntent? in
                 let response = try await session.respond(
-                    to: "Request: \(transcript)",
+                    to: prompt,
                     generating: VoiceModelExtraction.self,
                     options: GenerationOptions(samplingMode: .greedy, maximumResponseTokens: 60)
                 )

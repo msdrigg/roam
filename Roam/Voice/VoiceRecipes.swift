@@ -33,45 +33,80 @@ struct TransportRecipe: VoiceRecipe {
     }
 }
 
-/// "open X" and friends. X is matched against the TV's installed apps; with
-/// no good match the recipe searches for X instead. Weak verbs ("play X",
-/// "watch X") only launch on a strong match and otherwise leave the phrase
-/// to `SearchRecipe`.
+/// "open X" and friends, plus a bare installed app name ("Netflix",
+/// "Roku Channel"). X is matched against the TV's installed apps; with no good
+/// match an explicit launch verb searches for X instead. Weak verbs ("play X",
+/// "watch X") and bare names require higher confidence so titles still search.
 struct LaunchAppRecipe: VoiceRecipe {
     let id = "launch"
     static let launchThreshold = 0.75
     static let weakVerbThreshold = 0.9
+    static let bareThreshold = 0.95
 
     func plan(for utterance: VoiceUtterance, context: VoiceContext) -> VoiceActionPlan? {
         if let spoken = context.phrasebook.firstMatch(VoicePhraseKey.launch, in: utterance)?["app"] {
-            let name = cleanAppName(spoken, phrasebook: context.phrasebook)
-            if let match = VoiceAppMatcher.bestMatch(for: name, in: context.apps),
-                match.score >= Self.launchThreshold
+            if let found = Self.bestMatch(for: spoken, in: context.apps, phrasebook: context.phrasebook),
+                found.match.score >= Self.launchThreshold
             {
                 return VoiceActionPlan(
-                    transcript: utterance.raw, recipeId: id, actions: [.launch(app: match.app, spoken: name)])
+                    transcript: utterance.raw, recipeId: id, actions: [.launch(app: found.match.app, spoken: found.spoken)])
             }
+            let fallback = Self.cleanAppName(spoken, phrasebook: context.phrasebook)
             return VoiceActionPlan(
                 transcript: utterance.raw,
                 recipeId: id,
-                actions: [.search(query: name)],
+                actions: [.search(query: fallback)],
                 fallbackReason: "no installed app matched"
             )
         }
         if let spoken = context.phrasebook.firstMatch(VoicePhraseKey.launchWeak, in: utterance)?["app"] {
-            let name = cleanAppName(spoken, phrasebook: context.phrasebook)
-            if let match = VoiceAppMatcher.bestMatch(for: name, in: context.apps),
-                match.score >= Self.weakVerbThreshold
+            if let found = Self.bestMatch(for: spoken, in: context.apps, phrasebook: context.phrasebook),
+                found.match.score >= Self.weakVerbThreshold
             {
                 return VoiceActionPlan(
                     transcript: utterance.raw, recipeId: "\(id).weak",
-                    actions: [.launch(app: match.app, spoken: name)])
+                    actions: [.launch(app: found.match.app, spoken: found.spoken)])
             }
+        }
+        if let found = Self.bareMatch(for: utterance.original, in: context.apps, phrasebook: context.phrasebook) {
+            return VoiceActionPlan(
+                transcript: utterance.raw, recipeId: "\(id).bare",
+                actions: [.launch(app: found.match.app, spoken: found.spoken)])
         }
         return nil
     }
 
-    private func cleanAppName(_ spoken: String, phrasebook: VoicePhrasebook) -> String {
+    static func bareMatch(
+        for spoken: String, in apps: [VoiceApp], phrasebook: VoicePhrasebook
+    ) -> (match: VoiceAppMatcher.Match, spoken: String)? {
+        guard let found = bestMatch(for: spoken, in: apps, phrasebook: phrasebook),
+            found.match.score >= bareThreshold
+        else { return nil }
+        return found
+    }
+
+    private static func bestMatch(
+        for spoken: String, in apps: [VoiceApp], phrasebook: VoicePhrasebook
+    ) -> (match: VoiceAppMatcher.Match, spoken: String)? {
+        let rawMatch = VoiceAppMatcher.bestMatch(for: spoken, in: apps)
+        let cleaned = cleanAppName(spoken, phrasebook: phrasebook)
+        guard cleaned != spoken else {
+            return rawMatch.map { ($0, spoken) }
+        }
+        let cleanedMatch = VoiceAppMatcher.bestMatch(for: cleaned, in: apps)
+        switch (rawMatch, cleanedMatch) {
+        case (.some(let raw), .some(let clean)):
+            return clean.score > raw.score ? (clean, cleaned) : (raw, spoken)
+        case (.some(let raw), .none):
+            return (raw, spoken)
+        case (.none, .some(let clean)):
+            return (clean, cleaned)
+        case (.none, .none):
+            return nil
+        }
+    }
+
+    private static func cleanAppName(_ spoken: String, phrasebook: VoicePhrasebook) -> String {
         var words = spoken.split(separator: " ").map(String.init)
         while words.count > 1, let last = words.last, phrasebook.appNameNoise.contains(last.lowercased()) {
             words.removeLast()
@@ -145,7 +180,9 @@ enum VoiceAppMatcher {
         for form in forms {
             best = max(best, score(query: query, form: form))
         }
-        if let aliasTargets = aliases[query], forms.contains(where: aliasTargets.contains) {
+        if let aliasTargets = aliases[query],
+            aliasTargets.contains(where: { forms.contains(fold($0)) })
+        {
             best = max(best, 0.97)
         }
         return best

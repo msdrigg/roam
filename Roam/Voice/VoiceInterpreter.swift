@@ -50,11 +50,11 @@ struct VoiceUtterance: Sendable {
     var folded: String { words.map(\.folded).joined(separator: " ") }
     var original: String { words.map(\.original).joined(separator: " ") }
 
-    init(_ raw: String, phrasebook: VoicePhrasebook) {
+    init(_ raw: String, phrasebook: VoicePhrasebook, keepLeadingWhen: ([Word]) -> Bool = { _ in false }) {
         self.raw = raw
         var words = VoiceUtterance.tokenize(raw, locale: phrasebook.locale)
-        Self.strip(&words, fillers: phrasebook.leadingFillers, fromStart: true)
         Self.strip(&words, fillers: phrasebook.trailingFillers, fromStart: false)
+        Self.strip(&words, fillers: phrasebook.leadingFillers, fromStart: true, stopWhen: keepLeadingWhen)
         self.words = words
     }
 
@@ -76,15 +76,19 @@ struct VoiceUtterance: Sendable {
             }
     }
 
-    private static func strip(_ words: inout [Word], fillers: [[String]], fromStart: Bool) {
+    private static func strip(
+        _ words: inout [Word], fillers: [[String]], fromStart: Bool, stopWhen: ([Word]) -> Bool = { _ in false }
+    ) {
         var changed = true
         while changed {
+            if fromStart, stopWhen(words) { return }
             changed = false
             for filler in fillers where !filler.isEmpty && filler.count < words.count {
                 let slice = fromStart ? Array(words.prefix(filler.count)) : Array(words.suffix(filler.count))
                 if slice.map(\.folded) == filler {
                     words = fromStart ? Array(words.dropFirst(filler.count)) : Array(words.dropLast(filler.count))
                     changed = true
+                    break
                 }
             }
         }
@@ -186,7 +190,10 @@ struct VoiceInterpreter: Sendable {
 
     func interpret(_ transcript: String, apps: [VoiceApp], locale: Locale) -> VoiceActionPlan? {
         let phrasebook = VoicePhrasebook.forLocale(locale)
-        let utterance = VoiceUtterance(transcript, phrasebook: phrasebook)
+        let utterance = VoiceUtterance(transcript, phrasebook: phrasebook) { words in
+            LaunchAppRecipe.bareMatch(
+                for: words.map(\.original).joined(separator: " "), in: apps, phrasebook: phrasebook) != nil
+        }
         guard !utterance.words.isEmpty,
             !phrasebook.leadingFillers.contains(utterance.words.map(\.folded))
         else { return nil }

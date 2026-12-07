@@ -140,7 +140,7 @@ struct LocalVoiceCommandBackend: VoiceCommandBackend {
             return .failure(.notUnderstood(trimmed))
         }
         if let refiner, VoiceModelPlanner.wantsRefinement(plan),
-            let intent = await refiner.intent(for: trimmed, locale: context.locale)
+            let intent = await refiner.intent(for: trimmed, apps: context.apps, locale: context.locale)
         {
             plan = VoiceModelPlanner.plan(from: intent, base: plan, apps: context.apps, locale: context.locale)
         }
