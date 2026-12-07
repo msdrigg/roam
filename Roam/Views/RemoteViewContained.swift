@@ -891,7 +891,7 @@
         #if os(iOS)
             @ViewBuilder
             private var iOSDeviceNameHeader: some View {
-                if selectedDevice?.name != nil, !usesTouchPad || showsHeaderMic {
+                if selectedDevice?.name != nil, !usesTouchPad || (showsHeaderMic && !isPadTouchPad) {
                     if isHorizontal {
                         Spacer()
                     }
@@ -1020,11 +1020,21 @@
 
         private var directionalBody: some View {
             Group {
-                if isHorizontal {
-                    horizontalBody()
-                } else {
-                    verticalBody()
-                }
+                #if os(iOS)
+                    if isPadTouchPad {
+                        padTouchPadBody()
+                    } else if isHorizontal {
+                        horizontalBody()
+                    } else {
+                        verticalBody()
+                    }
+                #else
+                    if isHorizontal {
+                        horizontalBody()
+                    } else {
+                        verticalBody()
+                    }
+                #endif
             }
             .disabled(selectedDevice == nil)
             .font(.title2)
@@ -1105,6 +1115,14 @@
             #endif
         }
 
+        private var hidesToolbarKeyboard: Bool {
+            #if os(iOS)
+                hidesKeyboardToolbarButton || isPadTouchPad
+            #else
+                hidesKeyboardToolbarButton
+            #endif
+        }
+
         private var compactApps: Bool {
             #if os(iOS)
                 usesTouchPad
@@ -1144,7 +1162,7 @@
                 #endif
                 #if !os(visionOS)
                     .toolbar(id: "remote") {
-                        if !hidesKeyboardToolbarButton {
+                        if !hidesToolbarKeyboard {
                             ToolbarItem(id: "keyboard", placement: .topBarLeading) {
                                 toolbarKeyboardButton
                             }
@@ -1371,9 +1389,77 @@
                 touchPadEnabled && !voiceOverEnabled && !switchControlEnabled
             }
 
+            /// On iPad the touch pad renders as a centered partial-screen remote card.
+            private var isPadTouchPad: Bool {
+                usesTouchPad && UIDevice.current.userInterfaceIdiom == .pad
+            }
+
             /// In the phone pager the pad runs edge to edge and up to the status bar.
             private var fullBleedPad: Bool {
                 usesTouchPad && touchPadInPager
+            }
+
+            private var padConsoleKeyboardButton: some View {
+                Button(action: toggleKeyboardEntry) {
+                    Image(systemName: "keyboard")
+                        .font(.title3.weight(.medium))
+                        .foregroundStyle(.primary)
+                        .frame(width: 48, height: 48)
+                        .background(.regularMaterial, in: Circle())
+                        .glassEffectIfSupported(in: Circle())
+                        .overlay(Circle().strokeBorder(Color.primary.opacity(0.08)))
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(String(
+                    localized: "Keyboard",
+                    comment: "Label on a button to open the keyboard"
+                ))
+                .accessibilityIdentifier("KeyboardButton")
+                .focusable(true, interactions: [.activate, .edit])
+                .focused($focusKeyboardMonitor, equals: .monitor)
+                .onKeyPress { ke in handleToolbarKeyPress(ke) }
+                .disabled(selectedDevice == nil)
+            }
+
+            private func padTouchPadBody() -> some View {
+                VStack(alignment: .center, spacing: 18) {
+                    Spacer(minLength: 0)
+                    TouchPadPadRemote(
+                        isActive: isActive,
+                        mediaActive: mediaPlayerActive,
+                        volumeActivity: volumeActivity,
+                        headphonesModeEnabled: headphonesModeEnabled,
+                        headphonesModeUnsupported: headphonesModeDisabled,
+                        volumeRoutedOverHDMI: volumeRoutedOverHDMI,
+                        showsVoiceButton: showsHeaderMic,
+                        pressCounter: buttonPressCount,
+                        action: pressButton,
+                        onTimedMute: startTimedMute,
+                        title: { deviceTitleHeader },
+                        keyboardButton: { padConsoleKeyboardButton },
+                        voiceButton: {
+                            VoiceCommandButton(controller: voiceCommands, diameter: 48)
+                        }
+                    )
+                    .zIndex(1)
+
+                    if !hideAppsForKeyboardEntry && selectedDevice != nil {
+                        AppLinksView(
+                            deviceId: selectedDevice?.udn, rows: appLinkRows, showsIcons: iconsLoaded,
+                            compact: true, handleOpenApp: launchApp
+                        )
+                        .frame(maxWidth: 460)
+                        .popoverTip(showsPasteVideoLinkTip ? pasteVideoLinkTip : nil, arrowEdge: .bottom)
+                        .matchedGeometryEffect(id: "appLinksBar", in: animation)
+                        .opacity(hidesAppsForVoice ? 0 : 1)
+                        .animation(.easeOut(duration: 0.2), value: hidesAppsForVoice)
+                        .allowsHitTesting(isActive)
+                        .sensoryFeedback(
+                            SensoryFeedback.impact, trigger: buttonPressCount(.inputAV1))
+                    }
+                    Spacer(minLength: 0)
+                }
             }
 
             private func touchPad(minHeight: CGFloat) -> some View {

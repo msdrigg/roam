@@ -7,13 +7,17 @@ import SwiftUI
 struct TouchPadView<Title: View>: View {
     let isActive: Bool
     /// The phone pager's bottom bar carries headphones mode, so its header
-    /// has Back alone.
+    /// has Power alone.
     let headphonesInBar: Bool
     /// Changes on each headphones press from the host's bar.
     var barHeadphonesPresses = 0
     /// Square top corners and no glass, for a host that runs the surface to
     /// the screen edges.
     let fullBleed: Bool
+    /// Hide the pad's own header when the host wraps the pad in a remote card.
+    var showsHeader = true
+    /// Hide the bottom-trailing back zone when the host provides dedicated buttons.
+    var showsBackZone = true
     let mediaActive: Bool
     /// Changes whenever volume moves outside the pad, to show the rail.
     let volumeActivity: Int
@@ -46,8 +50,8 @@ struct TouchPadView<Title: View>: View {
     var body: some View {
         GeometryReader { proxy in
             let layout = TouchPadLayout(
-                size: proxy.size, isRightToLeft: layoutDirection == .rightToLeft, showsBackZone: true,
-                showsHeadphonesZone: !headphonesInBar)
+                size: proxy.size, isRightToLeft: layoutDirection == .rightToLeft, showsBackZone: showsBackZone,
+                showsHeadphonesZone: !headphonesInBar, showsHeader: showsHeader)
             // UIKit reports touches in unmirrored coordinates, so everything
             // here is placed left to right and `TouchPadLayout` does the mirroring.
             ZStack(alignment: .topLeading) {
@@ -59,10 +63,12 @@ struct TouchPadView<Title: View>: View {
                     headphonesModeUnsupported: headphonesModeUnsupported,
                     showsHint: swipeCount < touchPadHintSwipeCount
                 )
-                title()
-                    .environment(\.layoutDirection, layoutDirection)
-                    .frame(width: layout.titleFrame.width, height: layout.titleFrame.height)
-                    .position(x: layout.titleFrame.midX, y: layout.titleFrame.midY)
+                if layout.showsHeader {
+                    title()
+                        .environment(\.layoutDirection, layoutDirection)
+                        .frame(width: layout.titleFrame.width, height: layout.titleFrame.height)
+                        .position(x: layout.titleFrame.midX, y: layout.titleFrame.midY)
+                }
                 TouchPadFeedback(layout: layout, model: model, reduceMotion: reduceMotion)
                     .clipShape(shape)
                 TouchPadTouchSurface(
@@ -251,6 +257,9 @@ private struct TouchPadDecor: View {
                     .frame(width: max(0, layout.field.width - 120))
                     .position(x: layout.field.midX, y: layout.field.midY)
             }
+            TouchPadRailRestCue(layout: layout)
+                .opacity(model.railVisible ? 0 : 1)
+                .animation(.easeInOut(duration: 0.2), value: model.railVisible)
             TouchPadRail(layout: layout, model: model)
                 .opacity(model.railVisible ? 1 : 0)
                 .animation(.easeInOut(duration: 0.2), value: model.railVisible)
@@ -261,6 +270,7 @@ private struct TouchPadDecor: View {
     private var separators: some View {
         let hairline = 1 / displayScale
         return Path { path in
+            guard layout.showsHeader, layout.header.height > 0 else { return }
             let header = layout.header
             path.addRect(CGRect(
                 x: header.minX + 14, y: header.maxY - hairline / 2, width: max(0, header.width - 28), height: hairline))
@@ -281,11 +291,42 @@ private struct TouchPadDecor: View {
                 .opacity(headphonesModeUnsupported ? 0.55 : 1)
                 .breatheEffect(headphonesModeEnabled)
         case .back:
-            TouchPadGlyph(systemImage: icon, flash: flash)
+            TouchPadBackGlyph(flash: flash)
                 .environment(\.layoutDirection, layoutDirection)
         default:
             TouchPadGlyph(systemImage: icon, flash: flash)
         }
+    }
+}
+
+/// Bottom-trailing Back / Home button rendered as a subtle concentric circle
+/// with a left chevron, distinct from directional swipe arrows.
+private struct TouchPadBackGlyph: View {
+    let flash: Int
+
+    @State private var lit = false
+
+    var body: some View {
+        Image(systemName: "chevron.backward")
+            .font(.system(size: 18, weight: .semibold))
+            .foregroundStyle(lit ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+            .symbolEffect(.bounce, value: flash)
+            .frame(width: 44, height: 44)
+            .background {
+                Circle()
+                    .fill(Color.primary.opacity(lit ? 0.16 : 0.07))
+                    .overlay(Circle().strokeBorder(Color.primary.opacity(0.08)))
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onChange(of: flash) {
+                lit = true
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(120))
+                    withAnimation(.easeOut(duration: 0.3)) {
+                        lit = false
+                    }
+                }
+            }
     }
 }
 
@@ -389,16 +430,16 @@ private struct TouchPadPulse<Content: View>: View {
     @State private var shownSerial: Int?
 
     var body: some View {
-        content(phase)
+        content(shownSerial == serial ? phase : .rest)
             .task(id: serial) {
                 guard shownSerial != serial else { return }
+                phase = .rest
                 shownSerial = serial
                 defer {
                     if phase != .end {
                         phase = .end
                     }
                 }
-                phase = .rest
                 try? await Task.sleep(for: .milliseconds(16))
                 guard !Task.isCancelled else { return }
                 withAnimation(rise) { phase = .start }
@@ -406,6 +447,42 @@ private struct TouchPadPulse<Content: View>: View {
                 guard !Task.isCancelled else { return }
                 withAnimation(fall) { phase = .end }
             }
+    }
+}
+
+/// Faint left-edge knurl ticks and speaker glyph shown while the rail is hidden,
+/// so the volume edge is findable without competing with the swipe field.
+private struct TouchPadRailRestCue: View {
+    let layout: TouchPadLayout
+
+    var body: some View {
+        let rail = layout.rail
+        if rail.height >= 40 {
+            let showTicks = rail.height >= 88
+            VStack(spacing: 4.5) {
+                if showTicks {
+                    tick(opacity: 0.1)
+                    tick(opacity: 0.16)
+                    tick(opacity: 0.22)
+                }
+                Image(systemName: "speaker.wave.2")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(Color.primary.opacity(0.28))
+                    .padding(.vertical, showTicks ? 2 : 0)
+                if showTicks {
+                    tick(opacity: 0.22)
+                    tick(opacity: 0.16)
+                    tick(opacity: 0.1)
+                }
+            }
+            .position(x: rail.minX + 13, y: rail.midY)
+        }
+    }
+
+    private func tick(opacity: Double) -> some View {
+        Capsule()
+            .fill(Color.primary.opacity(opacity))
+            .frame(width: 8, height: 1.5)
     }
 }
 
@@ -476,17 +553,20 @@ private struct TouchPadFeedback: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             Color.clear
-            ForEach(model.glowPoints.keys.sorted(), id: \.self) { key in
-                if let point = model.glowPoints[key] {
-                    Circle()
-                        .fill(RadialGradient(
-                            colors: [Color.primary.opacity(0.16), Color.primary.opacity(0)],
-                            center: .center, startRadius: 0, endRadius: 64))
-                        .frame(width: 128, height: 128)
-                        .position(point)
-                        .transition(.opacity)
+            ZStack(alignment: .topLeading) {
+                ForEach(model.glowPoints.keys.sorted(), id: \.self) { key in
+                    if let point = model.glowPoints[key] {
+                        Circle()
+                            .fill(RadialGradient(
+                                colors: [Color.primary.opacity(0.16), Color.primary.opacity(0)],
+                                center: .center, startRadius: 0, endRadius: 64))
+                            .frame(width: 128, height: 128)
+                            .position(point)
+                            .transition(.opacity)
+                    }
                 }
             }
+            .animation(.easeOut(duration: 0.3), value: Set(model.glowPoints.keys))
             ForEach(arrows, id: \.button) { arrow in
                 TouchPadChevron(direction: arrow.button, flash: model.flashCount(arrow.button))
                     .position(arrow.point)
@@ -499,6 +579,8 @@ private struct TouchPadFeedback: View {
                         .scaleEffect(pulse == .end && !reduceMotion ? 1.3 : 0.4)
                         .opacity(pulse == .start ? 1 : 0)
                 }
+                .id(ripple.serial)
+                .transition(.identity)
                 .position(ripple.point)
             }
             if let echo = model.echo {
@@ -509,10 +591,11 @@ private struct TouchPadFeedback: View {
                         .scaleEffect(reduceMotion ? 1 : (pulse == .rest ? 0.85 : pulse == .start ? 1 : 1.25))
                         .opacity(pulse == .start ? 0.9 : 0)
                 }
+                .id(echo.serial)
+                .transition(.identity)
                 .position(x: layout.field.midX, y: layout.field.midY)
             }
         }
-        .animation(.easeOut(duration: 0.3), value: Set(model.glowPoints.keys))
         .allowsHitTesting(false)
     }
 }
@@ -562,6 +645,155 @@ struct TouchPadHeadphonesButton: View {
             .glassEffectIfSupported(in: Circle())
             .contentShape(Circle())
             .animation(.smooth(duration: 0.25), value: isEnabled)
+    }
+}
+
+/// Partial-screen remote console for iPad: a compact card holding header
+/// controls, the swipe surface with its combined Back / Home corner button,
+/// and keyboard + voice search at the bottom.
+struct TouchPadPadRemote<Title: View, KeyboardButton: View, VoiceButton: View>: View {
+    let isActive: Bool
+    let mediaActive: Bool
+    let volumeActivity: Int
+    let headphonesModeEnabled: Bool
+    let headphonesModeUnsupported: Bool
+    let volumeRoutedOverHDMI: Bool
+    let showsVoiceButton: Bool
+    let pressCounter: (RemoteButton) -> Int
+    let action: (RemoteButton) -> Void
+    let onTimedMute: (Int) -> Void
+    @ViewBuilder let title: () -> Title
+    @ViewBuilder let keyboardButton: () -> KeyboardButton
+    @ViewBuilder let voiceButton: () -> VoiceButton
+
+    @AppStorageColor(UserDefaultKeys.customAccentColor) private var accentColor: Color = Color("AccentColor")
+    @State private var showHeadphonesTip = false
+    @State private var showHeadphonesUnsupportedTip = false
+
+    var body: some View {
+        VStack(spacing: 16) {
+            headerBar
+            TouchPadView(
+                isActive: isActive,
+                headphonesInBar: true,
+                fullBleed: false,
+                showsHeader: false,
+                showsBackZone: true,
+                mediaActive: mediaActive,
+                volumeActivity: volumeActivity,
+                headphonesModeEnabled: headphonesModeEnabled,
+                headphonesModeUnsupported: headphonesModeUnsupported,
+                volumeRoutedOverHDMI: volumeRoutedOverHDMI,
+                action: action,
+                onTimedMute: onTimedMute
+            ) {
+                EmptyView()
+            }
+            .frame(minHeight: 180, idealHeight: 380, maxHeight: 440)
+            .layoutPriority(1)
+
+            bottomBar
+        }
+        .padding(18)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 38, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 38, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.08))
+        )
+        .shadow(color: .black.opacity(0.12), radius: 20, y: 8)
+        .frame(maxWidth: 380)
+    }
+
+    private var headerBar: some View {
+        HStack(spacing: 8) {
+            headphonesButton
+            ZStack {
+                title()
+            }
+            .frame(maxWidth: .infinity)
+            powerButton
+        }
+        .frame(height: 44)
+    }
+
+    private var bottomBar: some View {
+        HStack(spacing: 20) {
+            keyboardButton()
+            if showsVoiceButton {
+                voiceButton()
+            }
+        }
+        .frame(height: 48)
+    }
+
+    private var headphonesButton: some View {
+        Button {
+            press(.headphonesMode)
+        } label: {
+            Image(systemName: RemoteButton.headphonesMode.systemIcon ?? "headphones")
+                .font(.body.weight(.medium))
+                .foregroundStyle(headphonesModeEnabled ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+                .symbolEffect(.breathe, options: .repeating, isActive: headphonesModeEnabled)
+                .frame(width: 44, height: 44)
+                .background {
+                    if headphonesModeEnabled {
+                        Circle().fill(accentColor)
+                    } else {
+                        Circle().fill(.regularMaterial)
+                    }
+                }
+                .glassEffectIfSupported(in: Circle())
+                .overlay(Circle().strokeBorder(Color.primary.opacity(0.08)))
+                .contentShape(Circle())
+                .opacity(headphonesModeUnsupported ? 0.55 : 1)
+                .animation(.smooth(duration: 0.25), value: headphonesModeEnabled)
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.impact, trigger: pressCounter(.headphonesMode))
+        .accessibilityLabel(RemoteButton.headphonesMode.description)
+        .accessibilityAddTraits(headphonesModeEnabled ? .isSelected : [])
+        .customKeyboardShortcut(.headphonesMode)
+        .popover(isPresented: $showHeadphonesUnsupportedTip) {
+            HeadphonesUnsupportedTipContent()
+        }
+        .popover(isPresented: $showHeadphonesTip) {
+            HeadphonesModeTipContent()
+        }
+    }
+
+    private var powerButton: some View {
+        Button(role: .destructive) {
+            press(.power)
+        } label: {
+            Image(systemName: RemoteButton.power.systemIcon ?? "power")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(.white)
+                .symbolEffect(.bounce, value: pressCounter(.power))
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(.red))
+                .glassEffectIfSupported(in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.impact, trigger: pressCounter(.power))
+        .accessibilityLabel(RemoteButton.power.description)
+        .customKeyboardShortcut(.power)
+    }
+
+    private func press(_ button: RemoteButton) {
+        let outcome = RemoteTipBookkeeping.record(
+            button,
+            headphonesModeUnsupported: headphonesModeUnsupported,
+            volumeRoutedOverHDMI: volumeRoutedOverHDMI
+        )
+        if outcome.showsUnsupportedTip {
+            showHeadphonesUnsupportedTip = true
+        }
+        if let promo = outcome.headphonesPromo {
+            showHeadphonesTip = promo
+        }
+        guard outcome.sendsPress else { return }
+        action(button)
     }
 }
 #endif

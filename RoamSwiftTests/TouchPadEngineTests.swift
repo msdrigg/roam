@@ -263,24 +263,43 @@ struct TouchPadEngineTests {
 
     // MARK: Two fingers
 
-    @Test func twoFingerTapIsOptions() {
+    @Test func twoFingerTapIsMute() {
         var driver = Driver()
         driver.down(150, 200, id: 1)
         driver.down(230, 200, id: 2)
         driver.up(150, 200, id: 1)
         driver.up(230, 200, id: 2)
-        #expect(driver.presses == [RemoteButton.options])
-        #expect(driver.events.contains(.press(.options, echo: true)))
+        #expect(driver.presses == [RemoteButton.mute])
+        #expect(driver.events.contains(.press(.mute, echo: true)))
         #expect(driver.events.contains(.haptic(.medium)))
     }
 
-    @Test func slowTwoFingerTapDoesNothing() {
+    @Test func twoFingerHoldSendsOptionsOnceAndLiftIsSilent() {
         var driver = Driver()
         driver.down(150, 200, id: 1)
         driver.down(230, 200, id: 2)
+        driver.wait(0.44)
+        #expect(driver.presses.isEmpty)
         driver.wait(0.5)
-        driver.up(150, 200, id: 1)
-        driver.up(230, 200, id: 2)
+        #expect(driver.presses == [RemoteButton.options])
+        #expect(driver.events.contains(.press(.options, echo: true)))
+        #expect(driver.events.contains(.haptic(.heavy)))
+        driver.move(150, 150, id: 1)
+        driver.move(230, 150, id: 2)
+        driver.up(150, 150, id: 1)
+        driver.up(230, 150, id: 2)
+        #expect(driver.presses == [RemoteButton.options])
+    }
+
+    @Test func twoFingerSmallDragSuppressesHoldAndTap() {
+        var driver = Driver()
+        driver.down(150, 200, id: 1)
+        driver.down(230, 200, id: 2)
+        driver.move(165, 200, id: 1)
+        driver.move(245, 200, id: 2)
+        driver.wait(0.6)
+        driver.up(165, 200, id: 1)
+        driver.up(245, 200, id: 2)
         #expect(driver.presses.isEmpty)
     }
 
@@ -392,7 +411,9 @@ struct TouchPadEngineTests {
     @Test func backZoneTapsBackAndHoldsHome() {
         var driver = Driver(backZone: true)
         let back = driver.engine.layout.frame(for: .back)!
-        #expect(back.minX >= driver.engine.layout.frame(for: .headphonesMode)!.maxX)
+        #expect(back.maxX == 340)
+        #expect(back.maxY == 420)
+        #expect(back.minY >= driver.engine.layout.header.maxY)
         driver.down(back.midX, back.midY)
         driver.up(back.midX, back.midY)
         #expect(driver.presses == [RemoteButton.back])
@@ -595,41 +616,48 @@ struct TouchPadEngineTests {
         #expect(!driver.engine.railVisible)
     }
 
-    @Test func twoFingerTapStartingOnTheRailIsOptions() {
+    @Test func twoFingerTapStartingOnTheRailIsMute() {
         var driver = Driver()
         driver.down(30, 236, id: 1)
         driver.down(110, 236, id: 2)
         driver.up(30, 236, id: 1)
         driver.up(110, 236, id: 2)
-        #expect(driver.presses == [RemoteButton.options])
+        #expect(driver.presses == [RemoteButton.mute])
     }
 
     // MARK: Layout
 
     @Test func railStaysLeftInBothDirections() {
-        for rightToLeft in [false, true] {
-            let layout = TouchPadLayout(size: CGSize(width: 340, height: 420), isRightToLeft: rightToLeft, showsBackZone: true)
-            #expect(layout.rail == CGRect(x: 0, y: 52, width: 52, height: 368))
-            #expect(layout.region(at: CGPoint(x: 10, y: 200)) == .rail)
-            #expect(layout.timedMuteAnchor.x > layout.rail.maxX)
-        }
+        let ltr = TouchPadLayout(size: CGSize(width: 340, height: 420), isRightToLeft: false, showsBackZone: true)
+        #expect(ltr.rail == CGRect(x: 0, y: 52, width: 52, height: 368))
+        #expect(ltr.region(at: CGPoint(x: 10, y: 200)) == .rail)
+        #expect(ltr.timedMuteAnchor.x > ltr.rail.maxX)
+
+        let rtl = TouchPadLayout(size: CGSize(width: 340, height: 420), isRightToLeft: true, showsBackZone: true)
+        let rtlBack = rtl.frame(for: .back)!
+        #expect(rtl.rail == CGRect(x: 0, y: 52, width: 52, height: 368 - rtlBack.height))
+        #expect(rtl.region(at: CGPoint(x: 10, y: 200)) == .rail)
+        #expect(rtl.region(at: CGPoint(x: rtlBack.midX, y: rtlBack.midY)) == .zone(.back))
+        #expect(rtl.timedMuteAnchor.x > rtl.rail.maxX)
     }
 
-    @Test func headerMirrorsRightToLeft() {
+    @Test func headerAndBackMirrorRightToLeft() {
         let ltr = TouchPadLayout(size: CGSize(width: 340, height: 420), isRightToLeft: false, showsBackZone: true)
         let rtl = TouchPadLayout(size: CGSize(width: 340, height: 420), isRightToLeft: true, showsBackZone: true)
         let ltrHeadphones = ltr.frame(for: .headphonesMode)!
+        let ltrBack = ltr.frame(for: .back)!
         let ltrPower = ltr.frame(for: .power)!
         let rtlHeadphones = rtl.frame(for: .headphonesMode)!
         let rtlBack = rtl.frame(for: .back)!
         let rtlPower = rtl.frame(for: .power)!
         #expect(ltrHeadphones.minX == 0)
         #expect(ltrPower.maxX == 340)
+        #expect(ltrBack.maxX == 340 && ltrBack.maxY == 420)
         #expect(rtlHeadphones.maxX == 340)
-        #expect(rtlBack.maxX == rtlHeadphones.minX)
+        #expect(rtlBack.minX == 0 && rtlBack.maxY == 420)
         #expect(rtlPower.minX == 0)
         #expect(rtl.region(at: CGPoint(x: 58, y: 26)) == .deadSpace)
-        #expect(rtl.rail == ltr.rail)
+        #expect(rtl.rail.maxY <= rtlBack.minY)
     }
 
     @Test func compactHeightKeepsTheSameZones() {
@@ -643,9 +671,20 @@ struct TouchPadEngineTests {
     @Test func titleSitsBetweenTheHeaderZones() {
         let layout = TouchPadLayout(size: CGSize(width: 340, height: 420), isRightToLeft: false, showsBackZone: true)
         let title = layout.titleFrame
-        #expect(title.minX >= layout.frame(for: .back)!.maxX)
+        #expect(title.minX >= layout.frame(for: .headphonesMode)!.maxX)
         #expect(title.maxX <= layout.headerDeadSpace[0].minX)
         #expect(abs(title.midX - layout.header.midX) < 0.5)
+    }
+
+    @Test func headerlessLayoutHasNoHeaderZones() {
+        let layout = TouchPadLayout(
+            size: CGSize(width: 344, height: 300), isRightToLeft: false, showsBackZone: false,
+            showsHeadphonesZone: false, showsHeader: false)
+        #expect(layout.header == .zero)
+        #expect(layout.zones.isEmpty)
+        #expect(layout.titleFrame == .zero)
+        #expect(layout.field == CGRect(x: 0, y: 0, width: 344, height: 300))
+        #expect(layout.rail == CGRect(x: 0, y: 0, width: 52, height: 300))
     }
 
     // MARK: Media state

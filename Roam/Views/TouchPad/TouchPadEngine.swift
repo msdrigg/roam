@@ -5,6 +5,7 @@ enum TouchPadTuning {
     // Layout, in points.
     static let headerHeight: CGFloat = 52
     static let headerZoneWidth: CGFloat = 52
+    static let backZoneSize: CGFloat = 60
     static let railWidth: CGFloat = 52
     static let powerDeadSpace: CGFloat = 12
     static let chipWidth: CGFloat = 60
@@ -30,7 +31,6 @@ enum TouchPadTuning {
 
     // Two fingers.
     static let pairTapSlop: CGFloat = 12
-    static let pairTapTime: TimeInterval = 0.4
     static let pairSwipe: CGFloat = 40
     static let pairVolumeStep: CGFloat = 16
 
@@ -119,6 +119,7 @@ struct TouchPadEngine {
         var maxTravel: CGFloat = 0
         var axis: Axis?
         var volumeSteps = 0
+        var holdFired = false
     }
 
     private struct Rail {
@@ -203,7 +204,12 @@ struct TouchPadEngine {
                 return nil
             }
             return rail.startTime + TouchPadTuning.railHoldDelay
-        case .none, .pair, .finished:
+        case .pair(let pair):
+            guard !pair.holdFired, pair.axis == nil, pair.maxTravel < TouchPadTuning.pairTapSlop else {
+                return nil
+            }
+            return pair.startTime + TouchPadTuning.holdDelay
+        case .none, .finished:
             return nil
         }
     }
@@ -385,9 +391,9 @@ struct TouchPadEngine {
             }
         case .pair(let pair) where pair.ids.contains(touch.id):
             gesture = .finished
-            let quick = touch.time - pair.startTime < TouchPadTuning.pairTapTime
-            if !cancelled, pair.axis == nil, pair.maxTravel < TouchPadTuning.pairTapSlop, quick {
-                events += [.press(.options, echo: true), .haptic(.medium)]
+            let quick = touch.time - pair.startTime < TouchPadTuning.holdDelay
+            if !cancelled, !pair.holdFired, pair.axis == nil, pair.maxTravel < TouchPadTuning.pairTapSlop, quick {
+                events += [.press(.mute, echo: true), .haptic(.medium)]
             }
         case .rail(let rail) where rail.id == touch.id:
             gesture = .finished
@@ -503,6 +509,7 @@ struct TouchPadEngine {
 
     private mutating func movePair(_ pair: inout Pair, touch: TouchPadTouch, into events: inout [TouchPadEvent]) {
         pair.points[touch.id] = touch.point
+        guard !pair.holdFired else { return }
         guard let first = pair.points[pair.ids[0]], let second = pair.points[pair.ids[1]] else { return }
         let centroid = Self.midpoint(first, second)
         let dx = centroid.x - pair.startCentroid.x
@@ -628,7 +635,11 @@ struct TouchPadEngine {
                 rail.nextRepeat = time + TouchPadTuning.railRepeatInterval
             }
             gesture = .rail(rail)
-        case .none, .pair, .finished:
+        case .pair(var pair):
+            pair.holdFired = true
+            events += [.press(.options, echo: true), .haptic(.heavy)]
+            gesture = .pair(pair)
+        case .none, .finished:
             return
         }
     }

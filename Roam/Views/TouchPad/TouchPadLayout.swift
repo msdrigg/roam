@@ -34,11 +34,12 @@ struct TouchPadZone: Equatable, Identifiable {
 
 /// Surface geometry in the view's own coordinates, which UIKit never mirrors.
 /// The rail lies over the field's physical left edge, beside the phone's
-/// volume buttons, in both layout directions. The header row mirrors in
-/// right-to-left layouts.
+/// volume buttons, in both layout directions. The header and bottom-trailing
+/// back zone mirror in right-to-left layouts.
 struct TouchPadLayout: Equatable {
     let size: CGSize
     let isRightToLeft: Bool
+    let showsHeader: Bool
     let showsBackZone: Bool
     let showsHeadphonesZone: Bool
     let header: CGRect
@@ -47,39 +48,53 @@ struct TouchPadLayout: Equatable {
     let rail: CGRect
     let field: CGRect
 
-    init(size: CGSize, isRightToLeft: Bool, showsBackZone: Bool, showsHeadphonesZone: Bool = true) {
+    init(
+        size: CGSize, isRightToLeft: Bool, showsBackZone: Bool, showsHeadphonesZone: Bool = true,
+        showsHeader: Bool = true
+    ) {
         let tuning = TouchPadTuning.self
         let width = max(0, size.width)
         let height = max(0, size.height)
         self.size = CGSize(width: width, height: height)
         self.isRightToLeft = isRightToLeft
+        self.showsHeader = showsHeader
         self.showsBackZone = showsBackZone
         self.showsHeadphonesZone = showsHeadphonesZone
 
-        let headerHeight = min(tuning.headerHeight, height)
-        let header = CGRect(x: 0, y: 0, width: width, height: headerHeight)
+        let headerHeight = showsHeader ? min(tuning.headerHeight, height) : 0
+        let header = showsHeader ? CGRect(x: 0, y: 0, width: width, height: headerHeight) : .zero
         self.header = header
         field = CGRect(x: 0, y: headerHeight, width: width, height: height - headerHeight)
-        rail = CGRect(x: 0, y: headerHeight, width: min(tuning.railWidth, width), height: field.height)
 
         let mirror = { (rect: CGRect) in
             guard isRightToLeft else { return rect }
-            return CGRect(
-                x: header.minX + header.maxX - rect.maxX, y: rect.minY, width: rect.width, height: rect.height)
+            return CGRect(x: width - rect.maxX, y: rect.minY, width: rect.width, height: rect.height)
         }
-        let zoneWidth = min(tuning.headerZoneWidth, header.width / 4)
         var zones: [TouchPadZone] = []
-        var x = header.minX
-        let leading: [RemoteButton] = (showsHeadphonesZone ? [.headphonesMode] : []) + (showsBackZone ? [.back] : [])
-        for button in leading {
-            zones.append(TouchPadZone(
-                button: button, frame: mirror(CGRect(x: x, y: 0, width: zoneWidth, height: headerHeight))))
-            x += zoneWidth
+        if showsHeader {
+            let zoneWidth = min(tuning.headerZoneWidth, width / 4)
+            if showsHeadphonesZone {
+                zones.append(TouchPadZone(
+                    button: .headphonesMode, frame: mirror(CGRect(x: 0, y: 0, width: zoneWidth, height: headerHeight))))
+            }
+            let power = CGRect(x: width - zoneWidth, y: 0, width: zoneWidth, height: headerHeight)
+            zones.append(TouchPadZone(button: .power, frame: mirror(power)))
+            headerDeadSpace = [mirror(CGRect(
+                x: power.minX - tuning.powerDeadSpace, y: 0, width: tuning.powerDeadSpace, height: headerHeight))]
+        } else {
+            headerDeadSpace = []
         }
-        let power = CGRect(x: header.maxX - zoneWidth, y: 0, width: zoneWidth, height: headerHeight)
-        zones.append(TouchPadZone(button: .power, frame: mirror(power)))
-        headerDeadSpace = [mirror(CGRect(
-            x: power.minX - tuning.powerDeadSpace, y: 0, width: tuning.powerDeadSpace, height: headerHeight))]
+
+        let backSize = showsBackZone ? min(tuning.backZoneSize, width / 3, field.height) : 0
+        if showsBackZone, backSize > 0 {
+            let back = CGRect(x: width - backSize, y: height - backSize, width: backSize, height: backSize)
+            zones.append(TouchPadZone(button: .back, frame: mirror(back)))
+        }
+
+        // In right-to-left layouts the back zone sits at the bottom-left, so
+        // the physical-left rail ends above it.
+        let railHeight = isRightToLeft ? max(0, field.height - backSize) : field.height
+        rail = CGRect(x: 0, y: headerHeight, width: min(tuning.railWidth, width), height: railHeight)
 
         self.zones = zones
     }
@@ -122,9 +137,10 @@ struct TouchPadLayout: Equatable {
 
     /// The space between the header zones, where the device name goes.
     var titleFrame: CGRect {
-        let zoneFrames = zones.map(\.frame) + headerDeadSpace
-        let leadingEdge = zoneFrames.filter { $0.midX < header.midX }.map(\.maxX).max() ?? header.minX
-        let trailingEdge = zoneFrames.filter { $0.midX >= header.midX }.map(\.minX).min() ?? header.maxX
+        guard showsHeader else { return .zero }
+        let headerZones = zones.map(\.frame).filter { $0.maxY <= header.maxY } + headerDeadSpace
+        let leadingEdge = headerZones.filter { $0.midX < header.midX }.map(\.maxX).max() ?? header.minX
+        let trailingEdge = headerZones.filter { $0.midX >= header.midX }.map(\.minX).min() ?? header.maxX
         let inset = max(leadingEdge - header.minX, header.maxX - trailingEdge)
         return CGRect(x: header.minX + inset, y: header.minY, width: max(0, header.width - inset * 2), height: header.height)
     }

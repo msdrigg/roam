@@ -53,9 +53,13 @@ struct TouchPadLegend: View {
                 title: String(localized: "Two fingers", comment: "Touch pad legend heading for two-finger gestures"),
                 rows: [
                     Row(
-                        systemImage: "asterisk",
+                        systemImage: "speaker.slash",
                         gesture: String(localized: "Tap", comment: "Touch pad legend gesture"),
-                        action: String(localized: "Options", comment: "Touch pad legend action for a two-finger tap")),
+                        action: String(localized: "Mute", comment: "Touch pad legend action for a two-finger tap")),
+                    Row(
+                        systemImage: "asterisk",
+                        gesture: String(localized: "Hold", comment: "Touch pad legend gesture"),
+                        action: String(localized: "Options", comment: "Touch pad legend action for a two-finger hold")),
                     Row(
                         systemImage: "arrow.left.and.right",
                         gesture: String(localized: "Sideways", comment: "Touch pad legend gesture"),
@@ -93,7 +97,7 @@ struct TouchPadLegend: View {
                 title: String(localized: "Back button", comment: "Touch pad legend heading for the Back button"),
                 rows: [
                     Row(
-                        systemImage: "arrow.left",
+                        systemImage: "chevron.backward",
                         gesture: String(localized: "Tap", comment: "Touch pad legend gesture"),
                         action: RemoteButton.back.description),
                     Row(

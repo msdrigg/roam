@@ -10,11 +10,12 @@ import WatchConnectivity
 /// buttons.
 private let iPadMinContentWidth: CGFloat = 460
 private let iPadMinContentHeight: CGFloat = 560
+/// The touch pad card fits narrow Slide Over and Stage Manager windows without horizontal scroll.
+private let iPadMinTouchPadContentWidth: CGFloat = 300
+private let iPadMinTouchPadContentHeight: CGFloat = 480
 /// Taller panes get the remote as a block this high, centered, instead of
 /// its Spacers stretching the buttons across the whole pane.
 private let iPadMaxContentHeight: CGFloat = 820
-/// The touch pad grows to fill the pane, so it gets a taller block.
-private let iPadMaxTouchPadContentHeight: CGFloat = 1180
 
 /// Top-level container for iOS / iPadOS / visionOS. Dispatches to:
 ///   • `PhoneHomeView` on iPhone (adaptive sidebar or grid and paged remote)
@@ -44,9 +45,8 @@ struct RemoteRoot: View {
     @Environment(\.accessibilitySwitchControlEnabled) private var switchControlEnabled
 
     /// Matches `RemoteViewContained`, which shows the buttons under VoiceOver and Switch Control.
-    private var iPadContentHeightCap: CGFloat {
+    private var usesPadTouchPad: Bool {
         touchPadEnabled && !voiceOverEnabled && !switchControlEnabled
-            ? iPadMaxTouchPadContentHeight : iPadMaxContentHeight
     }
     #endif
 
@@ -191,7 +191,7 @@ struct RemoteRoot: View {
                         unreadMessages: unreadMessages,
                         externalShowKeyboard: $iPadKeyboardShown
                     )
-                    .frame(maxHeight: iPadContentHeightCap)
+                    .frame(maxHeight: iPadMaxContentHeight)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     // A two-axis ScrollView proposes an unbounded size and
                     // pins its content top-leading, so `.frame(minWidth:)`
@@ -202,9 +202,9 @@ struct RemoteRoot: View {
                     .containerRelativeFrame([.horizontal, .vertical]) { length, axis in
                         switch axis {
                         case .horizontal:
-                            max(length, iPadMinContentWidth)
+                            max(length, usesPadTouchPad ? iPadMinTouchPadContentWidth : iPadMinContentWidth)
                         case .vertical:
-                            max(length, iPadMinContentHeight)
+                            max(length, usesPadTouchPad ? iPadMinTouchPadContentHeight : iPadMinContentHeight)
                         }
                     }
                 }
