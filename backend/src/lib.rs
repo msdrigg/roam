@@ -6,13 +6,14 @@ use std::{
 
 use anyhow::Context;
 use apns::ApnsClient;
-use database::{DatabaseClient, DeviceInfo, User, UserUpdate};
+use database::{CachedMessage, DatabaseClient, DeviceInfo, User, UserUpdate};
 use discord::{DiscordClient, DiscordMessage, DiscordMessageOptions, SUPPORT_ONLY_PREFIX};
 use presence::{PresenceClient, UserPresenceInfo};
 use server::ApiError;
 
 use crate::symbolicate::{DsymUploadMetadata, StoredDsymArchive, SymbolicationClient};
 
+pub mod activity;
 pub mod ai_responder;
 pub mod apns;
 pub mod attest;
@@ -21,12 +22,14 @@ pub mod cli;
 pub mod crash_records;
 pub mod crash_rules;
 pub mod database;
+pub mod database_analytics;
 pub mod discord;
 pub mod ecp_keys;
 pub mod gateway;
 pub mod logging;
 pub mod presence;
 pub mod server;
+pub mod slash_commands;
 pub mod symbolicate;
 pub mod tasks;
 mod utils;
@@ -36,6 +39,7 @@ pub type UserId = String;
 #[derive(Clone)]
 pub struct AppContext {
     db_client: DatabaseClient,
+    activity_coalescer: activity::ActivityCoalescer,
     presence_info: PresenceClient,
     discord_client: DiscordClient,
     symbolicate_client: symbolicate::SymbolicationClient,
@@ -67,6 +71,10 @@ pub struct AppContext {
     ai_responder_model: String,
     ai_responder_delay: Duration,
     ai_responder_docs: Arc<ai_responder::DocsIndex>,
+    discord_post_crashes: bool,
+    slash_commands_bot: String,
+    discord_admin_user_ids: Arc<Vec<i64>>,
+    log_retention_days: u64,
 }
 
 impl AppContext {
@@ -123,6 +131,7 @@ impl AppContext {
 
         Ok(Self {
             db_client,
+            activity_coalescer: activity::ActivityCoalescer::new(),
             discord_client,
             apns_client,
             discord_bot_id: cli.discord_bot_id,
@@ -158,11 +167,43 @@ impl AppContext {
             ai_responder_model: cli.ai_responder_model,
             ai_responder_delay: Duration::from_secs(cli.ai_responder_delay_seconds),
             ai_responder_docs: Arc::new(ai_responder_docs),
+            discord_post_crashes: cli.discord_post_crashes,
+            slash_commands_bot: cli.slash_commands_bot,
+            discord_admin_user_ids: Arc::new(cli.discord_admin_user_ids),
+            log_retention_days: cli.log_retention_days,
         })
     }
 
     pub fn db_client(&self) -> &DatabaseClient {
         &self.db_client
+    }
+
+    pub fn activity_coalescer(&self) -> &activity::ActivityCoalescer {
+        &self.activity_coalescer
+    }
+
+    pub fn discord_post_crashes(&self) -> bool {
+        self.discord_post_crashes
+    }
+
+    pub fn slash_commands_bot(&self) -> &str {
+        &self.slash_commands_bot
+    }
+
+    pub fn discord_admin_user_ids(&self) -> &[i64] {
+        &self.discord_admin_user_ids
+    }
+
+    pub fn is_discord_admin(&self, user_id: i64) -> bool {
+        if self.discord_admin_user_ids.is_empty() {
+            self.ai_responder_human_support_user_id == Some(user_id)
+        } else {
+            self.discord_admin_user_ids.contains(&user_id)
+        }
+    }
+
+    pub fn log_retention_days(&self) -> u64 {
+        self.log_retention_days
     }
 
     pub fn symbolicate_client(&self) -> &SymbolicationClient {
@@ -461,12 +502,13 @@ impl AppContext {
         Ok(())
     }
 
-    async fn refresh_user(
+    pub async fn refresh_user(
         &self,
         mut user: database::User,
         apns_token: Option<&String>,
         installation_info: &Option<DeviceInfo>,
     ) -> Result<database::User, ApiError> {
+        let now_ms = chrono::Utc::now().timestamp_millis();
         let old_apns_token = user.apns_token.clone();
         let old_installation_info = user.device_info.clone().map(|it| it.0);
         if (apns_token.is_some() && apns_token != old_apns_token.as_ref())
@@ -474,78 +516,106 @@ impl AppContext {
         {
             user = self
                 .db_client()
-                .update_user(
+                .ensure_user_row(
                     &user.device_id,
                     &UserUpdate {
                         apns_token: apns_token.cloned(),
                         device_info: installation_info.clone(),
                         ..Default::default()
                     },
+                    now_ms,
                 )
                 .await
                 .map_err(ApiError::DatabaseError)?;
+        }
 
-            self.send_device_info(&user).await?;
+        if let Err(err) = self
+            .activity_coalescer
+            .record(
+                self.db_client(),
+                &user.device_id,
+                installation_info.as_ref(),
+                now_ms,
+            )
+            .await
+        {
+            tracing::warn!(
+                user_id = %user.device_id,
+                error = ?err,
+                "Failed to record user activity"
+            );
         }
 
         Ok(user)
     }
 
-    async fn send_device_info(&self, user: &User) -> Result<(), ApiError> {
-        let Some(device_info) = &user.device_info.as_ref() else {
-            return Ok(());
-        };
-
-        tracing::info!("Updating device info for user {}", user.device_id);
-
-        let DeviceInfo {
-            user_id,
-            build_version,
-            os_platform,
-            os_version,
-            user_locale,
-            release_version,
-        } = &device_info.0;
-        let message = format!(
-            "{SUPPORT_ONLY_PREFIX}\n\n### Device info\n\n- **User ID**: {}\n- **Build version**: {}\n- **Release version**: {}\n- **OS platform**: {}\n- **OS version**: {}\n- **User Locale**: {}\n- **APNS Token**: {}",
-            user_id.as_deref().unwrap_or("--"),
-            build_version.as_deref().unwrap_or("--"),
-            release_version.as_deref().unwrap_or("--"),
-            os_platform.as_deref().unwrap_or("--"),
-            os_version.as_deref().unwrap_or("--"),
-            user_locale.as_deref().unwrap_or("--"),
-            user.apns_token.as_deref().unwrap_or("--"),
-        );
-        self.discord_client()
-            .send_message(
-                user.thread_id,
-                &message,
-                None,
-                Some(&DiscordMessageOptions {
-                    notify: false,
-                    ..Default::default()
-                }),
-            )
-            .await
-            .map_err(ApiError::DiscordError)?;
-        Ok(())
-    }
-
-    async fn get_or_create_user(
+    /// Creates or updates a SQLite user row without creating a Discord thread
+    /// or posting device info to Discord.
+    pub async fn ensure_user_record(
         &self,
         device_id: &UserId,
         seed: &UserUpdate,
     ) -> Result<User, ApiError> {
-        // We need to serialize all of these requests so they need to be done with the writer queue
-        let _guard = self.user_create_lock.lock().await;
-        if let Some(user) = self
+        let now_ms = chrono::Utc::now().timestamp_millis();
+        let user = self
+            .db_client()
+            .ensure_user_row(device_id, seed, now_ms)
+            .await
+            .map_err(ApiError::DatabaseError)?;
+
+        if let Err(err) = self
+            .activity_coalescer
+            .record(
+                self.db_client(),
+                &user.device_id,
+                seed.device_info.as_ref(),
+                now_ms,
+            )
+            .await
+        {
+            tracing::warn!(
+                user_id = %user.device_id,
+                error = ?err,
+                "Failed to record user activity"
+            );
+        }
+
+        Ok(user)
+    }
+
+    /// Ensures the user exists in SQLite and has a Discord support thread,
+    /// creating the thread lazily under `user_create_lock` only if needed.
+    pub async fn ensure_user_thread(
+        &self,
+        device_id: &UserId,
+        seed: &UserUpdate,
+    ) -> Result<(User, i64), ApiError> {
+        if let Some(existing) = self
             .db_client()
             .get_user_with_id(device_id)
             .await
             .map_err(ApiError::DatabaseError)?
+            && let Some(thread_id) = existing.thread_id
         {
-            return Ok(user);
+            return Ok((existing, thread_id));
         }
+
+        let _guard = self.user_create_lock.lock().await;
+        if let Some(existing) = self
+            .db_client()
+            .get_user_with_id(device_id)
+            .await
+            .map_err(ApiError::DatabaseError)?
+            && let Some(thread_id) = existing.thread_id
+        {
+            return Ok((existing, thread_id));
+        }
+
+        let now_ms = chrono::Utc::now().timestamp_millis();
+        self.db_client()
+            .ensure_user_row(device_id, seed, now_ms)
+            .await
+            .map_err(ApiError::DatabaseError)?;
 
         let thread_id = self
             .discord_client()
@@ -557,20 +627,199 @@ impl AppContext {
             .await
             .map_err(ApiError::DiscordError)?;
 
-        let user = User {
-            device_id: device_id.to_string(),
-            thread_id,
-            apns_token: seed.apns_token.clone(),
-            device_info: seed.device_info.clone().map(sqlx::types::Json),
-            ai_disabled: false,
-        };
-
-        self.send_device_info(&user).await?;
-
-        self.db_client()
-            .create_user(&user)
+        let user = self
+            .db_client()
+            .attach_user_thread(device_id, thread_id)
             .await
             .map_err(ApiError::DatabaseError)?;
+
+        Ok((user, thread_id))
+    }
+
+    pub async fn cache_discord_message(
+        &self,
+        device_id: &str,
+        thread_id: i64,
+        message: &DiscordMessage,
+    ) -> anyhow::Result<()> {
+        let cached = CachedMessage::from_discord_message(
+            device_id,
+            thread_id,
+            message,
+            self.ai_responder_discord_bot_id,
+            self.ai_responder_human_support_user_id,
+        );
+        self.db_client().upsert_cached_message(&cached).await
+    }
+
+    /// Populates `messages_cache` from Discord on first access for a thread
+    /// whose history has not been synced yet.
+    pub async fn ensure_messages_synced(&self, user: &User) -> Result<(), ApiError> {
+        let Some(thread_id) = user.thread_id else {
+            return Ok(());
+        };
+        if user.messages_synced_at_ms.is_some() {
+            return Ok(());
+        }
+
+        const INITIAL_SYNC_LIMIT: u8 = 100;
+        let messages = self
+            .discord_client()
+            .get_messages_paginated(thread_id, None, None, Some(INITIAL_SYNC_LIMIT))
+            .await
+            .map_err(ApiError::DiscordError)?;
+
+        let cached: Vec<CachedMessage> = messages
+            .iter()
+            .map(|msg| {
+                CachedMessage::from_discord_message(
+                    &user.device_id,
+                    thread_id,
+                    msg,
+                    self.ai_responder_discord_bot_id,
+                    self.ai_responder_human_support_user_id,
+                )
+            })
+            .collect();
+
+        self.db_client()
+            .upsert_cached_messages(&cached)
+            .await
+            .map_err(ApiError::DatabaseError)?;
+
+        let now_ms = chrono::Utc::now().timestamp_millis();
+        self.db_client()
+            .mark_user_messages_synced(&user.device_id, now_ms)
+            .await
+            .map_err(ApiError::DatabaseError)?;
+
+        if messages.len() < usize::from(INITIAL_SYNC_LIMIT) {
+            self.db_client()
+                .mark_user_history_exhausted(&user.device_id, true)
+                .await
+                .map_err(ApiError::DatabaseError)?;
+        }
+
+        Ok(())
+    }
+
+    /// Backfills one older page of messages from Discord into `messages_cache`
+    /// when scrollback reaches past the oldest cached message.
+    pub async fn fetch_and_cache_older_messages(
+        &self,
+        user: &User,
+        before_id: i64,
+        limit: u8,
+    ) -> Result<usize, ApiError> {
+        if user.history_exhausted {
+            return Ok(0);
+        }
+        let Some(thread_id) = user.thread_id else {
+            return Ok(0);
+        };
+
+        let fetch_limit = limit.clamp(1, 100);
+        let messages = self
+            .discord_client()
+            .get_messages_paginated(thread_id, None, Some(before_id), Some(fetch_limit))
+            .await
+            .map_err(ApiError::DiscordError)?;
+
+        let fetched = messages.len();
+        if fetched > 0 {
+            let cached: Vec<CachedMessage> = messages
+                .iter()
+                .map(|msg| {
+                    CachedMessage::from_discord_message(
+                        &user.device_id,
+                        thread_id,
+                        msg,
+                        self.ai_responder_discord_bot_id,
+                        self.ai_responder_human_support_user_id,
+                    )
+                })
+                .collect();
+            self.db_client()
+                .upsert_cached_messages(&cached)
+                .await
+                .map_err(ApiError::DatabaseError)?;
+        }
+
+        if fetched < usize::from(fetch_limit) {
+            self.db_client()
+                .mark_user_history_exhausted(&user.device_id, true)
+                .await
+                .map_err(ApiError::DatabaseError)?;
+        }
+
+        Ok(fetched)
+    }
+
+    pub async fn set_user_ai_disabled(
+        &self,
+        device_id: &str,
+        disabled: bool,
+    ) -> Result<User, ApiError> {
+        self.db_client()
+            .set_user_ai_disabled(device_id, disabled)
+            .await
+            .map_err(ApiError::DatabaseError)?
+            .ok_or_else(|| ApiError::NotFound(format!("User with id {device_id} not found")))
+    }
+
+    pub async fn set_user_developer_unlocked(
+        &self,
+        device_id: &str,
+        unlocked: bool,
+        actor: &str,
+        post_to_thread: bool,
+    ) -> Result<User, ApiError> {
+        let now_ms = chrono::Utc::now().timestamp_millis();
+        let mut user = self
+            .db_client()
+            .set_user_developer_unlocked(device_id, unlocked, Some(actor), now_ms)
+            .await
+            .map_err(ApiError::DatabaseError)?
+            .ok_or_else(|| ApiError::NotFound(format!("User with id {device_id} not found")))?;
+
+        if unlocked && post_to_thread {
+            let thread_id = match user.thread_id {
+                Some(tid) => tid,
+                None => {
+                    let (updated, tid) = self
+                        .ensure_user_thread(&user.device_id, &UserUpdate::default())
+                        .await?;
+                    user = updated;
+                    tid
+                }
+            };
+
+            // Older clients treat messages from the bridge bot as `.me` and
+            // only redeem `:auto_unlock_iap_v1:` when `author == .support`, so
+            // post via the secondary bot whenever it is configured.
+            let sender = if let Some(ai_client) = self.ai_responder_discord_client() {
+                let _ = ai_client.join_thread(thread_id).await;
+                ai_client
+            } else {
+                self.discord_client()
+            };
+            let posted = sender
+                .send_message(
+                    thread_id,
+                    ":auto_unlock_iap_v1:",
+                    None,
+                    Some(&DiscordMessageOptions {
+                        notify: false,
+                        nonce: None,
+                    }),
+                )
+                .await
+                .map_err(ApiError::DiscordError)?;
+
+            self.cache_discord_message(&user.device_id, thread_id, &posted)
+                .await
+                .map_err(ApiError::DatabaseError)?;
+        }
 
         Ok(user)
     }

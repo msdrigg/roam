@@ -1,0 +1,35 @@
+{
+  "db_name": "SQLite",
+  "query": "\n            SELECT COALESCE(crash_day, date(received_at_ms / 1000, 'unixepoch')) AS \"day!: String\",\n                COUNT(*) AS \"crashes!: i64\",\n                COUNT(DISTINCT COALESCE(device_id, CAST(thread_id AS TEXT), user_id)) AS \"devices!: i64\"\n            FROM crash_records\n            WHERE (?1 OR dev_build = 0)\n              AND (?2 IS NULL OR app_version = ?2)\n              AND (?3 IS NULL OR thread_id = ?3)\n              AND (?4 IS NULL OR COALESCE(crash_day, date(received_at_ms / 1000, 'unixepoch')) >= ?4)\n              AND (?5 IS NULL OR device_id = ?5 OR user_id = ?5)\n            GROUP BY 1\n            ORDER BY 1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "name": "day!: String",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "name": "crashes!: i64",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": "Expression"
+      },
+      {
+        "name": "devices!: i64",
+        "ordinal": 2,
+        "type_info": "Integer",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Right": 5
+    },
+    "nullable": [
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "55e4097c0968ca2a6f98329d649c0fa66a54da79d6682770302a9bcb82cb8395"
+}

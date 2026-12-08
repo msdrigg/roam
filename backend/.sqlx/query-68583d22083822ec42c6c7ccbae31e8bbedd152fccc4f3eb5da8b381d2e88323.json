@@ -1,0 +1,12 @@
+{
+  "db_name": "SQLite",
+  "query": "\n            INSERT INTO pending_symbolications (\n                id, device_id, thread_id, upload_id, payload_path, diagnostics_json,\n                installation_info_json, binary_uuids_json, payload_index,\n                received_at_ms, leased_at_ms, completed_at_ms, failed_at_ms,\n                attempts, last_error\n            )\n            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 15
+    },
+    "nullable": []
+  },
+  "hash": "68583d22083822ec42c6c7ccbae31e8bbedd152fccc4f3eb5da8b381d2e88323"
+}

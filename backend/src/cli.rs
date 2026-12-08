@@ -183,6 +183,22 @@ pub struct RoamCli {
     /// Local docs directory used to build the AI responder docs search index
     #[arg(long, env, default_value = "../docs/src/pages")]
     pub ai_responder_docs_dir: String,
+
+    /// Post symbolicated crash reports and diagnostics to Discord threads.
+    #[arg(long, env, default_value_t = false)]
+    pub discord_post_crashes: bool,
+
+    /// Which Discord bot registers and handles slash commands ("auto", "bridge", "ai").
+    #[arg(long, env, default_value = "auto")]
+    pub slash_commands_bot: String,
+
+    /// Comma-separated Discord user IDs allowed to invoke admin slash commands.
+    #[arg(long, env, value_delimiter = ',')]
+    pub discord_admin_user_ids: Vec<i64>,
+
+    /// Days to retain indexed diagnostic logs before reaping.
+    #[arg(long, env, default_value_t = 90)]
+    pub log_retention_days: u64,
 }
 
 impl RoamCli {
@@ -195,5 +211,48 @@ impl RoamCli {
         // Normalize the path to ensure it is absolute
         path = tokio::fs::canonicalize(path).await?;
         Ok(path)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_new_analytics_and_discord_flags_with_defaults_and_overrides() {
+        let cli = RoamCli::parse_from([
+            "roam-backend",
+            "--backend-url",
+            "http://localhost:8080",
+            "--crash-api-key",
+            "secret",
+            "--data-dir",
+            "/tmp/roam-test",
+        ]);
+        assert!(!cli.discord_post_crashes);
+        assert_eq!(cli.slash_commands_bot, "auto");
+        assert!(cli.discord_admin_user_ids.is_empty());
+        assert_eq!(cli.log_retention_days, 90);
+
+        let cli = RoamCli::parse_from([
+            "roam-backend",
+            "--backend-url",
+            "http://localhost:8080",
+            "--crash-api-key",
+            "secret",
+            "--data-dir",
+            "/tmp/roam-test",
+            "--discord-post-crashes",
+            "--slash-commands-bot",
+            "bridge",
+            "--discord-admin-user-ids",
+            "111,222",
+            "--log-retention-days",
+            "30",
+        ]);
+        assert!(cli.discord_post_crashes);
+        assert_eq!(cli.slash_commands_bot, "bridge");
+        assert_eq!(cli.discord_admin_user_ids, vec![111, 222]);
+        assert_eq!(cli.log_retention_days, 30);
     }
 }

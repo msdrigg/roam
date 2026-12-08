@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "\n            UPDATE pending_symbolications\n            SET failed_at_ms = ?\n            WHERE completed_at_ms IS NULL\n              AND failed_at_ms IS NULL\n              AND attempts >= 3\n              -- `leased_at_ms IS NOT NULL` used to be required here, but a\n              -- worker reporting failure clears it. An exhausted row therefore\n              -- matched neither this query (lease was NULL) nor the lease query\n              -- below (attempts >= 3) and sat unfailed forever, so its Discord\n              -- notification never fired. Match a cleared lease too; the\n              -- IS NOT NULL case still covers workers that died holding one.\n              AND (leased_at_ms IS NULL OR leased_at_ms < ?)\n            RETURNING\n                id as \"id!: String\",\n                device_id as \"device_id!: String\",\n                thread_id as \"thread_id!\",\n                payload_path as \"payload_path!: String\",\n                diagnostics_json as \"diagnostics_json!: String\",\n                installation_info_json as \"installation_info_json!: String\",\n                binary_uuids_json as \"binary_uuids_json!: String\",\n                payload_index as \"payload_index!\",\n                received_at_ms as \"received_at_ms!\",\n                leased_at_ms,\n                completed_at_ms,\n                failed_at_ms,\n                attempts as \"attempts!\",\n                last_error\n            ",
+  "query": "\n            UPDATE pending_symbolications\n            SET failed_at_ms = NULL,\n                leased_at_ms = NULL,\n                retry_after_ms = NULL,\n                attempts = 0\n            WHERE completed_at_ms IS NULL\n              AND (failed_at_ms IS NOT NULL OR attempts >= 3)\n              AND payload_reaped_at_ms IS NULL\n              AND (? IS NULL OR last_error LIKE ?)\n            RETURNING\n                id as \"id!: String\",\n                device_id as \"device_id!: String\",\n                thread_id,\n                upload_id,\n                payload_path as \"payload_path!: String\",\n                diagnostics_json as \"diagnostics_json!: String\",\n                installation_info_json as \"installation_info_json!: String\",\n                binary_uuids_json as \"binary_uuids_json!: String\",\n                payload_index as \"payload_index!\",\n                received_at_ms as \"received_at_ms!\",\n                leased_at_ms,\n                completed_at_ms,\n                failed_at_ms,\n                attempts as \"attempts!\",\n                last_error\n            ",
   "describe": {
     "columns": [
       {
@@ -26,7 +26,7 @@
         }
       },
       {
-        "name": "thread_id!",
+        "name": "thread_id",
         "ordinal": 2,
         "type_info": "Integer",
         "origin": {
@@ -37,8 +37,19 @@
         }
       },
       {
-        "name": "payload_path!: String",
+        "name": "upload_id",
         "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "pending_symbolications",
+            "name": "upload_id"
+          }
+        }
+      },
+      {
+        "name": "payload_path!: String",
+        "ordinal": 4,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -49,7 +60,7 @@
       },
       {
         "name": "diagnostics_json!: String",
-        "ordinal": 4,
+        "ordinal": 5,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -60,7 +71,7 @@
       },
       {
         "name": "installation_info_json!: String",
-        "ordinal": 5,
+        "ordinal": 6,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -71,7 +82,7 @@
       },
       {
         "name": "binary_uuids_json!: String",
-        "ordinal": 6,
+        "ordinal": 7,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -82,7 +93,7 @@
       },
       {
         "name": "payload_index!",
-        "ordinal": 7,
+        "ordinal": 8,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -93,7 +104,7 @@
       },
       {
         "name": "received_at_ms!",
-        "ordinal": 8,
+        "ordinal": 9,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -104,7 +115,7 @@
       },
       {
         "name": "leased_at_ms",
-        "ordinal": 9,
+        "ordinal": 10,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -115,7 +126,7 @@
       },
       {
         "name": "completed_at_ms",
-        "ordinal": 10,
+        "ordinal": 11,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -126,7 +137,7 @@
       },
       {
         "name": "failed_at_ms",
-        "ordinal": 11,
+        "ordinal": 12,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -137,7 +148,7 @@
       },
       {
         "name": "attempts!",
-        "ordinal": 12,
+        "ordinal": 13,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -148,7 +159,7 @@
       },
       {
         "name": "last_error",
-        "ordinal": 13,
+        "ordinal": 14,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -164,7 +175,8 @@
     "nullable": [
       true,
       false,
-      false,
+      true,
+      true,
       false,
       false,
       false,
@@ -178,5 +190,5 @@
       true
     ]
   },
-  "hash": "6ee33d926bac358d0e9832ac86fa8d7437d81f984a0e745cd9db8a6b43c5bfb4"
+  "hash": "4e550c03692ccbc4d86edacf3c7332eb83bb08e0dcd60476455af7a2f9b3510b"
 }

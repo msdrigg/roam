@@ -42,6 +42,9 @@ DISCORD_HELP_CHANNEL=
 DISCORD_BOT_ID=
 DISCORD_GUILD_ID=
 DISCORD_TOKEN=
+DISCORD_POST_CRASHES=false
+SLASH_COMMANDS_BOT=auto
+DISCORD_ADMIN_USER_IDS=
 BACKEND_URL=
 CRASH_API_KEY=
 LEGACY_APP_API_KEY=
@@ -54,8 +57,16 @@ APNS_BUNDLE_ID=
 APNS_DISABLED=false
 DATA_DIR=
 DATABASE_URL=
+LOG_RETENTION_DAYS=90
 SQLX_OFFLINE=true
 ```
+
+Behavior toggles and retention:
+
+-   `DISCORD_POST_CRASHES` (default `false`): when `false`, crashes, diagnostic uploads, and auto-review results are stored locally in SQLite and `DATA_DIR` instead of being posted into Discord threads. Set to `true` to restore Discord crash and diagnostic thread posts.
+-   `SLASH_COMMANDS_BOT` (default `auto`): selects which bot registers and handles guild slash commands (`auto`, `ai`, or `bridge`). In `auto` mode, the AI responder bot owns slash commands when enabled and the bridge bot takes over otherwise.
+-   `DISCORD_ADMIN_USER_IDS`: optional comma-separated Discord user IDs authorized to run admin slash commands. When unset, falls back to `AI_RESPONDER_HUMAN_SUPPORT_USER_ID`.
+-   `LOG_RETENTION_DAYS` (default `90`): number of days to retain detailed rows in `diagnostic_logs` and `diagnostic_logs_fts` before background cleanup.
 
 Optional AI responder variables:
 
@@ -93,7 +104,7 @@ The bridge bot creates support threads and posts app-user messages into them.
 OAuth2 guild install scopes:
 
 -   `bot`
--   `applications.commands` only if slash commands are added for this bot.
+-   `applications.commands` when `SLASH_COMMANDS_BOT` resolves to `bridge` (for example `SLASH_COMMANDS_BOT=bridge`, or `auto` when the AI responder is disabled).
 
 Bot permissions:
 
@@ -115,7 +126,7 @@ Create a second Discord application for the AI responder. Do not reuse the bridg
 OAuth2 guild install scopes:
 
 -   `bot`
--   `applications.commands`, because the AI responder auto-registers the guild-scoped `/translate` command at startup.
+-   `applications.commands`, when `SLASH_COMMANDS_BOT` resolves to `ai` (the default under `auto` when `AI_RESPONDER_ENABLED=true`), so the bot can register guild slash commands at startup.
 
 Bot permissions:
 
@@ -124,7 +135,7 @@ Bot permissions:
 -   Send Messages in Threads
 -   Read Message History
 
-The AI responder registers `/translate` as a guild command when it starts. The command accepts a required `text` option, acknowledges privately to the human support user, then sends the translated message visibly in the support thread. Guild command registration is intentionally used so command changes are available immediately in the support server.
+Whichever bot owns slash commands under `SLASH_COMMANDS_BOT` registers the guild commands at startup so changes take effect immediately in the support server.
 
 Privileged gateway intents:
 
@@ -221,7 +232,25 @@ curl https://backend.roam.msd3.io/health
 
 ## Using the system
 
-Human support can send :translate: text, /translate text, or <@bot> :translate: text; reply-style :translate: also uses the referenced message text.
+Human support can send `:translate: text`, `/translate text`, or `<@bot> :translate: text`; reply-style `:translate:` also uses the referenced message text.
+
+### Discord Slash Commands
+
+Guild slash commands are registered and handled by the bot selected via `SLASH_COMMANDS_BOT` (`auto`, `ai`, or `bridge`). Admin commands check `DISCORD_ADMIN_USER_IDS` and fall back to `AI_RESPONDER_HUMAN_SUPPORT_USER_ID` when unset. When optional `user_id` is omitted inside a support thread, the command resolves the user mapped to that thread.
+
+| Command | Purpose |
+|---|---|
+| `/userinfo [user_id]` | Show user profile, version history, recent activity, crash count, and unlock status. |
+| `/versions [days] [platform]` | Show active user breakdown by app version and platform. |
+| `/stats [days]` | Show analytics overview (DAU/WAU/MAU, new users, crashes, crash-free rates). |
+| `/unlock [user_id]` | Grant developer unlock for a user. |
+| `/revokeunlock [user_id]` | Revoke developer unlock for a user. |
+| `/crashes [user_id] [app_version]` | List recent crash reports and summaries. |
+| `/disableai [user_id]` | Disable the AI responder for a user. |
+| `/enableai [user_id]` | Re-enable the AI responder for a user. |
+| `/translate text:<string>` | Translate a reply and post it visibly in the support thread (ephemeral ack to support). |
+
+Upgrade/device-info notices and crash/diagnostic dumps are no longer posted into Discord threads by default. User version changes and activity are tracked in SQLite, and crash reports, diagnostics, and auto-review results are stored locally in SQLite and `DATA_DIR`. Set `DISCORD_POST_CRASHES=true` if you want crash reports and diagnostics posted to Discord threads again.
 
 ## Authentication
 
@@ -233,9 +262,10 @@ never attested holds nothing to present, so these are rate limited by IP
 instead of authenticated.
 
 **Crash tooling**, guarded by `CRASH_API_KEY`. The symbolication worker,
-`scripts/roam_crashes.py`, dSYM upload from CI, the Discord proxy, and
-`/user-info` and `/thread-info`. No app build has ever carried this key and
-none should: it can read and post to the support Discord.
+`scripts/roam_crashes.py`, dSYM upload from CI, the Discord proxy,
+`/v3/admin/*`, and `/user-info` and `/thread-info`. No app build has ever
+carried this key and none should: it can read and post to the support Discord
+and query admin analytics.
 
 **App routes**, guarded by an App Attest session. Everything the app calls.
 A client registers a Secure Enclave key once (`POST /v3/attest/register`),
@@ -428,26 +458,37 @@ receipt names the same bundle id as a Mac one, so a receipt extracted from an
 iOS device would satisfy this route; the install binding, the lower ceiling and
 the logging are what bound that, not the receipt check itself.
 
+## Message History, Attachments, and Client Analytics
+
+Support chat history is cached in SQLite (`messages_cache`) and synced from Discord as messages arrive or are paged backwards. Reading history for a user who has never sent a chat message returns an empty response without creating a Discord thread.
+
+- `GET /updates/{user_id}`: preserves existing `?after=` polling and adds optional `?before=`, `?limit=`, and `?include_attachment_data=` (default `true` for older clients). Responses include additive `has_more`, `oldest_id`, and `developer_unlocked` fields.
+- `GET /v3/messages/{user_id}`: paginated message history with the same response shape as `/updates/{user_id}`, except `include_attachment_data` defaults to `false` so clients fetch attachments on demand.
+- `GET /v3/messages/{user_id}/{message_id}/attachments/{attachment_id}`: streams an attachment on demand for the user's message, refreshing expired Discord CDN URLs server-side when needed.
+- `POST /v3/analytics/events`: ingests up to 50 client analytics events per request alongside `installationInfo`. Authenticated with the app Bearer session token and does not require a Secure Enclave assertion.
+
 ## Crash review API
 
 Every endpoint below sits behind `x-api-key: $CRASH_API_KEY`, so a triage
 client needs `BACKEND_URL` and `CRASH_API_KEY` and no Discord credentials of
-its own - the backend proxies Discord with its bot token. No app build carries
-this key; see [Authentication](#authentication). The `roam-crash-triage` skill
-in `.claude/skills/` drives all of this.
+its own. No app build carries this key; see [Authentication](#authentication).
+The `roam-crash-triage` skill in `.claude/skills/` drives all of this.
 
-When a symbolication completes, the backend records the crash against its
-thread and matches the report against the auto-review rules in
-`src/crash_rules.rs`. A match means it replies in-thread and marks the thread
-reviewed as `auto:<rule id>`; no match leaves the thread in the unreviewed
-queue for a human. A thread counts as unreviewed when it was never reviewed or
-when a newer crash landed after the last review.
+When a symbolication completes, the backend stores the local report in SQLite
+and `DATA_DIR`, records the crash review state keyed by `review_key` (which
+works even when a user has never opened a Discord thread), and matches the
+report against the auto-review rules in `src/crash_rules.rs`. A match marks the
+entry reviewed as `auto:<rule id>`; no match leaves it in the unreviewed queue
+for a human. An entry counts as unreviewed when it was never reviewed or when a
+newer crash landed after the last review.
 
-Every message this flow writes is prefixed `:ninja:` via
-`discord::support_only`, which is what `DiscordMessage::is_hidden` keys on.
-Skipping it puts backtraces, rule ids and fix verdicts into the reporter's
-in-app support chat and feeds them to the AI responder as if the user had
-written them.
+By default (`DISCORD_POST_CRASHES=false`), crash reports and auto-review notes
+stay local and are not posted to Discord threads. When
+`DISCORD_POST_CRASHES=true`, every message this flow writes into Discord is
+prefixed `:ninja:` via `discord::support_only`, which is what
+`DiscordMessage::is_hidden` keys on. Skipping it puts backtraces, rule ids and
+fix verdicts into the reporter's in-app support chat and feeds them to the AI
+responder as if the user had written them.
 
 #### The two versions on a report
 
@@ -472,16 +513,16 @@ Both are filterable on `/v2/crashes`, and they answer different questions:
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/v2/crashes` | List tracked crashes. `unreviewed=true`, `app_version=`, `installed_version=`, `before_ms=`, `limit=` (1–200). The two version filters AND together. Response carries `next_before_ms` as the page cursor. |
-| GET | `/v2/crashes/records` | Individual crashes, newest first. `since=YYYY-MM-DD`, `app_version=`, `thread_id=`, `include_dev=true`, `before_id=`, `limit=` (1–1000). Response carries `next_before_id`. |
+| GET | `/v2/crashes` | List tracked crashes. `unreviewed=true`, `app_version=`, `installed_version=`, `before_ms=`, `limit=` (1-200). The two version filters AND together. Entries include `device_id`, `review_key`, `latest_report_id`, and nullable `thread_id`. Response carries `next_before_ms` as the page cursor. |
+| GET | `/v2/crashes/records` | Individual crashes, newest first. `since=YYYY-MM-DD`, `app_version=`, `thread_id=`, `include_dev=true`, `before_id=`, `limit=` (1-1000). Response carries `next_before_id`. |
 | GET | `/v2/crashes/daily` | Crash and device counts per day. Same filters as `/records`. |
 | POST | `/v2/crashes/{thread_id}/backfill` | Re-read every `symbolicated.txt` already in a thread into `crash_records`. Idempotent. |
-| GET | `/v2/crashes/{thread_id}` | One thread's review state. |
-| POST | `/v2/crashes/{thread_id}/review` | Mark reviewed. Optional `reviewed_by`, `reviewed_message_id`, `matched_rule_id`, `note`. |
-| DELETE | `/v2/crashes/{thread_id}/review` | Reopen for review. |
+| GET | `/v2/crashes/{id}` | One entry's review state. `{id}` accepts a numeric `thread_id`, a `device_id`, or a `review_key`. |
+| POST | `/v2/crashes/{id}/review` | Mark reviewed. `{id}` accepts `thread_id`, `device_id`, or `review_key`. Optional `reviewed_by`, `reviewed_message_id`, `matched_rule_id`, `note`. |
+| DELETE | `/v2/crashes/{id}/review` | Reopen for review. `{id}` accepts `thread_id`, `device_id`, or `review_key`. |
 | GET | `/v2/crashes/rules` | The auto-review rules. |
 | GET | `/v2/discord/threads` | Forum threads. `archived_pages=` walks 100 archived per page (max 20). |
-| GET | `/v2/discord/threads/{id}/messages` | Messages, newest first. `before=`, `after=`, `limit=` (1–100). |
+| GET | `/v2/discord/threads/{id}/messages` | Messages, newest first. `before=`, `after=`, `limit=` (1-100). |
 | POST | `/v2/discord/threads/{id}/messages` | Post a reply. `content`, optional `reply_to_message_id`, `notify`. Mentions always suppressed. |
 | GET | `/v2/discord/threads/{id}/messages/{mid}` | One message. |
 | GET | `/v2/discord/threads/{id}/messages/{mid}/attachments/{aid}` | Stream an attachment through from Discord's CDN. Never buffered server-side. |
@@ -508,6 +549,29 @@ Rules are a compiled-in list in `src/crash_rules.rs`, matched in order with
 first-match-wins, so narrower rules go first - several distinct bugs share
 `EXC_CRASH (10)` / `SIGKILL (9)`. Add a test alongside the rule that covers the
 new report shape and asserts it does not steal matches from existing rules.
+
+## Admin and Analytics API (`/v3/admin/*`)
+
+All `/v3/admin/*` endpoints sit behind `x-api-key: $CRASH_API_KEY` and are
+wrapped by `scripts/roam_crashes.py` (`python3 scripts/roam_crashes.py --help`).
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/v3/admin/users` | List and filter users. Query: `release_version`, `build_version`, `os_platform`, `os_version`, `active_since_ms`, `has_thread`, `ai_disabled`, `developer_unlocked`, `search`, `before_ms`, `limit` (1-200, default 50). Returns `{ users, next_before_ms }`. |
+| GET | `/v3/admin/users/{device_id}` | Detailed user record with `version_history`, `recent_activity`, `recent_crashes`, `recent_diagnostics`, `message_count`, and `crashes_30d`. |
+| POST | `/v3/admin/users/{device_id}/ai` | Toggle AI responder for a user. Body: `{ "ai_disabled": bool }`. Returns updated `User`. |
+| POST | `/v3/admin/users/{device_id}/unlock` | Grant or revoke developer unlock. Body: `{ "unlocked": bool, "post_to_thread": bool, "actor": string }`. Returns updated `User`. |
+| GET | `/v3/admin/versions` | Active and total user breakdown by release, build, platform, and OS version. Query: `days` (default 7), `since` (`YYYY-MM-DD`), `os_platform`. |
+| GET | `/v3/admin/analytics/overview` | Top-level overview: total users, DAU/WAU/MAU, new users (1d/7d/30d), crashes (24h/7d/unreviewed), crash-free DAU/WAU percentages, users with threads, and unlocked users. Query: `days` (default 30). |
+| GET | `/v3/admin/analytics/dau` | Daily active users, new users, and request counts. Query: `since`, `until`, `os_platform`, `release_version`. |
+| GET | `/v3/admin/analytics/retention` | Daily cohort retention (`cohort_size`, D1/D3/D7/D14/D30 retained counts). Query: `since`, `days` (default 30), `os_platform`, `release_version`. |
+| GET | `/v3/admin/analytics/events` | Aggregated event summary (`{ summary }`), or raw rows (`{ events }`) when `raw=true`. Query: `event_name`, `device_id`, `since`, `until`, `release_version`, `raw`, `limit`. |
+| GET | `/v3/admin/crashes/reports` | List local symbolicated crash reports stored on disk. Query: `device_id`, `app_version`, `installed_version`, `matched_rule_id`, `termination_code`, `since_ms`, `before_ms`, `limit`. Returns `{ reports, next_before_ms }`. |
+| GET | `/v3/admin/crashes/reports/{report_id}` | Stream the local `symbolicated.txt` report (`text/plain`) without touching Discord. |
+| GET | `/v3/admin/crashes/summary` | Top crash signatures grouped by rule, exception, signal, termination code, and `app_version`. Query: `since_ms`, `app_version`, `limit`. |
+| GET | `/v3/admin/diagnostics` | List diagnostic uploads stored locally. Query: `device_id`, `release_version`, `since_ms`, `before_ms`, `limit`. Returns `{ uploads, next_before_ms }`. |
+| GET | `/v3/admin/diagnostics/{upload_id}` | Return diagnostic upload metadata as JSON, or stream raw `Diagnostics.json` when `raw=true`. |
+| GET | `/v3/admin/logs` | Full-text search (SQLite FTS5) over indexed diagnostic and crash logs. Query: `q`, `device_id`, `upload_id`, `level`, `category`, `source`, `release_version`, `since_ms`, `until_ms`, `before_id`, `limit`. Returns `{ logs, next_before_id }`. |
 
 ### Regenerating the `.sqlx` offline cache
 

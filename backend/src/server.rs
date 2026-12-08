@@ -1,7 +1,14 @@
 use std::{path::PathBuf, time::Duration};
 
 use crate::{
-    database::{DeviceInfo, PendingSymbolication, User, UserUpdate},
+    database::{
+        AnalyticsEventFilter, AnalyticsEventRow, AnalyticsEventSummary, AnalyticsOverview,
+        CohortRetentionRow, CrashReport, CrashReportFilter, CrashSignatureSummary,
+        DailyActiveUsersRow, DeviceInfo, DiagnosticLog, DiagnosticLogFilter, DiagnosticUpload,
+        DiagnosticUploadFilter, NewAnalyticsEvent, NewDiagnosticLog, PendingSymbolication, User,
+        UserDailyActivity, UserListFilter, UserUpdate, UserVersionHistoryEntry,
+        VersionBreakdownRow,
+    },
     discord::{
         DiscordAuthor, DiscordFile, DiscordFileUpload, DiscordMessageOptions, SUPPORT_ONLY_PREFIX,
         support_only,
@@ -163,9 +170,9 @@ fn router(app_context: AppContext) -> Router {
             "/v2/crashes/{thread_id}/backfill",
             post(backfill_crash_records),
         )
-        .route("/v2/crashes/{thread_id}", get(get_crash))
+        .route("/v2/crashes/{id}", get(get_crash))
         .route(
-            "/v2/crashes/{thread_id}/review",
+            "/v2/crashes/{id}/review",
             post(review_crash).delete(unreview_crash),
         )
         // Discord proxy. Lets the crash key read threads, messages and
@@ -194,6 +201,37 @@ fn router(app_context: AppContext) -> Router {
         )
         .route("/user-info/{user_id}", get(get_user_info))
         .route("/thread-info/{thread_id}", get(get_thread_info))
+        // Agent and admin analytics, diagnostics, crash reports, and user management.
+        .route("/v3/admin/users", get(admin_list_users))
+        .route("/v3/admin/users/{device_id}", get(admin_get_user_detail))
+        .route("/v3/admin/users/{device_id}/ai", post(admin_set_user_ai))
+        .route(
+            "/v3/admin/users/{device_id}/unlock",
+            post(admin_set_user_unlock),
+        )
+        .route("/v3/admin/versions", get(admin_version_breakdown))
+        .route(
+            "/v3/admin/analytics/overview",
+            get(admin_analytics_overview),
+        )
+        .route("/v3/admin/analytics/dau", get(admin_analytics_dau))
+        .route(
+            "/v3/admin/analytics/retention",
+            get(admin_analytics_retention),
+        )
+        .route("/v3/admin/analytics/events", get(admin_analytics_events))
+        .route("/v3/admin/crashes/reports", get(admin_list_crash_reports))
+        .route(
+            "/v3/admin/crashes/reports/{report_id}",
+            get(admin_get_crash_report_file),
+        )
+        .route("/v3/admin/crashes/summary", get(admin_crash_summary))
+        .route("/v3/admin/diagnostics", get(admin_list_diagnostics))
+        .route(
+            "/v3/admin/diagnostics/{upload_id}",
+            get(admin_get_diagnostic_upload),
+        )
+        .route("/v3/admin/logs", get(admin_search_logs))
         .layer(axum::middleware::from_fn_with_state(
             app_context.clone(),
             crate::auth::crash_auth,
@@ -202,6 +240,12 @@ fn router(app_context: AppContext) -> Router {
     let app = Router::new()
         .route("/messages/{user_id}", get(get_user_messages))
         .route("/updates/{user_id}", get(get_user_state))
+        .route("/v3/messages/{user_id}", get(get_user_messages_v3))
+        .route(
+            "/v3/messages/{user_id}/{message_id}/attachments/{attachment_id}",
+            get(stream_user_attachment_v3),
+        )
+        .route("/v3/analytics/events", post(ingest_analytics_events))
         .route("/new-message", post(new_message_old))
         .route("/v2/new-message", post(new_message))
         .route("/v2/upload-diagnostics", post(upload_metric_diagnostics))
@@ -305,9 +349,29 @@ fn clip(value: &str) -> String {
 }
 
 async fn ecp_auth_report(
+    State(app_context): State<AppContext>,
     Extension(caller): Extension<Caller>,
     Json(report): Json<EcpAuthReport>,
 ) -> StatusCode {
+    if let Some(user_id) = caller.user_id.as_deref() {
+        let now = crate::auth::now_ms();
+        if let Err(err) = app_context
+            .activity_coalescer()
+            .record(
+                app_context.db_client(),
+                user_id,
+                report.installation_info.as_ref(),
+                now,
+            )
+            .await
+        {
+            tracing::warn!(
+                user_id = %user_id,
+                error = ?err,
+                "Failed to record ECP auth report activity"
+            );
+        }
+    }
     let methods: Vec<String> = report
         .offered_methods
         .iter()
@@ -492,6 +556,18 @@ async fn attest_register(
     )
     .await?;
 
+    if let Err(err) = app_context
+        .activity_coalescer()
+        .record(app_context.db_client(), &bound_user_id, None, now)
+        .await
+    {
+        tracing::warn!(
+            user_id = %bound_user_id,
+            error = ?err,
+            "Failed to record attested registration activity"
+        );
+    }
+
     tracing::info!(
         key_id = %key.key_id,
         user_id = %bound_user_id,
@@ -620,6 +696,18 @@ async fn attest_session(
     )
     .await?;
 
+    if let Err(err) = app_context
+        .activity_coalescer()
+        .record(app_context.db_client(), &key.user_id, None, now)
+        .await
+    {
+        tracing::warn!(
+            user_id = %key.user_id,
+            error = ?err,
+            "Failed to record attested session refresh activity"
+        );
+    }
+
     Ok(Json(SessionResponse {
         token,
         session_id: session.session_id,
@@ -741,6 +829,18 @@ async fn attest_unattested_session(
     )
     .await?;
 
+    if let Err(err) = app_context
+        .activity_coalescer()
+        .record(app_context.db_client(), &bound_user_id, None, now)
+        .await
+    {
+        tracing::warn!(
+            user_id = %bound_user_id,
+            error = ?err,
+            "Failed to record unattested session activity"
+        );
+    }
+
     Ok(Json(SessionResponse {
         token,
         session_id: session.session_id,
@@ -756,10 +856,25 @@ struct AfterQuery {
     after: Option<i64>,
 }
 
+#[derive(serde::Deserialize)]
+struct MessageListQuery {
+    #[serde(default, deserialize_with = "string_to_i64_optional")]
+    after: Option<i64>,
+    #[serde(default, deserialize_with = "string_to_i64_optional")]
+    before: Option<i64>,
+    #[serde(default)]
+    limit: Option<u8>,
+    #[serde(default)]
+    include_attachment_data: Option<bool>,
+}
+
 #[derive(Serialize)]
 struct UserState {
     messages: Vec<DiscordMessageDownload>,
     presence: UserPresenceInfo,
+    has_more: bool,
+    oldest_id: Option<String>,
+    developer_unlocked: bool,
 }
 
 #[derive(Serialize)]
@@ -852,38 +967,267 @@ impl DiscordMessageDownload {
     }
 }
 
+async fn fetch_user_state(
+    device_id: String,
+    query: MessageListQuery,
+    default_include_attachment_data: bool,
+    caller: Caller,
+    app_context: AppContext,
+) -> Result<Json<UserState>, ApiError> {
+    caller.authorize_user(&device_id)?;
+    let presence = app_context.presence_info(&device_id).await;
+    let Some(mut user) = app_context
+        .db_client()
+        .get_user_with_id(&device_id)
+        .await
+        .map_err(ApiError::DatabaseError)?
+    else {
+        return Ok(Json(UserState {
+            messages: Vec::new(),
+            presence,
+            has_more: false,
+            oldest_id: None,
+            developer_unlocked: false,
+        }));
+    };
+
+    if user.thread_id.is_none() {
+        return Ok(Json(UserState {
+            messages: Vec::new(),
+            presence,
+            has_more: false,
+            oldest_id: None,
+            developer_unlocked: user.developer_unlocked,
+        }));
+    }
+
+    if user.messages_synced_at_ms.is_none() {
+        app_context.ensure_messages_synced(&user).await?;
+        if let Some(refreshed) = app_context
+            .db_client()
+            .get_user_with_id(&device_id)
+            .await
+            .map_err(ApiError::DatabaseError)?
+        {
+            user = refreshed;
+        }
+    }
+
+    let limit = i64::from(query.limit.unwrap_or(50).clamp(1, 100));
+    let include_attachment_data = query
+        .include_attachment_data
+        .unwrap_or(default_include_attachment_data);
+    let db = app_context.db_client();
+
+    let (rows, has_more) = if let Some(before_id) = query.before {
+        let mut rows = db
+            .get_cached_messages_before(&device_id, before_id, false, limit + 1)
+            .await
+            .map_err(ApiError::DatabaseError)?;
+        if (rows.len() as i64) < limit && !user.history_exhausted {
+            let oldest_in_cache = db
+                .oldest_cached_message_id(&device_id)
+                .await
+                .map_err(ApiError::DatabaseError)?;
+            let fetch_before = oldest_in_cache
+                .map(|oldest| oldest.min(before_id))
+                .unwrap_or(before_id);
+            app_context
+                .fetch_and_cache_older_messages(&user, fetch_before, limit as u8)
+                .await?;
+            if let Some(refreshed) = db
+                .get_user_with_id(&device_id)
+                .await
+                .map_err(ApiError::DatabaseError)?
+            {
+                user = refreshed;
+            }
+            rows = db
+                .get_cached_messages_before(&device_id, before_id, false, limit + 1)
+                .await
+                .map_err(ApiError::DatabaseError)?;
+        }
+        let has_extra = (rows.len() as i64) > limit;
+        if has_extra {
+            rows.truncate(limit as usize);
+        }
+        rows.reverse();
+        (rows, has_extra || !user.history_exhausted)
+    } else if let Some(after_id) = query.after {
+        let mut rows = db
+            .get_cached_messages_after(&device_id, Some(after_id), false, limit)
+            .await
+            .map_err(ApiError::DatabaseError)?;
+        rows.reverse();
+        let reference_id = rows.first().map(|m| m.id).unwrap_or(after_id);
+        let older_count = db
+            .count_cached_messages_before(&device_id, reference_id, false)
+            .await
+            .map_err(ApiError::DatabaseError)?;
+        (rows, older_count > 0 || !user.history_exhausted)
+    } else {
+        let mut rows = db
+            .get_cached_messages_before(&device_id, i64::MAX, false, limit + 1)
+            .await
+            .map_err(ApiError::DatabaseError)?;
+        let has_extra = (rows.len() as i64) > limit;
+        if has_extra {
+            rows.truncate(limit as usize);
+        }
+        rows.reverse();
+        (rows, has_extra || !user.history_exhausted)
+    };
+
+    let oldest_id = rows.first().map(|m| m.id.to_string());
+    let ai_bot_id = app_context.ai_responder_discord_bot_id();
+    let human_support_user_id = app_context.ai_responder_human_support_user_id();
+    let messages = stream::iter(rows)
+        .map(|cached| async move {
+            let cached_ai = cached.ai_message;
+            let cached_human = cached.human_support_message;
+            let mut download = DiscordMessageDownload::prepare(
+                cached.to_discord_message(),
+                ai_bot_id,
+                human_support_user_id,
+                include_attachment_data,
+            )
+            .await?;
+            download.ai_message = download.ai_message || cached_ai;
+            download.human_support_message = download.human_support_message || cached_human;
+            Ok::<_, ApiError>(download)
+        })
+        .buffered(10)
+        .collect::<Vec<_>>()
+        .await
+        .into_iter()
+        .collect::<Result<Vec<_>, _>>()?;
+
+    Ok(Json(UserState {
+        messages,
+        presence,
+        has_more,
+        oldest_id,
+        developer_unlocked: user.developer_unlocked,
+    }))
+}
+
 async fn get_user_state(
     Path(device_id): Path<String>,
-    Query(query): Query<AfterQuery>,
+    Query(query): Query<MessageListQuery>,
     Extension(caller): Extension<Caller>,
     State(app_context): State<AppContext>,
 ) -> Result<Json<UserState>, ApiError> {
-    caller.authorize_user(&device_id)?;
-    let user = app_context
-        .get_or_create_user(&device_id, &UserUpdate::default())
-        .await?;
+    fetch_user_state(device_id, query, true, caller, app_context).await
+}
 
-    let messages = app_context
-        .discord_client()
-        .get_messages_in_thread(user.thread_id, query.after)
-        .await?
+async fn get_user_messages_v3(
+    Path(device_id): Path<String>,
+    Query(query): Query<MessageListQuery>,
+    Extension(caller): Extension<Caller>,
+    State(app_context): State<AppContext>,
+) -> Result<Json<UserState>, ApiError> {
+    fetch_user_state(device_id, query, false, caller, app_context).await
+}
+
+async fn stream_user_attachment_v3(
+    Path((user_id, message_id, attachment_id)): Path<(String, i64, i64)>,
+    Extension(caller): Extension<Caller>,
+    State(app_context): State<AppContext>,
+) -> Result<Response, ApiError> {
+    caller.authorize_user(&user_id)?;
+    let Some(cached) = app_context
+        .db_client()
+        .get_cached_message(message_id)
+        .await
+        .map_err(ApiError::DatabaseError)?
+    else {
+        return Err(ApiError::NotFound(format!(
+            "Message {message_id} not found"
+        )));
+    };
+
+    if cached.device_id != user_id || cached.is_hidden {
+        return Err(ApiError::NotFound(format!(
+            "Message {message_id} not found"
+        )));
+    }
+
+    let mut attachment = cached
+        .attachments()
         .into_iter()
-        .filter(|m| !m.is_hidden());
-    let ai_bot_id = app_context.ai_responder_discord_bot_id();
-    let human_support_user_id = app_context.ai_responder_human_support_user_id();
-    let messages = stream::iter(messages)
-        .map(|m| async move {
-            DiscordMessageDownload::prepare(m, ai_bot_id, human_support_user_id, true).await
-        }) // Async mapping
-        .buffer_unordered(10) // Adjust concurrency level as needed
-        .collect::<Vec<_>>() // Collect into Vec
-        .await;
+        .find(|a| a.id == attachment_id)
+        .ok_or_else(|| {
+            ApiError::NotFound(format!(
+                "Message {message_id} has no attachment {attachment_id}"
+            ))
+        })?;
 
-    let messages = messages.into_iter().collect::<Result<Vec<_>, _>>()?;
+    let upstream = match app_context
+        .discord_client()
+        .stream_attachment(&attachment.url)
+        .await
+    {
+        Ok(resp) => resp,
+        Err(crate::discord::DiscordError::ApiError { status, .. })
+            if status == reqwest::StatusCode::FORBIDDEN
+                || status == reqwest::StatusCode::NOT_FOUND =>
+        {
+            // Discord signed CDN URLs expire after 24 hours; refresh the single
+            // message to pick up fresh query parameters and retry once.
+            let fresh = app_context
+                .discord_client()
+                .get_message(cached.thread_id, message_id)
+                .await?;
+            if let Ok(attachments_json) = serde_json::to_string(&fresh.attachments)
+                && let Err(err) = app_context
+                    .db_client()
+                    .update_cached_message_attachments(message_id, &attachments_json)
+                    .await
+            {
+                tracing::warn!(
+                    message_id,
+                    error = ?err,
+                    "Failed to update refreshed attachment URLs in cache"
+                );
+            }
+            attachment = fresh
+                .attachments
+                .into_iter()
+                .find(|a| a.id == attachment_id)
+                .ok_or_else(|| {
+                    ApiError::NotFound(format!(
+                        "Message {message_id} has no attachment {attachment_id}"
+                    ))
+                })?;
+            app_context
+                .discord_client()
+                .stream_attachment(&attachment.url)
+                .await?
+        }
+        Err(err) => return Err(err.into()),
+    };
 
-    let presence = app_context.presence_info(&user.device_id).await;
+    let content_type = attachment
+        .content_type
+        .unwrap_or_else(|| "application/octet-stream".to_string());
+    let content_length = upstream.content_length();
+    let filename = attachment.filename;
 
-    Ok(Json(UserState { messages, presence }))
+    let mut response = Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, content_type)
+        .header(header::CACHE_CONTROL, "private, max-age=300")
+        .header(
+            header::CONTENT_DISPOSITION,
+            format!("inline; filename=\"{}\"", filename.replace('"', "")),
+        );
+    if let Some(len) = content_length {
+        response = response.header(header::CONTENT_LENGTH, len);
+    }
+
+    response
+        .body(Body::from_stream(upstream.bytes_stream()))
+        .map_err(|e| ApiError::SymbolicationError(anyhow::Error::from(e)))
 }
 
 async fn get_user_messages(
@@ -893,20 +1237,117 @@ async fn get_user_messages(
     State(app_context): State<AppContext>,
 ) -> Result<Json<Vec<DiscordMessage>>, ApiError> {
     caller.authorize_user(&device_id)?;
-    let user = app_context
-        .get_or_create_user(&device_id, &UserUpdate::default())
-        .await?;
+    let Some(user) = app_context
+        .db_client()
+        .get_user_with_id(&device_id)
+        .await
+        .map_err(ApiError::DatabaseError)?
+    else {
+        return Ok(Json(Vec::new()));
+    };
 
-    let messages = app_context
-        .discord_client()
-        .get_messages_in_thread(user.thread_id, query.after)
-        .await?
+    if user.thread_id.is_none() {
+        return Ok(Json(Vec::new()));
+    }
+
+    app_context.ensure_messages_synced(&user).await?;
+    let mut cached = app_context
+        .db_client()
+        .get_cached_messages_after(&device_id, query.after, false, 100)
+        .await
+        .map_err(ApiError::DatabaseError)?;
+    cached.reverse();
+    let messages = cached
         .into_iter()
-        .filter(|m| !m.is_hidden())
-        .map(|m| m.normalize())
+        .map(|m| m.to_discord_message().normalize())
         .collect();
 
     Ok(Json(messages))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AnalyticsEventsRequest {
+    user_id: String,
+    #[serde(default)]
+    installation_info: Option<DeviceInfo>,
+    events: Vec<ClientAnalyticsEvent>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ClientAnalyticsEvent {
+    name: String,
+    #[serde(default, alias = "occurred_at_ms")]
+    occurred_at_ms: Option<i64>,
+    #[serde(default)]
+    properties: Option<serde_json::Value>,
+}
+
+fn sanitize_event_name(raw: &str) -> Option<String> {
+    let cleaned: String = raw
+        .trim()
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'))
+        .take(64)
+        .collect();
+    (!cleaned.is_empty()).then_some(cleaned)
+}
+
+async fn ingest_analytics_events(
+    State(app_context): State<AppContext>,
+    Extension(caller): Extension<Caller>,
+    Json(req): Json<AnalyticsEventsRequest>,
+) -> Result<StatusCode, ApiError> {
+    caller.authorize_user(&req.user_id)?;
+
+    let user = app_context
+        .ensure_user_record(
+            &req.user_id,
+            &UserUpdate {
+                apns_token: None,
+                device_info: req.installation_info.clone(),
+                thread_id: None,
+            },
+        )
+        .await?;
+    let user = app_context
+        .refresh_user(user, None, &req.installation_info)
+        .await?;
+
+    let now_ms = crate::auth::now_ms();
+    let mut rows = Vec::new();
+    for ev in req.events.into_iter().take(50) {
+        let Some(event_name) = sanitize_event_name(&ev.name) else {
+            continue;
+        };
+        let occurred_at_ms = ev.occurred_at_ms.filter(|&ts| ts > 0).unwrap_or(now_ms);
+        let event_day = crate::activity::utc_day_string(occurred_at_ms);
+        let properties_json = ev
+            .properties
+            .and_then(|val| serde_json::to_string(&val).ok().filter(|s| s.len() <= 4096));
+        rows.push(NewAnalyticsEvent {
+            device_id: req.user_id.clone(),
+            event_name,
+            event_day,
+            occurred_at_ms,
+            release_version: user.release_version.clone(),
+            build_version: user.build_version.clone(),
+            os_platform: user.os_platform.clone(),
+            os_version: user.os_version.clone(),
+            properties_json,
+        });
+    }
+
+    if !rows.is_empty() {
+        app_context
+            .db_client()
+            .insert_analytics_events(&rows)
+            .await
+            .map_err(ApiError::DatabaseError)?;
+    }
+
+    Ok(StatusCode::NO_CONTENT)
 }
 
 #[derive(serde::Deserialize)]
@@ -930,7 +1371,7 @@ async fn new_apns(
     caller.authorize_user(&device_id)?;
 
     let user = app_context
-        .get_or_create_user(
+        .ensure_user_record(
             &device_id,
             &UserUpdate {
                 apns_token: Some(apns_token.clone()),
@@ -983,6 +1424,31 @@ struct DiagnosticRequest {
     installation_info: DeviceInfo,
 }
 
+fn build_diagnostic_logs(
+    upload_id: &str,
+    device_id: &str,
+    diagnostics: &RoamDebugInfo,
+    release_version: Option<&str>,
+    os_version: Option<&str>,
+) -> Vec<NewDiagnosticLog> {
+    diagnostics
+        .logs
+        .iter()
+        .map(|entry| NewDiagnosticLog {
+            upload_id: upload_id.to_string(),
+            device_id: device_id.to_string(),
+            logged_at: Some(entry.timestamp.to_rfc3339()),
+            logged_at_ms: Some(entry.timestamp.timestamp_millis()),
+            level: entry.level.clone(),
+            category: entry.category.clone(),
+            source: entry.source.clone(),
+            message: entry.message.clone(),
+            release_version: release_version.map(str::to_string),
+            os_version: os_version.map(str::to_string),
+        })
+        .collect()
+}
+
 async fn upload_metric_diagnostics(
     State(app_context): State<AppContext>,
     Extension(caller): Extension<Caller>,
@@ -997,7 +1463,7 @@ async fn upload_metric_diagnostics(
     caller.authorize_user(&device_id)?;
 
     let user = app_context
-        .get_or_create_user(
+        .ensure_user_record(
             &device_id,
             &UserUpdate {
                 apns_token: None,
@@ -1006,44 +1472,151 @@ async fn upload_metric_diagnostics(
             },
         )
         .await?;
-
     let user = app_context
         .refresh_user(user, None, &Some(installation_info.clone()))
         .await?;
 
-    app_context
-        .discord_client()
-        .send_message(
-            user.thread_id,
-            &support_only("MK Diagnostics Payload Received"),
-            Some(DiscordFileUpload {
-                content_type: "application/json".to_string(),
-                filename: "diagnostics.json".to_string(),
-                data: serde_json::to_vec(&metrics_payloads).map_err(|e| {
-                    ApiError::BadRequest(format!("Error serializing diagnostics: {e}"))
-                })?,
-                paired_messages: vec![],
-            }),
-            Some(&DiscordMessageOptions::default()),
-        )
-        .await?;
+    let thread_id = if app_context.discord_post_crashes() {
+        match user.thread_id {
+            Some(tid) => Some(tid),
+            None => {
+                let (_updated, tid) = app_context
+                    .ensure_user_thread(
+                        &device_id,
+                        &UserUpdate {
+                            apns_token: None,
+                            device_info: Some(installation_info.clone()),
+                            thread_id: None,
+                        },
+                    )
+                    .await?;
+                Some(tid)
+            }
+        }
+    } else {
+        user.thread_id
+    };
 
+    let now_ms = chrono::Utc::now().timestamp_millis();
+    let upload_id = Uuid::new_v4().to_string();
+    let diagnostics_json = serde_json::to_string(&diagnostics)
+        .map_err(|e| ApiError::BadRequest(format!("Error serializing diagnostics: {e}")))?;
+    let installation_info_json = serde_json::to_string(&installation_info)
+        .map_err(|e| ApiError::BadRequest(format!("Error serializing installation info: {e}")))?;
+
+    let diagnostics_dir = app_context.data_dir().join("diagnostics");
+    tokio::fs::create_dir_all(&diagnostics_dir)
+        .await
+        .map_err(|e| ApiError::SymbolicationError(anyhow::Error::from(e)))?;
+    let diagnostics_path = diagnostics_dir.join(format!("{upload_id}.json"));
+    tokio::fs::write(&diagnostics_path, diagnostics_json.as_bytes())
+        .await
+        .map_err(|e| ApiError::SymbolicationError(anyhow::Error::from(e)))?;
+
+    let release_version = installation_info
+        .release_version
+        .clone()
+        .or_else(|| diagnostics.installation_info.release_version.clone());
+    let build_version = installation_info
+        .build_version
+        .clone()
+        .or_else(|| diagnostics.installation_info.build_version.clone());
+    let os_platform = installation_info
+        .os_platform
+        .clone()
+        .or_else(|| diagnostics.installation_info.os_platform.clone());
+    let os_version = installation_info
+        .os_version
+        .clone()
+        .or_else(|| diagnostics.installation_info.os_version.clone());
+    let user_locale = installation_info
+        .user_locale
+        .clone()
+        .or_else(|| diagnostics.installation_info.user_locale.clone());
+
+    let debug_errors_json = (!diagnostics.debug_errors.is_empty())
+        .then(|| serde_json::to_string(&diagnostics.debug_errors).ok())
+        .flatten();
+    let faulting_backtraces_json = diagnostics
+        .faulting_thread_backtraces
+        .as_ref()
+        .filter(|v| !v.is_empty())
+        .and_then(|v| serde_json::to_string(v).ok());
+
+    let upload_row = DiagnosticUpload {
+        id: upload_id.clone(),
+        device_id: device_id.clone(),
+        thread_id,
+        received_at_ms: now_ms,
+        release_version: release_version.clone(),
+        build_version,
+        os_platform,
+        os_version: os_version.clone(),
+        user_locale,
+        payload_count: metrics_payloads.len() as i64,
+        log_count: diagnostics.logs.len() as i64,
+        debug_error_count: diagnostics.debug_errors.len() as i64,
+        device_count: diagnostics.devices.len() as i64,
+        diagnostics_path: Some(diagnostics_path.to_string_lossy().to_string()),
+        debug_errors_json,
+        faulting_backtraces_json,
+    };
     app_context
-        .discord_client()
-        .send_message(
-            user.thread_id,
-            &support_only("MK Diagnostics Supporting Data"),
-            Some(DiscordFileUpload {
-                content_type: "application/json".to_string(),
-                filename: "diagnostics.json".to_string(),
-                data: serde_json::to_vec(&diagnostics).map_err(|e| {
-                    ApiError::BadRequest(format!("Error serializing diagnostics: {e}"))
-                })?,
-                paired_messages: vec![],
-            }),
-            Some(&DiscordMessageOptions::default()),
-        )
-        .await?;
+        .db_client()
+        .insert_diagnostic_upload(&upload_row)
+        .await
+        .map_err(ApiError::DatabaseError)?;
+
+    let new_logs = build_diagnostic_logs(
+        &upload_id,
+        &device_id,
+        &diagnostics,
+        release_version.as_deref(),
+        os_version.as_deref(),
+    );
+    if !new_logs.is_empty() {
+        app_context
+            .db_client()
+            .insert_diagnostic_logs(&new_logs)
+            .await
+            .map_err(ApiError::DatabaseError)?;
+    }
+
+    if app_context.discord_post_crashes()
+        && let Some(tid) = thread_id
+    {
+        app_context
+            .discord_client()
+            .send_message(
+                tid,
+                &support_only("MK Diagnostics Payload Received"),
+                Some(DiscordFileUpload {
+                    content_type: "application/json".to_string(),
+                    filename: "diagnostics.json".to_string(),
+                    data: serde_json::to_vec(&metrics_payloads).map_err(|e| {
+                        ApiError::BadRequest(format!("Error serializing diagnostics: {e}"))
+                    })?,
+                    paired_messages: vec![],
+                }),
+                Some(&DiscordMessageOptions::default()),
+            )
+            .await?;
+
+        app_context
+            .discord_client()
+            .send_message(
+                tid,
+                &support_only("MK Diagnostics Supporting Data"),
+                Some(DiscordFileUpload {
+                    content_type: "application/json".to_string(),
+                    filename: "diagnostics.json".to_string(),
+                    data: diagnostics_json.as_bytes().to_vec(),
+                    paired_messages: vec![],
+                }),
+                Some(&DiscordMessageOptions::default()),
+            )
+            .await?;
+    }
 
     let pending_dir = app_context.data_dir().join("pending-symbolication");
     tokio::fs::create_dir_all(&pending_dir)
@@ -1051,17 +1624,13 @@ async fn upload_metric_diagnostics(
         .map_err(|e| ApiError::SymbolicationError(anyhow::Error::from(e)))?;
 
     let total = metrics_payloads.len();
-    let diagnostics_json = serde_json::to_string(&diagnostics)
-        .map_err(|e| ApiError::BadRequest(format!("Error serializing diagnostics: {e}")))?;
-    let installation_info_json = serde_json::to_string(&installation_info)
-        .map_err(|e| ApiError::BadRequest(format!("Error serializing installation info: {e}")))?;
 
     for (idx, payload_json) in metrics_payloads.into_iter().enumerate() {
         // Scan for binary UUIDs rather than parsing the payload. Ingest only
         // needs the UUID list as a dSYM pre-fetch hint, and the parser reserves
         // a 256 MiB stack to survive deep `subFrames` nesting - a reservation
         // this 256 MB VM cannot map, so calling it here panicked *after* the
-        // Discord posts and before the insert, silently dropping every crash
+        // Discord posts and before the insert, dropping every crash
         // uploaded while it was deployed. `scan_binary_uuids` is a flat pass
         // over bytes already in memory and cannot fail; the worker still parses
         // the payload properly on a machine with room for it.
@@ -1081,7 +1650,8 @@ async fn upload_metric_diagnostics(
         let row = PendingSymbolication {
             id,
             device_id: device_id.clone(),
-            thread_id: user.thread_id,
+            thread_id,
+            upload_id: Some(upload_id.clone()),
             payload_path: payload_path.to_string_lossy().to_string(),
             diagnostics_json: diagnostics_json.clone(),
             installation_info_json: installation_info_json.clone(),
@@ -1103,9 +1673,11 @@ async fn upload_metric_diagnostics(
 
     tracing::info!(
         user_id = %device_id,
-        thread_id = user.thread_id,
+        upload_id = %upload_id,
+        thread_id = ?thread_id,
         enqueued = total,
-        "Enqueued MetricKit payloads for symbolication"
+        logs = new_logs.len(),
+        "Stored diagnostic upload and enqueued MetricKit payloads for symbolication"
     );
 
     Ok(())
@@ -1280,7 +1852,7 @@ pub struct LeasedPayload {
     pub id: String,
     pub payload_index: i64,
     pub device_id: String,
-    #[serde(serialize_with = "i64_to_string")]
+    #[serde(serialize_with = "crate::utils::i64_to_string")]
     pub thread_id: i64,
     pub metric_payload_json: String,
     pub diagnostics: serde_json::Value,
@@ -1321,10 +1893,12 @@ async fn lease_pending_symbolications(
                 .unwrap_or("(no error recorded)"),
         ))
         .into_owned();
-        if let Err(err) = app_context
-            .discord_client()
-            .send_message(failed.thread_id, &message, None, None)
-            .await
+        if app_context.discord_post_crashes()
+            && let Some(thread_id) = failed.thread_id
+            && let Err(err) = app_context
+                .discord_client()
+                .send_message(thread_id, &message, None, None)
+                .await
         {
             tracing::error!(?err, id = %failed.id, "Failed to post Discord :warning: for exhausted symbolication");
         }
@@ -1394,7 +1968,7 @@ async fn lease_pending_symbolications(
             id: row.id,
             payload_index: row.payload_index,
             device_id: row.device_id,
-            thread_id: row.thread_id,
+            thread_id: row.thread_id.unwrap_or(0),
             metric_payload_json,
             diagnostics,
             installation_info,
@@ -1583,31 +2157,84 @@ async fn requeue_symbolications(
 // Crash review tracking
 // ---------------------------------------------------------------------------
 
+fn fix_status_str(status: crate::crash_rules::FixStatus) -> &'static str {
+    match status {
+        crate::crash_rules::FixStatus::Fixed => "fixed",
+        crate::crash_rules::FixStatus::AlreadyUpdated => "already_updated",
+        crate::crash_rules::FixStatus::Unfixed => "unfixed",
+        crate::crash_rules::FixStatus::NotADefect => "not_a_defect",
+        crate::crash_rules::FixStatus::Unknown => "unknown",
+    }
+}
+
+fn build_crash_summary(
+    without_hangs: &str,
+    facts: &crate::crash_rules::CrashFacts,
+    matched: Option<crate::crash_rules::RuleMatch>,
+    crash_count: usize,
+    has_hangs: bool,
+) -> Option<String> {
+    if let Some(m) = matched {
+        return Some(m.review_note(facts));
+    }
+    if crash_count == 0 {
+        return has_hangs.then(|| "Hang report (no crashes)".to_string());
+    }
+    if let Some(diag_line) = without_hangs
+        .lines()
+        .find_map(|line| line.strip_prefix("Diagnosis: "))
+    {
+        return Some(format!("{crash_count} crash(es): {}", diag_line.trim()));
+    }
+    let mut parts = Vec::new();
+    if let Some(ver) = facts.app_version.as_deref() {
+        parts.push(format!("v{ver}"));
+    }
+    if let Some(code) = facts.termination_code.as_deref() {
+        parts.push(format!("code {code}"));
+    } else if let Some(sig) = facts.signal {
+        parts.push(format!("signal {sig}"));
+    }
+    if parts.is_empty() {
+        Some(format!("{crash_count} crash(es)"))
+    } else {
+        Some(format!("{crash_count} crash(es) ({})", parts.join(", ")))
+    }
+}
+
 /// Records a freshly symbolicated crash and, when it matches a known rule,
-/// replies in-thread and marks it reviewed.
+/// optionally replies in-thread and marks it reviewed.
 ///
-/// Crashes that match nothing stay unreviewed, forming the queue a human works
-/// through via `GET /v2/crashes?unreviewed=true`. A match
-/// from a version that already carries the rule's fix
-/// ([`FixStatus::Unfixed`](crate::crash_rules::FixStatus::Unfixed)) is replied
-/// to but *also* left in that queue: the diagnosis is worth posting, but a
-/// stack outliving its fix is not something to close automatically.
-async fn auto_review_crash(
+/// Crashes that match nothing stay unreviewed, forming the queue worked
+/// through via `GET /v2/crashes?unreviewed=true`. A match from a version that
+/// already carries the rule's fix
+/// ([`FixStatus::Unfixed`](crate::crash_rules::FixStatus::Unfixed)) stays
+/// unreviewed so a stack outliving its fix is never closed automatically.
+async fn auto_review_crash_v2(
     app_context: &AppContext,
-    thread_id: i64,
-    crash_message_id: i64,
-    report: &str,
+    device_id: &str,
+    thread_id: Option<i64>,
+    crash_message_id: Option<i64>,
+    report_id: &str,
+    facts: &crate::crash_rules::CrashFacts,
+    matched: Option<crate::crash_rules::RuleMatch>,
 ) -> anyhow::Result<()> {
-    let report = &*crate::crash_records::without_hangs(report);
-    let facts = crate::crash_rules::CrashFacts::from_report(report);
-    app_context
+    let review = app_context
         .db_client()
-        .record_crash_for_review(thread_id, Some(crash_message_id), &facts)
+        .record_crash_for_review_v2(
+            Some(device_id),
+            thread_id,
+            crash_message_id,
+            Some(report_id),
+            facts,
+        )
         .await?;
 
-    let Some(matched) = crate::crash_rules::match_rule(report, &facts) else {
+    let Some(matched) = matched else {
         tracing::info!(
-            thread_id,
+            device_id,
+            thread_id = ?thread_id,
+            report_id,
             app_version = ?facts.app_version,
             "Crash recorded with no matching rule; left for manual review"
         );
@@ -1615,46 +2242,58 @@ async fn auto_review_crash(
     };
     let rule = matched.rule;
 
-    let reply = app_context
-        .discord_client()
-        .send_reply(
-            thread_id,
-            &support_only(&matched.reply(&facts)),
-            Some(crash_message_id),
-            false,
-        )
-        .await?;
+    let reply_message_id = if app_context.discord_post_crashes()
+        && let Some(tid) = thread_id
+        && crash_message_id.is_some()
+    {
+        let reply = app_context
+            .discord_client()
+            .send_reply(
+                tid,
+                &support_only(&matched.reply(facts)),
+                crash_message_id,
+                false,
+            )
+            .await?;
+        Some(reply.id)
+    } else {
+        None
+    };
 
-    let review_note = matched.review_note(&facts);
+    let review_note = matched.review_note(facts);
 
     if matched.status == crate::crash_rules::FixStatus::Unfixed {
         app_context
             .db_client()
-            .note_rule_match(thread_id, rule.id, &review_note)
+            .note_rule_match_by_key_or_id(&review.review_key, rule.id, &review_note)
             .await?;
         tracing::warn!(
-            thread_id,
+            device_id,
+            thread_id = ?thread_id,
+            report_id,
             rule = rule.id,
             app_version = ?facts.app_version,
             fixed_in = ?rule.fixed_in,
-            "Crash matched a rule whose fix already shipped; replied but left unreviewed"
+            "Crash matched a rule whose fix already shipped; left unreviewed"
         );
         return Ok(());
     }
 
     app_context
         .db_client()
-        .mark_thread_reviewed(
-            thread_id,
+        .mark_crash_reviewed_by_key_or_id(
+            &review.review_key,
             Some(&format!("auto:{}", rule.id)),
-            Some(reply.id),
+            reply_message_id,
             Some(rule.id),
             Some(&review_note),
         )
         .await?;
 
     tracing::info!(
-        thread_id,
+        device_id,
+        thread_id = ?thread_id,
+        report_id,
         rule = rule.id,
         status = ?matched.status,
         "Auto-reviewed crash"
@@ -1689,6 +2328,8 @@ pub struct CrashRecordsQuery {
     app_version: Option<String>,
     #[serde(default)]
     thread_id: Option<String>,
+    #[serde(default)]
+    device_id: Option<String>,
     /// Inclusive `YYYY-MM-DD`.
     #[serde(default)]
     since: Option<String>,
@@ -1711,6 +2352,7 @@ impl CrashRecordsQuery {
             include_dev: self.include_dev,
             app_version: self.app_version.clone(),
             thread_id: parse_snowflake(self.thread_id.as_ref(), "thread_id")?,
+            device_id: self.device_id.clone(),
             since_day: self.since.clone(),
         })
     }
@@ -1872,15 +2514,15 @@ async fn list_crashes(
 
 async fn get_crash(
     State(app_context): State<AppContext>,
-    Path(thread_id): Path<i64>,
+    Path(id_or_key): Path<String>,
 ) -> Result<Json<crate::database::CrashReview>, ApiError> {
     app_context
         .db_client()
-        .get_crash_review(thread_id)
+        .get_crash_review_by_key_or_id(&id_or_key)
         .await
         .map_err(ApiError::DatabaseError)?
         .map(Json)
-        .ok_or_else(|| ApiError::NotFound(format!("No tracked crash for thread {thread_id}")))
+        .ok_or_else(|| ApiError::NotFound(format!("No tracked crash for {id_or_key}")))
 }
 
 async fn list_crash_rules() -> Json<&'static [crate::crash_rules::CrashRule]> {
@@ -1903,7 +2545,7 @@ pub struct ReviewCrashRequest {
 
 async fn review_crash(
     State(app_context): State<AppContext>,
-    Path(thread_id): Path<i64>,
+    Path(id_or_key): Path<String>,
     body: Option<Json<ReviewCrashRequest>>,
 ) -> Result<Json<crate::database::CrashReview>, ApiError> {
     let Json(req) = body.unwrap_or_default();
@@ -1911,8 +2553,8 @@ async fn review_crash(
         parse_snowflake(req.reviewed_message_id.as_ref(), "reviewed_message_id")?;
     app_context
         .db_client()
-        .mark_thread_reviewed(
-            thread_id,
+        .mark_crash_reviewed_by_key_or_id(
+            &id_or_key,
             Some(req.reviewed_by.as_deref().unwrap_or("manual")),
             reviewed_message_id,
             req.matched_rule_id.as_deref(),
@@ -1921,20 +2563,20 @@ async fn review_crash(
         .await
         .map_err(ApiError::DatabaseError)?
         .map(Json)
-        .ok_or_else(|| ApiError::NotFound(format!("No tracked crash for thread {thread_id}")))
+        .ok_or_else(|| ApiError::NotFound(format!("No tracked crash for {id_or_key}")))
 }
 
 async fn unreview_crash(
     State(app_context): State<AppContext>,
-    Path(thread_id): Path<i64>,
+    Path(id_or_key): Path<String>,
 ) -> Result<Json<crate::database::CrashReview>, ApiError> {
     app_context
         .db_client()
-        .mark_thread_unreviewed(thread_id)
+        .clear_crash_review_by_key_or_id(&id_or_key)
         .await
         .map_err(ApiError::DatabaseError)?
         .map(Json)
-        .ok_or_else(|| ApiError::NotFound(format!("No tracked crash for thread {thread_id}")))
+        .ok_or_else(|| ApiError::NotFound(format!("No tracked crash for {id_or_key}")))
 }
 
 // ---------------------------------------------------------------------------
@@ -2037,6 +2679,22 @@ async fn post_discord_message(
             req.notify.unwrap_or(false),
         )
         .await?;
+    if let Ok(Some(user)) = app_context
+        .db_client()
+        .get_user_with_thread(thread_id)
+        .await
+        && let Err(err) = app_context
+            .cache_discord_message(&user.device_id, thread_id, &message)
+            .await
+    {
+        tracing::warn!(
+            user_id = %user.device_id,
+            thread_id,
+            message_id = message.id,
+            error = ?err,
+            "Failed to cache Discord proxy message"
+        );
+    }
     Ok(Json(message))
 }
 
@@ -2111,51 +2769,147 @@ async fn submit_symbolication_result(
                 )));
             };
 
-            let message = support_only(&format!(
-                "MK Diagnostics {} Symbolicated",
-                row.payload_index
-            ))
-            .into_owned();
-            let posted = app_context
-                .discord_client()
-                .send_message(
-                    row.thread_id,
-                    &message,
-                    Some(DiscordFileUpload {
-                        content_type: "text/plain".to_string(),
-                        filename: "symbolicated.txt".to_string(),
-                        data: text.clone().into_bytes(),
-                        paired_messages: vec![],
-                    }),
-                    Some(&DiscordMessageOptions::default()),
-                )
-                .await?;
+            let now_ms = chrono::Utc::now().timestamp_millis();
+            let reports_dir = app_context.data_dir().join("crash-reports");
+            tokio::fs::create_dir_all(&reports_dir)
+                .await
+                .map_err(|e| ApiError::SymbolicationError(anyhow::Error::from(e)))?;
+            let report_path = reports_dir.join(format!("{}.txt", row.id));
+            tokio::fs::write(&report_path, text.as_bytes())
+                .await
+                .map_err(|e| ApiError::SymbolicationError(anyhow::Error::from(e)))?;
+
+            let without_hangs = crate::crash_records::without_hangs(&text);
+            let has_hangs = matches!(without_hangs, std::borrow::Cow::Owned(_));
+            let parsed_crashes = crate::crash_records::parse_report(&text);
+            let has_crashes = !parsed_crashes.is_empty();
+            let facts = crate::crash_rules::CrashFacts::from_report(&without_hangs);
+            let app_build_version = parsed_crashes
+                .first()
+                .and_then(|c| c.app_build_version.clone())
+                .or_else(|| crate::crash_rules::metadata_value(&without_hangs, "appBuildVersion"));
+            let matched = has_crashes
+                .then(|| crate::crash_rules::match_rule(&without_hangs, &facts))
+                .flatten();
+            let matched_rule_id = matched.map(|m| m.rule.id.to_string());
+            let fix_status = matched.map(|m| fix_status_str(m.status).to_string());
+            let summary = build_crash_summary(
+                &without_hangs,
+                &facts,
+                matched,
+                parsed_crashes.len(),
+                has_hangs,
+            );
+
+            let mut discord_message_id: Option<i64> = None;
+            if app_context.discord_post_crashes()
+                && let Some(thread_id) = row.thread_id
+            {
+                let message = support_only(&format!(
+                    "MK Diagnostics {} Symbolicated",
+                    row.payload_index
+                ))
+                .into_owned();
+                let posted = app_context
+                    .discord_client()
+                    .send_message(
+                        thread_id,
+                        &message,
+                        Some(DiscordFileUpload {
+                            content_type: "text/plain".to_string(),
+                            filename: "symbolicated.txt".to_string(),
+                            data: text.clone().into_bytes(),
+                            paired_messages: vec![],
+                        }),
+                        Some(&DiscordMessageOptions::default()),
+                    )
+                    .await?;
+                discord_message_id = Some(posted.id);
+            }
+
+            let crash_report = CrashReport {
+                id: row.id.clone(),
+                upload_id: row.upload_id.clone(),
+                device_id: row.device_id.clone(),
+                thread_id: row.thread_id,
+                discord_message_id,
+                received_at_ms: row.received_at_ms,
+                symbolicated_at_ms: now_ms,
+                app_version: facts.app_version.clone(),
+                app_build_version,
+                installed_version: facts.installed_version.clone(),
+                device_type: facts.device_type.clone(),
+                os_version: facts.os_version.clone(),
+                exception_type: facts.exception_type,
+                signal: facts.signal,
+                termination_code: facts.termination_code.clone(),
+                matched_rule_id,
+                fix_status,
+                has_crashes,
+                has_hangs,
+                report_path: report_path.to_string_lossy().to_string(),
+                report_bytes: text.len() as i64,
+                summary,
+            };
+            app_context
+                .db_client()
+                .insert_crash_report(&crash_report)
+                .await
+                .map_err(ApiError::DatabaseError)?;
 
             // Track the crash for review, then let the rules engine try to
             // close it out. A failure here must not fail the symbolication
-            // result the worker just delivered, so everything is logged rather
-            // than propagated. A report of hangs alone is posted for reading
-            // but is not a crash to review.
-            if crate::crash_records::parse_report(&text).is_empty() {
+            // result the worker just delivered, so errors are logged rather
+            // than propagated. A report of hangs alone is stored locally
+            // without queueing a crash review.
+            if !has_crashes {
                 tracing::info!(
-                    thread_id = row.thread_id,
+                    report_id = %row.id,
+                    device_id = %row.device_id,
                     "Symbolicated report has no crashes; not queued for review"
                 );
-            } else if let Err(err) =
-                auto_review_crash(&app_context, row.thread_id, posted.id, &text).await
+            } else if let Err(err) = auto_review_crash_v2(
+                &app_context,
+                &row.device_id,
+                row.thread_id,
+                discord_message_id,
+                &row.id,
+                &facts,
+                matched,
+            )
+            .await
             {
                 tracing::error!(
                     ?err,
-                    thread_id = row.thread_id,
+                    report_id = %row.id,
+                    device_id = %row.device_id,
                     "Failed to record or auto-review crash"
                 );
             }
-            if let Err(err) = record_crashes(&app_context, row.thread_id, posted.id, &text).await {
-                tracing::error!(
-                    ?err,
-                    thread_id = row.thread_id,
-                    "Failed to record individual crashes"
-                );
+
+            if !parsed_crashes.is_empty() {
+                let crash_ts_ms = discord_message_id
+                    .map(crate::crash_records::snowflake_ms)
+                    .unwrap_or(row.received_at_ms);
+                if let Err(err) = app_context
+                    .db_client()
+                    .insert_crash_records_v2(
+                        Some(&row.device_id),
+                        row.thread_id,
+                        discord_message_id,
+                        Some(&row.id),
+                        crash_ts_ms,
+                        &parsed_crashes,
+                    )
+                    .await
+                {
+                    tracing::error!(
+                        ?err,
+                        report_id = %row.id,
+                        device_id = %row.device_id,
+                        "Failed to record individual crashes"
+                    );
+                }
             }
 
             if let Err(err) = tokio::fs::remove_file(&row.payload_path).await
@@ -2243,8 +2997,8 @@ async fn new_message(
         ));
     }
 
-    let user = app_context
-        .get_or_create_user(
+    let (user, thread_id) = app_context
+        .ensure_user_thread(
             &device_id,
             &UserUpdate {
                 apns_token: None,
@@ -2254,35 +3008,47 @@ async fn new_message(
         )
         .await?;
 
-    let user = app_context
+    let _user = app_context
         .refresh_user(user, None, &installation_info)
         .await?;
     if app_context.ai_responder_enabled()
         && let Some(ai_client) = app_context.ai_responder_discord_client()
-        && let Err(err) = ai_client.join_thread(user.thread_id).await
+        && let Err(err) = ai_client.join_thread(thread_id).await
     {
         tracing::warn!(
             user_id = %device_id,
-            thread_id = user.thread_id,
+            thread_id,
             error = ?err,
             "AI responder bot could not access or join support thread before user message"
         );
     }
     tracing::info!(
         user_id = %device_id,
-        thread_id = user.thread_id,
+        thread_id,
         "Sending new-message request to Discord"
     );
     let message_result = app_context
         .discord_client()
-        .send_message(user.thread_id, &content, attachment, Some(&options))
+        .send_message(thread_id, &content, attachment, Some(&options))
         .await?;
     tracing::info!(
         user_id = %device_id,
-        thread_id = user.thread_id,
+        thread_id,
         discord_message_id = message_result.id,
         "Sent new-message request to Discord"
     );
+    if let Err(err) = app_context
+        .cache_discord_message(&device_id, thread_id, &message_result)
+        .await
+    {
+        tracing::warn!(
+            user_id = %device_id,
+            thread_id,
+            message_id = message_result.id,
+            error = ?err,
+            "Failed to cache sent message"
+        );
+    }
     Ok(Json(
         DiscordMessageDownload::prepare(
             message_result,
@@ -2322,34 +3088,60 @@ async fn new_message_old(
         ));
     }
 
-    let user = app_context
-        .get_or_create_user(
-            &device_id,
-            &UserUpdate {
-                apns_token: apns_token.clone(),
-                device_info: installation_info.clone(),
-                thread_id: None,
-            },
-        )
-        .await?;
+    let has_message = content.as_ref().is_some_and(|c| !c.is_empty())
+        || attachments.as_ref().is_some_and(|a| !a.is_empty());
+    let seed = UserUpdate {
+        apns_token: apns_token.clone(),
+        device_info: installation_info.clone(),
+        thread_id: None,
+    };
 
-    let user = app_context
-        .refresh_user(user, apns_token.as_ref(), &installation_info)
-        .await?;
-    if content.as_ref().is_some_and(|c| !c.is_empty())
-        || attachments.as_ref().is_some_and(|a| !a.is_empty())
-    {
-        app_context
-            .discord_client()
-            .send_message_multiple_attachments(
-                user.thread_id,
-                &content.unwrap_or_default(),
-                attachments.unwrap_or_default(),
-                Some(&options),
-            )
+    if has_message {
+        let (user, thread_id) = app_context.ensure_user_thread(&device_id, &seed).await?;
+        let _user = app_context
+            .refresh_user(user, apns_token.as_ref(), &installation_info)
             .await?;
+        let mut uploads = attachments.unwrap_or_default();
+        if uploads.len() <= 1 {
+            let sent = app_context
+                .discord_client()
+                .send_message(
+                    thread_id,
+                    &content.unwrap_or_default(),
+                    uploads.pop(),
+                    Some(&options),
+                )
+                .await?;
+            if let Err(err) = app_context
+                .cache_discord_message(&device_id, thread_id, &sent)
+                .await
+            {
+                tracing::warn!(
+                    user_id = %device_id,
+                    thread_id,
+                    message_id = sent.id,
+                    error = ?err,
+                    "Failed to cache legacy sent message"
+                );
+            }
+        } else {
+            app_context
+                .discord_client()
+                .send_message_multiple_attachments(
+                    thread_id,
+                    &content.unwrap_or_default(),
+                    uploads,
+                    Some(&options),
+                )
+                .await?;
+        }
         return Ok(());
     }
+
+    let user = app_context.ensure_user_record(&device_id, &seed).await?;
+    let _user = app_context
+        .refresh_user(user, apns_token.as_ref(), &installation_info)
+        .await?;
     Ok(())
 }
 
@@ -2367,34 +3159,166 @@ async fn upload_diagnostics(
     }
     let device_id = diagnostic_key[..11].to_string();
     caller.authorize_user(&device_id)?;
-    let user = app_context
-        .get_or_create_user(
-            &device_id,
-            &UserUpdate {
-                apns_token: None,
-                device_info: None,
-                thread_id: None,
-            },
-        )
-        .await?;
 
     let body = to_bytes(body, UPLOAD_LIMIT)
         .await
         .map_err(|e| ApiError::BadRequest(format!("Error reading body: {e}")))?;
-    app_context
-        .discord_client()
-        .send_message_multiple_attachments(
-            user.thread_id,
-            SUPPORT_ONLY_PREFIX,
-            vec![DiscordFileUpload {
-                content_type: "application/json".to_string(),
-                filename: "diagnostics.json".to_string(),
-                data: body.to_vec(),
-                paired_messages: vec![],
-            }],
-            None,
+
+    let parsed_debug = serde_json::from_slice::<RoamDebugInfo>(&body).ok();
+    let parsed_info = parsed_debug.as_ref().map(|d| d.installation_info.clone());
+
+    let mut user = app_context
+        .ensure_user_record(
+            &device_id,
+            &UserUpdate {
+                apns_token: None,
+                device_info: parsed_info.clone(),
+                thread_id: None,
+            },
         )
         .await?;
+    if parsed_info.is_some() {
+        user = app_context.refresh_user(user, None, &parsed_info).await?;
+    }
+
+    let thread_id = if app_context.discord_post_crashes() {
+        match user.thread_id {
+            Some(tid) => Some(tid),
+            None => {
+                let (updated, tid) = app_context
+                    .ensure_user_thread(
+                        &device_id,
+                        &UserUpdate {
+                            apns_token: None,
+                            device_info: parsed_info.clone(),
+                            thread_id: None,
+                        },
+                    )
+                    .await?;
+                user = updated;
+                Some(tid)
+            }
+        }
+    } else {
+        user.thread_id
+    };
+
+    let now_ms = chrono::Utc::now().timestamp_millis();
+    let upload_id = Uuid::new_v4().to_string();
+    let diagnostics_dir = app_context.data_dir().join("diagnostics");
+    tokio::fs::create_dir_all(&diagnostics_dir)
+        .await
+        .map_err(|e| ApiError::SymbolicationError(anyhow::Error::from(e)))?;
+    let diagnostics_path = diagnostics_dir.join(format!("{upload_id}.json"));
+    tokio::fs::write(&diagnostics_path, &body)
+        .await
+        .map_err(|e| ApiError::SymbolicationError(anyhow::Error::from(e)))?;
+
+    let (
+        release_version,
+        build_version,
+        os_platform,
+        os_version,
+        user_locale,
+        log_count,
+        debug_error_count,
+        device_count,
+        debug_errors_json,
+        faulting_backtraces_json,
+    ) = if let Some(ref debug_info) = parsed_debug {
+        let info = &debug_info.installation_info;
+        (
+            info.release_version.clone(),
+            info.build_version.clone(),
+            info.os_platform.clone(),
+            info.os_version.clone(),
+            info.user_locale.clone(),
+            debug_info.logs.len() as i64,
+            debug_info.debug_errors.len() as i64,
+            debug_info.devices.len() as i64,
+            (!debug_info.debug_errors.is_empty())
+                .then(|| serde_json::to_string(&debug_info.debug_errors).ok())
+                .flatten(),
+            debug_info
+                .faulting_thread_backtraces
+                .as_ref()
+                .filter(|v| !v.is_empty())
+                .and_then(|v| serde_json::to_string(v).ok()),
+        )
+    } else {
+        (
+            user.release_version.clone(),
+            user.build_version.clone(),
+            user.os_platform.clone(),
+            user.os_version.clone(),
+            user.user_locale.clone(),
+            0,
+            0,
+            0,
+            None,
+            None,
+        )
+    };
+
+    let upload_row = DiagnosticUpload {
+        id: upload_id.clone(),
+        device_id: device_id.clone(),
+        thread_id,
+        received_at_ms: now_ms,
+        release_version: release_version.clone(),
+        build_version,
+        os_platform,
+        os_version: os_version.clone(),
+        user_locale,
+        payload_count: 0,
+        log_count,
+        debug_error_count,
+        device_count,
+        diagnostics_path: Some(diagnostics_path.to_string_lossy().to_string()),
+        debug_errors_json,
+        faulting_backtraces_json,
+    };
+    app_context
+        .db_client()
+        .insert_diagnostic_upload(&upload_row)
+        .await
+        .map_err(ApiError::DatabaseError)?;
+
+    if let Some(ref debug_info) = parsed_debug {
+        let new_logs = build_diagnostic_logs(
+            &upload_id,
+            &device_id,
+            debug_info,
+            release_version.as_deref(),
+            os_version.as_deref(),
+        );
+        if !new_logs.is_empty() {
+            app_context
+                .db_client()
+                .insert_diagnostic_logs(&new_logs)
+                .await
+                .map_err(ApiError::DatabaseError)?;
+        }
+    }
+
+    if app_context.discord_post_crashes()
+        && let Some(tid) = thread_id
+    {
+        app_context
+            .discord_client()
+            .send_message_multiple_attachments(
+                tid,
+                SUPPORT_ONLY_PREFIX,
+                vec![DiscordFileUpload {
+                    content_type: "application/json".to_string(),
+                    filename: "diagnostics.json".to_string(),
+                    data: body.to_vec(),
+                    paired_messages: vec![],
+                }],
+                None,
+            )
+            .await?;
+    }
 
     Ok("OK".to_string())
 }
@@ -2417,14 +3341,18 @@ async fn get_user_info(
         .map_err(ApiError::DatabaseError)?
         .ok_or_else(|| ApiError::NotFound(format!("User with id {user_id} not found")))?;
 
-    let messages = app_context
-        .discord_client()
-        .get_messages_in_thread(user.thread_id, query.after)
-        .await?
-        .into_iter()
-        .filter(|m| !m.is_hidden())
-        .map(|m| m.normalize())
-        .collect();
+    let messages = if let Some(thread_id) = user.thread_id {
+        app_context
+            .discord_client()
+            .get_messages_in_thread(thread_id, query.after)
+            .await?
+            .into_iter()
+            .filter(|m| !m.is_hidden())
+            .map(|m| m.normalize())
+            .collect()
+    } else {
+        Vec::new()
+    };
 
     Ok(Json(UserInfoResponse { user, messages }))
 }
@@ -2449,10 +3377,9 @@ async fn update_user_typing(
         return Ok(());
     };
 
-    app_context
-        .discord_client()
-        .send_typing(user.thread_id)
-        .await?;
+    if let Some(thread_id) = user.thread_id {
+        app_context.discord_client().send_typing(thread_id).await?;
+    }
 
     Ok(())
 }
@@ -2479,6 +3406,806 @@ async fn get_thread_info(
         .collect();
 
     Ok(Json(UserInfoResponse { user, messages }))
+}
+
+// ---------------------------------------------------------------------------
+// Admin and agent API (/v3/admin/*)
+// ---------------------------------------------------------------------------
+
+fn validate_iso_day(value: Option<&String>, field: &str) -> Result<Option<String>, ApiError> {
+    match value {
+        Some(raw) => {
+            if chrono::NaiveDate::parse_from_str(raw, "%Y-%m-%d").is_err() {
+                return Err(ApiError::BadRequest(format!(
+                    "{field} must be YYYY-MM-DD, got {raw}"
+                )));
+            }
+            Ok(Some(raw.clone()))
+        }
+        None => Ok(None),
+    }
+}
+
+fn default_admin_limit() -> i64 {
+    50
+}
+
+fn default_admin_logs_limit() -> i64 {
+    100
+}
+
+fn default_admin_events_limit() -> i64 {
+    100
+}
+
+#[derive(Debug, Deserialize)]
+struct AdminUsersQuery {
+    #[serde(default)]
+    release_version: Option<String>,
+    #[serde(default)]
+    build_version: Option<String>,
+    #[serde(default)]
+    os_platform: Option<String>,
+    #[serde(default)]
+    os_version: Option<String>,
+    #[serde(default)]
+    active_since_ms: Option<i64>,
+    #[serde(default)]
+    has_thread: Option<bool>,
+    #[serde(default)]
+    ai_disabled: Option<bool>,
+    #[serde(default)]
+    developer_unlocked: Option<bool>,
+    #[serde(default)]
+    search: Option<String>,
+    #[serde(default)]
+    before_ms: Option<i64>,
+    #[serde(default = "default_admin_limit")]
+    limit: i64,
+}
+
+#[derive(Serialize)]
+struct AdminUsersResponse {
+    users: Vec<User>,
+    next_before_ms: Option<i64>,
+}
+
+async fn admin_list_users(
+    State(app_context): State<AppContext>,
+    Query(query): Query<AdminUsersQuery>,
+) -> Result<Json<AdminUsersResponse>, ApiError> {
+    let limit = query.limit.clamp(1, 200);
+    let has_post_filter =
+        query.build_version.is_some() || query.os_version.is_some() || query.ai_disabled.is_some();
+
+    let mut filter = UserListFilter {
+        query: query.search,
+        release_version: query.release_version,
+        os_platform: query.os_platform,
+        has_thread: query.has_thread,
+        developer_unlocked: query.developer_unlocked,
+        active_since_ms: query.active_since_ms,
+        before_last_seen_ms: query.before_ms,
+        before_device_id: None,
+    };
+
+    let users = if !has_post_filter {
+        app_context
+            .db_client()
+            .list_users(&filter, limit)
+            .await
+            .map_err(ApiError::DatabaseError)?
+    } else {
+        let mut matched = Vec::with_capacity(limit as usize);
+        let page_size = (limit * 2).clamp(50, 500);
+        loop {
+            let page = app_context
+                .db_client()
+                .list_users(&filter, page_size)
+                .await
+                .map_err(ApiError::DatabaseError)?;
+            let page_len = page.len() as i64;
+            let cursor = page
+                .last()
+                .map(|u| (u.last_seen_at_ms, u.device_id.clone()));
+
+            for user in page {
+                if let Some(ref bv) = query.build_version
+                    && user.build_version.as_deref() != Some(bv.as_str())
+                {
+                    continue;
+                }
+                if let Some(ref ov) = query.os_version
+                    && user.os_version.as_deref() != Some(ov.as_str())
+                {
+                    continue;
+                }
+                if let Some(ai) = query.ai_disabled
+                    && user.ai_disabled != ai
+                {
+                    continue;
+                }
+                matched.push(user);
+                if matched.len() as i64 >= limit {
+                    break;
+                }
+            }
+
+            if matched.len() as i64 >= limit || page_len < page_size {
+                break;
+            }
+            let Some((last_ms, last_id)) = cursor else {
+                break;
+            };
+            filter.before_last_seen_ms = Some(last_ms);
+            filter.before_device_id = Some(last_id);
+        }
+        matched
+    };
+
+    let next_before_ms = (users.len() as i64 == limit)
+        .then(|| users.last().map(|u| u.last_seen_at_ms))
+        .flatten();
+
+    Ok(Json(AdminUsersResponse {
+        users,
+        next_before_ms,
+    }))
+}
+
+#[derive(Serialize)]
+struct AdminUserDetailResponse {
+    user: User,
+    version_history: Vec<UserVersionHistoryEntry>,
+    recent_activity: Vec<UserDailyActivity>,
+    recent_crashes: Vec<CrashReport>,
+    recent_diagnostics: Vec<DiagnosticUpload>,
+    message_count: i64,
+    crashes_30d: i64,
+}
+
+async fn admin_get_user_detail(
+    State(app_context): State<AppContext>,
+    Path(device_id): Path<String>,
+) -> Result<Json<AdminUserDetailResponse>, ApiError> {
+    let db = app_context.db_client();
+    let user = db
+        .get_user_with_id(&device_id)
+        .await
+        .map_err(ApiError::DatabaseError)?
+        .ok_or_else(|| ApiError::NotFound(format!("User with id {device_id} not found")))?;
+
+    let now_ms = chrono::Utc::now().timestamp_millis();
+    let since_30d_ms = now_ms - 30 * 24 * 60 * 60 * 1000;
+
+    let crash_filter = CrashReportFilter {
+        device_id: Some(device_id.clone()),
+        ..Default::default()
+    };
+    let diag_filter = DiagnosticUploadFilter {
+        device_id: Some(device_id.clone()),
+        ..Default::default()
+    };
+
+    let (
+        version_history,
+        recent_activity,
+        recent_crashes,
+        recent_diagnostics,
+        message_count,
+        crashes_30d,
+    ) = tokio::try_join!(
+        db.get_user_version_history(&device_id, 50),
+        db.get_user_recent_activity(&device_id, 30),
+        db.list_crash_reports(&crash_filter, None, 20),
+        db.list_diagnostic_uploads(&diag_filter, None, 20),
+        db.get_user_message_count(&device_id),
+        db.get_user_crash_count_since(&device_id, since_30d_ms),
+    )
+    .map_err(ApiError::DatabaseError)?;
+
+    Ok(Json(AdminUserDetailResponse {
+        user,
+        version_history,
+        recent_activity,
+        recent_crashes,
+        recent_diagnostics,
+        message_count,
+        crashes_30d,
+    }))
+}
+
+#[derive(Deserialize)]
+struct AdminSetUserAiRequest {
+    ai_disabled: bool,
+}
+
+async fn admin_set_user_ai(
+    State(app_context): State<AppContext>,
+    Path(device_id): Path<String>,
+    Json(req): Json<AdminSetUserAiRequest>,
+) -> Result<Json<User>, ApiError> {
+    let user = app_context
+        .set_user_ai_disabled(&device_id, req.ai_disabled)
+        .await?;
+    Ok(Json(user))
+}
+
+#[derive(Deserialize)]
+struct AdminSetUserUnlockRequest {
+    unlocked: bool,
+    #[serde(default)]
+    post_to_thread: Option<bool>,
+    #[serde(default)]
+    actor: Option<String>,
+}
+
+async fn admin_set_user_unlock(
+    State(app_context): State<AppContext>,
+    Path(device_id): Path<String>,
+    Json(req): Json<AdminSetUserUnlockRequest>,
+) -> Result<Json<User>, ApiError> {
+    let actor = req.actor.as_deref().unwrap_or("api");
+    let post_to_thread = req.post_to_thread.unwrap_or(true);
+    let user = app_context
+        .set_user_developer_unlocked(&device_id, req.unlocked, actor, post_to_thread)
+        .await?;
+    Ok(Json(user))
+}
+
+#[derive(Debug, Deserialize)]
+struct AdminVersionsQuery {
+    #[serde(default)]
+    days: Option<i64>,
+    #[serde(default)]
+    since: Option<String>,
+    #[serde(default)]
+    os_platform: Option<String>,
+}
+
+async fn admin_version_breakdown(
+    State(app_context): State<AppContext>,
+    Query(query): Query<AdminVersionsQuery>,
+) -> Result<Json<Vec<VersionBreakdownRow>>, ApiError> {
+    let now_ms = chrono::Utc::now().timestamp_millis();
+    let active_within_days = if let Some(since_str) = query.since.as_ref() {
+        let since_date =
+            chrono::NaiveDate::parse_from_str(since_str, "%Y-%m-%d").map_err(|_| {
+                ApiError::BadRequest(format!("since must be YYYY-MM-DD, got {since_str}"))
+            })?;
+        let since_ms = since_date
+            .and_hms_opt(0, 0, 0)
+            .expect("midnight")
+            .and_utc()
+            .timestamp_millis();
+        let diff_ms = (now_ms - since_ms).max(0);
+        Some(((diff_ms + 86_399_999) / 86_400_000).max(1))
+    } else {
+        match query.days {
+            Some(0) => None,
+            Some(d) => Some(d.clamp(1, 3650)),
+            None => Some(7),
+        }
+    };
+
+    let mut rows = app_context
+        .db_client()
+        .get_version_breakdown(active_within_days, now_ms)
+        .await
+        .map_err(ApiError::DatabaseError)?;
+
+    if let Some(platform) = query.os_platform.as_deref() {
+        rows.retain(|r| r.os_platform.as_deref() == Some(platform));
+        let total: i64 = rows.iter().map(|r| r.user_count).sum();
+        for row in &mut rows {
+            row.share = if total > 0 {
+                row.user_count as f64 / total as f64
+            } else {
+                0.0
+            };
+        }
+    }
+
+    Ok(Json(rows))
+}
+
+#[derive(Debug, Deserialize)]
+struct AdminAnalyticsOverviewQuery {
+    #[serde(default)]
+    #[allow(dead_code)]
+    days: Option<i64>,
+}
+
+async fn admin_analytics_overview(
+    State(app_context): State<AppContext>,
+    Query(_query): Query<AdminAnalyticsOverviewQuery>,
+) -> Result<Json<AnalyticsOverview>, ApiError> {
+    let now_ms = chrono::Utc::now().timestamp_millis();
+    let overview = app_context
+        .db_client()
+        .get_analytics_overview(now_ms)
+        .await
+        .map_err(ApiError::DatabaseError)?;
+    Ok(Json(overview))
+}
+
+#[derive(Debug, Deserialize)]
+struct AdminAnalyticsDauQuery {
+    #[serde(default)]
+    since: Option<String>,
+    #[serde(default)]
+    until: Option<String>,
+    #[serde(default)]
+    os_platform: Option<String>,
+    #[serde(default)]
+    release_version: Option<String>,
+}
+
+async fn admin_analytics_dau(
+    State(app_context): State<AppContext>,
+    Query(query): Query<AdminAnalyticsDauQuery>,
+) -> Result<Json<Vec<DailyActiveUsersRow>>, ApiError> {
+    let since = match validate_iso_day(query.since.as_ref(), "since")? {
+        Some(day) => day,
+        None => {
+            let cutoff_ms = chrono::Utc::now().timestamp_millis() - 29 * 24 * 60 * 60 * 1000;
+            crate::activity::utc_day_string(cutoff_ms)
+        }
+    };
+    let until = validate_iso_day(query.until.as_ref(), "until")?;
+
+    let rows = app_context
+        .db_client()
+        .get_daily_active_users(
+            &since,
+            until.as_deref(),
+            query.release_version.as_deref(),
+            query.os_platform.as_deref(),
+        )
+        .await
+        .map_err(ApiError::DatabaseError)?;
+    Ok(Json(rows))
+}
+
+#[derive(Debug, Deserialize)]
+struct AdminAnalyticsRetentionQuery {
+    #[serde(default)]
+    since: Option<String>,
+    #[serde(default)]
+    days: Option<i64>,
+    #[serde(default)]
+    #[allow(dead_code)]
+    os_platform: Option<String>,
+    #[serde(default)]
+    #[allow(dead_code)]
+    release_version: Option<String>,
+}
+
+async fn admin_analytics_retention(
+    State(app_context): State<AppContext>,
+    Query(query): Query<AdminAnalyticsRetentionQuery>,
+) -> Result<Json<Vec<CohortRetentionRow>>, ApiError> {
+    let since = match validate_iso_day(query.since.as_ref(), "since")? {
+        Some(day) => day,
+        None => {
+            let days = query.days.unwrap_or(30).clamp(1, 365);
+            let cutoff_ms =
+                chrono::Utc::now().timestamp_millis() - (days - 1) * 24 * 60 * 60 * 1000;
+            crate::activity::utc_day_string(cutoff_ms)
+        }
+    };
+
+    let rows = app_context
+        .db_client()
+        .get_cohort_retention(&since, None)
+        .await
+        .map_err(ApiError::DatabaseError)?;
+    Ok(Json(rows))
+}
+
+#[derive(Debug, Deserialize)]
+struct AdminAnalyticsEventsQuery {
+    #[serde(default)]
+    event_name: Option<String>,
+    #[serde(default)]
+    device_id: Option<String>,
+    #[serde(default)]
+    since: Option<String>,
+    #[serde(default)]
+    until: Option<String>,
+    #[serde(default)]
+    release_version: Option<String>,
+    #[serde(default)]
+    os_platform: Option<String>,
+    #[serde(default)]
+    raw: bool,
+    #[serde(default)]
+    before_id: Option<i64>,
+    #[serde(default = "default_admin_events_limit")]
+    limit: i64,
+}
+
+#[derive(Serialize)]
+#[serde(untagged)]
+enum AdminAnalyticsEventsResponse {
+    Raw { events: Vec<AnalyticsEventRow> },
+    Summary { summary: Vec<AnalyticsEventSummary> },
+}
+
+async fn admin_analytics_events(
+    State(app_context): State<AppContext>,
+    Query(query): Query<AdminAnalyticsEventsQuery>,
+) -> Result<Json<AdminAnalyticsEventsResponse>, ApiError> {
+    let since_day = validate_iso_day(query.since.as_ref(), "since")?;
+    let until_day = validate_iso_day(query.until.as_ref(), "until")?;
+    let limit = query.limit.clamp(1, 1000);
+    let filter = AnalyticsEventFilter {
+        event_name: query.event_name,
+        device_id: query.device_id,
+        release_version: query.release_version,
+        os_platform: query.os_platform,
+        since_day,
+        until_day,
+    };
+
+    if query.raw {
+        let events = app_context
+            .db_client()
+            .list_analytics_events(&filter, query.before_id, limit)
+            .await
+            .map_err(ApiError::DatabaseError)?;
+        Ok(Json(AdminAnalyticsEventsResponse::Raw { events }))
+    } else {
+        let summary = app_context
+            .db_client()
+            .query_analytics_events(&filter, limit)
+            .await
+            .map_err(ApiError::DatabaseError)?;
+        Ok(Json(AdminAnalyticsEventsResponse::Summary { summary }))
+    }
+}
+
+#[derive(Debug, Deserialize)]
+struct AdminCrashReportsQuery {
+    #[serde(default)]
+    device_id: Option<String>,
+    #[serde(default)]
+    app_version: Option<String>,
+    #[serde(default)]
+    installed_version: Option<String>,
+    #[serde(default)]
+    matched_rule_id: Option<String>,
+    #[serde(default)]
+    termination_code: Option<String>,
+    #[serde(default)]
+    has_crashes: Option<bool>,
+    #[serde(default)]
+    since_ms: Option<i64>,
+    #[serde(default)]
+    before_ms: Option<i64>,
+    #[serde(default = "default_admin_limit")]
+    limit: i64,
+}
+
+#[derive(Serialize)]
+struct AdminCrashReportsResponse {
+    reports: Vec<CrashReport>,
+    next_before_ms: Option<i64>,
+}
+
+async fn admin_list_crash_reports(
+    State(app_context): State<AppContext>,
+    Query(query): Query<AdminCrashReportsQuery>,
+) -> Result<Json<AdminCrashReportsResponse>, ApiError> {
+    let limit = query.limit.clamp(1, 200);
+    let filter = CrashReportFilter {
+        device_id: query.device_id,
+        thread_id: None,
+        app_version: query.app_version,
+        installed_version: query.installed_version,
+        matched_rule_id: query.matched_rule_id,
+        has_crashes: query.has_crashes,
+        since_ms: query.since_ms,
+    };
+
+    let reports = if let Some(ref tc) = query.termination_code {
+        let mut matched = Vec::with_capacity(limit as usize);
+        let page_size = (limit * 2).clamp(50, 500);
+        let mut cursor = query.before_ms;
+        loop {
+            let page = app_context
+                .db_client()
+                .list_crash_reports(&filter, cursor, page_size)
+                .await
+                .map_err(ApiError::DatabaseError)?;
+            let page_len = page.len() as i64;
+            let next_cursor = page.last().map(|r| r.received_at_ms);
+
+            for report in page {
+                if report
+                    .termination_code
+                    .as_deref()
+                    .is_some_and(|code| code.eq_ignore_ascii_case(tc))
+                {
+                    matched.push(report);
+                    if matched.len() as i64 >= limit {
+                        break;
+                    }
+                }
+            }
+
+            if matched.len() as i64 >= limit || page_len < page_size || next_cursor == cursor {
+                break;
+            }
+            cursor = next_cursor;
+        }
+        matched
+    } else {
+        app_context
+            .db_client()
+            .list_crash_reports(&filter, query.before_ms, limit)
+            .await
+            .map_err(ApiError::DatabaseError)?
+    };
+
+    let next_before_ms = (reports.len() as i64 == limit)
+        .then(|| reports.last().map(|r| r.received_at_ms))
+        .flatten();
+
+    Ok(Json(AdminCrashReportsResponse {
+        reports,
+        next_before_ms,
+    }))
+}
+
+async fn admin_get_crash_report_file(
+    State(app_context): State<AppContext>,
+    Path(report_id): Path<String>,
+) -> Result<Response, ApiError> {
+    let Some(report) = app_context
+        .db_client()
+        .get_crash_report(&report_id)
+        .await
+        .map_err(ApiError::DatabaseError)?
+    else {
+        return Err(ApiError::NotFound(format!(
+            "Crash report {report_id} not found"
+        )));
+    };
+
+    let file = match tokio::fs::File::open(&report.report_path).await {
+        Ok(f) => f,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+            return Err(ApiError::NotFound(format!(
+                "Crash report file for {report_id} not found on disk"
+            )));
+        }
+        Err(err) => return Err(ApiError::SymbolicationError(anyhow::Error::from(err))),
+    };
+
+    let metadata = file
+        .metadata()
+        .await
+        .map_err(|e| ApiError::SymbolicationError(anyhow::Error::from(e)))?;
+
+    let stream = ReaderStream::new(file);
+    Ok((
+        StatusCode::OK,
+        [
+            (
+                header::CONTENT_TYPE,
+                "text/plain; charset=utf-8".to_string(),
+            ),
+            (header::CONTENT_LENGTH, metadata.len().to_string()),
+        ],
+        Body::from_stream(stream),
+    )
+        .into_response())
+}
+
+#[derive(Debug, Deserialize)]
+struct AdminCrashSummaryQuery {
+    #[serde(default)]
+    since_ms: Option<i64>,
+    #[serde(default)]
+    since: Option<String>,
+    #[serde(default)]
+    app_version: Option<String>,
+    #[serde(default)]
+    device_id: Option<String>,
+    #[serde(default)]
+    include_dev: bool,
+    #[serde(default = "default_admin_limit")]
+    limit: i64,
+}
+
+async fn admin_crash_summary(
+    State(app_context): State<AppContext>,
+    Query(query): Query<AdminCrashSummaryQuery>,
+) -> Result<Json<Vec<CrashSignatureSummary>>, ApiError> {
+    let since_day = if query.since.is_some() {
+        validate_iso_day(query.since.as_ref(), "since")?
+    } else {
+        query.since_ms.map(crate::activity::utc_day_string)
+    };
+    let filter = crate::database::CrashRecordFilter {
+        include_dev: query.include_dev,
+        app_version: query.app_version,
+        thread_id: None,
+        device_id: query.device_id,
+        since_day,
+    };
+    let summary = app_context
+        .db_client()
+        .get_crash_signature_summary(&filter, query.limit.clamp(1, 500))
+        .await
+        .map_err(ApiError::DatabaseError)?;
+    Ok(Json(summary))
+}
+
+#[derive(Debug, Deserialize)]
+struct AdminDiagnosticsQuery {
+    #[serde(default)]
+    device_id: Option<String>,
+    #[serde(default)]
+    release_version: Option<String>,
+    #[serde(default)]
+    since_ms: Option<i64>,
+    #[serde(default)]
+    before_ms: Option<i64>,
+    #[serde(default = "default_admin_limit")]
+    limit: i64,
+}
+
+#[derive(Serialize)]
+struct AdminDiagnosticsResponse {
+    uploads: Vec<DiagnosticUpload>,
+    next_before_ms: Option<i64>,
+}
+
+async fn admin_list_diagnostics(
+    State(app_context): State<AppContext>,
+    Query(query): Query<AdminDiagnosticsQuery>,
+) -> Result<Json<AdminDiagnosticsResponse>, ApiError> {
+    let limit = query.limit.clamp(1, 200);
+    let filter = DiagnosticUploadFilter {
+        device_id: query.device_id,
+        release_version: query.release_version,
+        since_ms: query.since_ms,
+    };
+    let uploads = app_context
+        .db_client()
+        .list_diagnostic_uploads(&filter, query.before_ms, limit)
+        .await
+        .map_err(ApiError::DatabaseError)?;
+    let next_before_ms = (uploads.len() as i64 == limit)
+        .then(|| uploads.last().map(|u| u.received_at_ms))
+        .flatten();
+    Ok(Json(AdminDiagnosticsResponse {
+        uploads,
+        next_before_ms,
+    }))
+}
+
+#[derive(Debug, Deserialize)]
+struct AdminDiagnosticDetailQuery {
+    #[serde(default)]
+    raw: bool,
+}
+
+async fn admin_get_diagnostic_upload(
+    State(app_context): State<AppContext>,
+    Path(upload_id): Path<String>,
+    Query(query): Query<AdminDiagnosticDetailQuery>,
+) -> Result<Response, ApiError> {
+    let Some(upload) = app_context
+        .db_client()
+        .get_diagnostic_upload(&upload_id)
+        .await
+        .map_err(ApiError::DatabaseError)?
+    else {
+        return Err(ApiError::NotFound(format!(
+            "Diagnostic upload {upload_id} not found"
+        )));
+    };
+
+    if !query.raw {
+        return Ok(Json(upload).into_response());
+    }
+
+    let Some(path) = upload.diagnostics_path else {
+        return Err(ApiError::NotFound(format!(
+            "Diagnostic upload {upload_id} has no raw file stored"
+        )));
+    };
+
+    let file = match tokio::fs::File::open(&path).await {
+        Ok(f) => f,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+            return Err(ApiError::NotFound(format!(
+                "Diagnostic file for {upload_id} not found on disk"
+            )));
+        }
+        Err(err) => return Err(ApiError::SymbolicationError(anyhow::Error::from(err))),
+    };
+
+    let metadata = file
+        .metadata()
+        .await
+        .map_err(|e| ApiError::SymbolicationError(anyhow::Error::from(e)))?;
+
+    let stream = ReaderStream::new(file);
+    Ok((
+        StatusCode::OK,
+        [
+            (header::CONTENT_TYPE, "application/json".to_string()),
+            (header::CONTENT_LENGTH, metadata.len().to_string()),
+        ],
+        Body::from_stream(stream),
+    )
+        .into_response())
+}
+
+#[derive(Debug, Deserialize)]
+struct AdminLogsQuery {
+    #[serde(default)]
+    q: Option<String>,
+    #[serde(default)]
+    device_id: Option<String>,
+    #[serde(default)]
+    upload_id: Option<String>,
+    #[serde(default)]
+    level: Option<String>,
+    #[serde(default)]
+    category: Option<String>,
+    #[serde(default)]
+    source: Option<String>,
+    #[serde(default)]
+    release_version: Option<String>,
+    #[serde(default)]
+    since_ms: Option<i64>,
+    #[serde(default)]
+    until_ms: Option<i64>,
+    #[serde(default)]
+    before_id: Option<i64>,
+    #[serde(default = "default_admin_logs_limit")]
+    limit: i64,
+}
+
+#[derive(Serialize)]
+struct AdminLogsResponse {
+    logs: Vec<DiagnosticLog>,
+    next_before_id: Option<i64>,
+}
+
+async fn admin_search_logs(
+    State(app_context): State<AppContext>,
+    Query(query): Query<AdminLogsQuery>,
+) -> Result<Json<AdminLogsResponse>, ApiError> {
+    let limit = query.limit.clamp(1, 500);
+    let filter = DiagnosticLogFilter {
+        q: query.q,
+        device_id: query.device_id,
+        upload_id: query.upload_id,
+        level: query.level,
+        category: query.category,
+        source: query.source,
+        release_version: query.release_version,
+        since_ms: query.since_ms,
+        until_ms: query.until_ms,
+    };
+    let logs = app_context
+        .db_client()
+        .search_diagnostic_logs(&filter, query.before_id, limit)
+        .await
+        .map_err(ApiError::DatabaseError)?;
+    let next_before_id = (logs.len() as i64 == limit)
+        .then(|| logs.last().map(|l| l.id))
+        .flatten();
+    Ok(Json(AdminLogsResponse {
+        logs,
+        next_before_id,
+    }))
 }
 
 mod error {
@@ -3132,5 +4859,775 @@ mod tests {
                 .0,
             401
         );
+    }
+
+    async fn send_req(
+        app: &Router,
+        method: &str,
+        uri: &str,
+        headers: &[(&str, String)],
+        body: Option<serde_json::Value>,
+    ) -> (u16, Vec<u8>) {
+        let mut builder = Request::builder().method(method).uri(uri);
+        for (name, value) in headers {
+            builder = builder.header(*name, value);
+        }
+        let request = if let Some(json) = body {
+            builder
+                .header("content-type", "application/json")
+                .body(Body::from(json.to_string()))
+                .expect("request")
+        } else {
+            builder.body(Body::empty()).expect("request")
+        };
+        let response = app.clone().oneshot(request).await.expect("response");
+        let status = response.status().as_u16();
+        let bytes = to_bytes(response.into_body(), 1024 * 1024)
+            .await
+            .expect("body");
+        (status, bytes.to_vec())
+    }
+
+    fn signed_post_headers(
+        token: &str,
+        session_id: &str,
+        path: &str,
+        counter: u32,
+    ) -> Vec<(&'static str, String)> {
+        let client_data = serde_json::json!({
+            "s": session_id,
+            "m": "POST",
+            "p": path,
+            "t": crate::auth::now_ms(),
+        })
+        .to_string();
+        let (assertion, _) =
+            crate::attest::tests::sign_assertion(BUNDLE_ID, counter, client_data.as_bytes());
+        vec![
+            ("authorization", format!("Bearer {token}")),
+            ("x-roam-client-data", BASE64_STANDARD.encode(&client_data)),
+            ("x-roam-assertion", BASE64_STANDARD.encode(&assertion)),
+        ]
+    }
+
+    #[tokio::test]
+    async fn updates_returns_empty_without_discord_calls_when_user_has_no_thread() {
+        let (app, app_context, _dir) = test_app_with_context().await;
+        let (token, _) = crate::auth::mint_session(&app_context, "aaa-bbb-ccc", None, None, false)
+            .await
+            .expect("session");
+        let headers = [("authorization", format!("Bearer {token}"))];
+
+        let (code, bytes) = send_req(&app, "GET", "/updates/aaa-bbb-ccc", &headers, None).await;
+        assert_eq!(code, 200);
+        let body: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+        assert_eq!(body["messages"].as_array().unwrap().len(), 0);
+        assert!(body["presence"].is_object());
+        assert_eq!(body["has_more"], false);
+        assert!(body["oldest_id"].is_null());
+        assert_eq!(body["developer_unlocked"], false);
+
+        // With ?after= on a user record that exists without a thread, still no Discord call.
+        app_context
+            .ensure_user_record(&"aaa-bbb-ccc".to_string(), &UserUpdate::default())
+            .await
+            .expect("user");
+        app_context
+            .set_user_developer_unlocked("aaa-bbb-ccc", true, "test", false)
+            .await
+            .expect("unlock");
+        let (code, bytes) = send_req(
+            &app,
+            "GET",
+            "/updates/aaa-bbb-ccc?after=1000",
+            &headers,
+            None,
+        )
+        .await;
+        assert_eq!(code, 200);
+        let body: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+        assert_eq!(body["messages"].as_array().unwrap().len(), 0);
+        assert_eq!(body["has_more"], false);
+        assert_eq!(body["developer_unlocked"], true);
+    }
+
+    #[tokio::test]
+    async fn scrollback_pagination_and_v3_messages_serve_chronologically_from_cache() {
+        let (app, app_context, _dir) = test_app_with_context().await;
+        let device_id = "pag-usr-001".to_string();
+        let thread_id = 9_999_001_i64;
+        let now_ms = crate::auth::now_ms();
+
+        app_context
+            .db_client()
+            .ensure_user_row(
+                &device_id,
+                &UserUpdate {
+                    thread_id: Some(thread_id),
+                    ..Default::default()
+                },
+                now_ms,
+            )
+            .await
+            .expect("user");
+        app_context
+            .db_client()
+            .mark_user_messages_synced(&device_id, now_ms)
+            .await
+            .expect("synced");
+        app_context
+            .db_client()
+            .mark_user_history_exhausted(&device_id, true)
+            .await
+            .expect("exhausted");
+
+        let attachment_json = serde_json::to_string(&vec![crate::discord::MessageAttachment {
+            id: 555_001,
+            filename: "photo.png".to_string(),
+            content_type: Some("image/png".to_string()),
+            url: "https://cdn.discordapp.com/attachments/1/2/photo.png".to_string(),
+        }])
+        .unwrap();
+
+        let cached: Vec<crate::database::CachedMessage> = (1..=5_i64)
+            .map(|idx| crate::database::CachedMessage {
+                id: 1000 + idx,
+                thread_id,
+                device_id: device_id.clone(),
+                author_id: 42,
+                message_type: 0,
+                content: format!("msg {idx}"),
+                nonce: None,
+                ai_message: idx == 2,
+                human_support_message: idx == 3,
+                is_hidden: false,
+                attachments_json: if idx == 5 {
+                    attachment_json.clone()
+                } else {
+                    "[]".to_string()
+                },
+                created_at_ms: now_ms + idx,
+            })
+            .collect();
+        app_context
+            .db_client()
+            .upsert_cached_messages(&cached)
+            .await
+            .expect("seed cache");
+
+        let (token, _) = crate::auth::mint_session(&app_context, &device_id, None, None, false)
+            .await
+            .expect("session");
+        let headers = [("authorization", format!("Bearer {token}"))];
+
+        // Initial page via /v3/messages/{id}?limit=2 (include_attachment_data defaults to false)
+        let (code, bytes) = send_req(
+            &app,
+            "GET",
+            "/v3/messages/pag-usr-001?limit=2",
+            &headers,
+            None,
+        )
+        .await;
+        assert_eq!(code, 200);
+        let page1: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+        let ids1: Vec<&str> = page1["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|m| m["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(ids1, vec!["1004", "1005"]);
+        assert_eq!(page1["has_more"], true);
+        assert_eq!(page1["oldest_id"], "1004");
+        // Attachment metadata present, bytes empty (not downloaded from Discord CDN)
+        let att = &page1["messages"][1]["attachments"][0];
+        assert_eq!(att["filename"], "photo.png");
+        assert_eq!(att["data"], "");
+
+        // Next older page via /updates/{id}?before=1004&limit=2&include_attachment_data=false
+        let (code, bytes) = send_req(
+            &app,
+            "GET",
+            "/updates/pag-usr-001?before=1004&limit=2&include_attachment_data=false",
+            &headers,
+            None,
+        )
+        .await;
+        assert_eq!(code, 200);
+        let page2: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+        let ids2: Vec<&str> = page2["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|m| m["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(ids2, vec!["1002", "1003"]);
+        assert_eq!(page2["has_more"], true);
+        assert_eq!(page2["oldest_id"], "1002");
+        assert_eq!(page2["messages"][0]["ai_message"], true);
+        assert_eq!(page2["messages"][1]["human_support_message"], true);
+
+        // Final older page reaches start of exhausted history
+        let (code, bytes) = send_req(
+            &app,
+            "GET",
+            "/v3/messages/pag-usr-001?before=1002&limit=2",
+            &headers,
+            None,
+        )
+        .await;
+        assert_eq!(code, 200);
+        let page3: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+        let ids3: Vec<&str> = page3["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|m| m["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(ids3, vec!["1001"]);
+        assert_eq!(page3["has_more"], false);
+        assert_eq!(page3["oldest_id"], "1001");
+
+        // Forward poll via ?after=1003
+        let (code, bytes) = send_req(
+            &app,
+            "GET",
+            "/v3/messages/pag-usr-001?after=1003",
+            &headers,
+            None,
+        )
+        .await;
+        assert_eq!(code, 200);
+        let fwd: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+        let ids_fwd: Vec<&str> = fwd["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|m| m["id"].as_str().unwrap())
+            .collect();
+        assert_eq!(ids_fwd, vec!["1004", "1005"]);
+        assert_eq!(fwd["has_more"], true);
+    }
+
+    #[tokio::test]
+    async fn new_apns_updates_db_without_creating_discord_thread() {
+        let (app, app_context, _dir) = test_app_with_context().await;
+        let (token, session_id) = attested_session(&app_context).await;
+        let headers = signed_post_headers(&token, &session_id, "/new-apns", 1);
+
+        let (code, bytes) = send_req(
+            &app,
+            "POST",
+            "/new-apns",
+            &headers,
+            Some(serde_json::json!({
+                "userId": "aaa-bbb-ccc",
+                "apnsToken": "deadbeef0123456789",
+                "installationInfo": {
+                    "releaseVersion": "2.1.0",
+                    "buildVersion": "20261208.1",
+                    "osPlatform": "iOS",
+                    "osVersion": "26.1",
+                    "userLocale": "en_US"
+                }
+            })),
+        )
+        .await;
+        assert_eq!(code, 200);
+        assert_eq!(String::from_utf8_lossy(&bytes), "OK");
+
+        let user = app_context
+            .db_client()
+            .get_user_with_id(&"aaa-bbb-ccc".to_string())
+            .await
+            .expect("db")
+            .expect("user exists");
+        assert_eq!(user.apns_token.as_deref(), Some("deadbeef0123456789"));
+        assert_eq!(user.thread_id, None);
+        assert_eq!(user.release_version.as_deref(), Some("2.1.0"));
+    }
+
+    #[tokio::test]
+    async fn analytics_events_endpoint_records_events_and_activity() {
+        let (app, app_context, _dir) = test_app_with_context().await;
+        let (token, _) = crate::auth::mint_session(&app_context, "evt-usr-001", None, None, false)
+            .await
+            .expect("session");
+        let app_headers = [("authorization", format!("Bearer {token}"))];
+        let crash_headers = [("x-api-key", CRASH_KEY.to_string())];
+
+        let (code, _) = send_req(
+            &app,
+            "POST",
+            "/v3/analytics/events",
+            &app_headers,
+            Some(serde_json::json!({
+                "userId": "evt-usr-001",
+                "installationInfo": {
+                    "releaseVersion": "2.2.0",
+                    "buildVersion": "20261208.2",
+                    "osPlatform": "macOS",
+                    "osVersion": "15.2",
+                    "userLocale": "en_US"
+                },
+                "events": [
+                    { "name": "remote.button_press", "properties": { "key": "home" } },
+                    { "name": "remote.button_press", "properties": { "key": "back" } },
+                    { "name": "   " }
+                ]
+            })),
+        )
+        .await;
+        assert_eq!(code, 204);
+
+        let user = app_context
+            .db_client()
+            .get_user_with_id(&"evt-usr-001".to_string())
+            .await
+            .expect("db")
+            .expect("user");
+        assert_eq!(user.release_version.as_deref(), Some("2.2.0"));
+        assert_eq!(user.os_platform.as_deref(), Some("macOS"));
+
+        let (code, bytes) = send_req(
+            &app,
+            "GET",
+            "/v3/admin/analytics/events?device_id=evt-usr-001",
+            &crash_headers,
+            None,
+        )
+        .await;
+        assert_eq!(code, 200);
+        let summary: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+        assert_eq!(summary["summary"][0]["event_name"], "remote.button_press");
+        assert_eq!(summary["summary"][0]["count"], 2);
+
+        let (code, bytes) = send_req(
+            &app,
+            "GET",
+            "/v3/admin/analytics/events?device_id=evt-usr-001&raw=true",
+            &crash_headers,
+            None,
+        )
+        .await;
+        assert_eq!(code, 200);
+        let raw: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+        assert_eq!(raw["events"].as_array().unwrap().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn diagnostics_and_symbolication_store_locally_without_discord() {
+        let (app, app_context, _dir) = test_app_with_context().await;
+        assert!(!app_context.discord_post_crashes());
+
+        let (token, session_id) = attested_session(&app_context).await;
+        let upload_headers = signed_post_headers(&token, &session_id, "/v2/upload-diagnostics", 1);
+        let crash_headers = [("x-api-key", CRASH_KEY.to_string())];
+
+        let (code, _) = send_req(
+            &app,
+            "POST",
+            "/v2/upload-diagnostics",
+            &upload_headers,
+            Some(serde_json::json!({
+                "userId": "aaa-bbb-ccc",
+                "metricsPayloads": ["{\"timeStampBegin\":\"2026-12-08 00:00:00 +0000\"}"],
+                "installationInfo": {
+                    "userId": "aaa-bbb-ccc",
+                    "releaseVersion": "2.3.0",
+                    "buildVersion": "20261208.3",
+                    "osPlatform": "iOS",
+                    "osVersion": "26.2",
+                    "userLocale": "en_US"
+                },
+                "diagnostics": {
+                    "installationInfo": {
+                        "userId": "aaa-bbb-ccc",
+                        "releaseVersion": "2.3.0",
+                        "buildVersion": "20261208.3",
+                        "osPlatform": "iOS",
+                        "osVersion": "26.2",
+                        "userLocale": "en_US"
+                    },
+                    "userDefaults": {},
+                    "spaceOnDevice": 1000000,
+                    "devices": [],
+                    "appLinks": [],
+                    "interfaces": [],
+                    "logs": [
+                        {
+                            "message": "ECP websocket handshake failed with timeout 504",
+                            "timestamp": "2026-12-08T01:02:03Z",
+                            "level": "error",
+                            "category": "network",
+                            "subsystem": "com.msdrigg.roam",
+                            "source": "previous-run"
+                        }
+                    ],
+                    "debugErrors": ["ecp-timeout"],
+                    "language": {
+                        "deviceLanguageCode": "en",
+                        "translatedLanguageCode": "en"
+                    }
+                }
+            })),
+        )
+        .await;
+        assert_eq!(code, 200);
+
+        // User was created without a Discord thread.
+        let user = app_context
+            .db_client()
+            .get_user_with_id(&"aaa-bbb-ccc".to_string())
+            .await
+            .expect("db")
+            .expect("user");
+        assert_eq!(user.thread_id, None);
+
+        // Verify diagnostics list + detail + raw JSON stream.
+        let (code, bytes) = send_req(
+            &app,
+            "GET",
+            "/v3/admin/diagnostics?device_id=aaa-bbb-ccc",
+            &crash_headers,
+            None,
+        )
+        .await;
+        assert_eq!(code, 200);
+        let diag_list: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+        assert_eq!(diag_list["uploads"].as_array().unwrap().len(), 1);
+        let upload_id = diag_list["uploads"][0]["id"].as_str().unwrap().to_string();
+
+        let (code, bytes) = send_req(
+            &app,
+            "GET",
+            &format!("/v3/admin/diagnostics/{upload_id}"),
+            &crash_headers,
+            None,
+        )
+        .await;
+        assert_eq!(code, 200);
+        let diag_meta: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+        assert_eq!(diag_meta["log_count"], 1);
+        assert_eq!(diag_meta["debug_error_count"], 1);
+
+        let (code, bytes) = send_req(
+            &app,
+            "GET",
+            &format!("/v3/admin/diagnostics/{upload_id}?raw=true"),
+            &crash_headers,
+            None,
+        )
+        .await;
+        assert_eq!(code, 200);
+        let diag_raw: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+        assert_eq!(diag_raw["debugErrors"][0], "ecp-timeout");
+
+        // Verify FTS5 log search finds the indexed log.
+        let (code, bytes) = send_req(
+            &app,
+            "GET",
+            "/v3/admin/logs?q=handshake+timeout&device_id=aaa-bbb-ccc",
+            &crash_headers,
+            None,
+        )
+        .await;
+        assert_eq!(code, 200);
+        let logs_resp: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+        assert_eq!(logs_resp["logs"].as_array().unwrap().len(), 1);
+        assert_eq!(logs_resp["logs"][0]["category"], "network");
+
+        // Lease the pending symbolication and verify threadId serializes as "0".
+        let (code, bytes) = send_req(
+            &app,
+            "GET",
+            "/v2/symbolicate/lease?n=5",
+            &crash_headers,
+            None,
+        )
+        .await;
+        assert_eq!(code, 200);
+        let leased: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+        assert_eq!(leased["payloads"].as_array().unwrap().len(), 1);
+        assert_eq!(leased["payloads"][0]["threadId"], "0");
+        let report_id = leased["payloads"][0]["id"].as_str().unwrap().to_string();
+
+        // Submit symbolication result; stored locally with zero Discord calls.
+        let symbolicated_text = "Roam MetricKit Crash Diagnostics
+================================
+
+Payload window: 2026-12-08 01:00:00 -> 2026-12-08 02:00:00
+Install: user_id=aaa-bbb-ccc build=20261208.3 release=2.3.0 platform=iOS os=26.2 locale=en_US
+Diagnostics: logs=1 debug_errors=1 devices=0
+
+Crash 1 (version 1.0.0)
+Diagnosis: EXC_CRASH (10) / code 0 / SIGKILL (9)
+Metadata:
+  appBuildVersion: 20261208.3
+  appVersion: 2.3.0
+  deviceType: iPhone17,5
+  exceptionType: 10
+  osVersion: iPhone OS 26.2 (23G90)
+  signal: 9
+  terminationReason: Namespace SPRINGBOARD, Code 0x8badf00d
+Threads (frame 0 is innermost):
+Thread 0 (attributed - this is the thread that crashed):
+  0   libsystem_kernel.dylib       +0x11e0      pread samples=1
+";
+
+        let (code, _) = send_req(
+            &app,
+            "POST",
+            "/v2/symbolicate/result",
+            &crash_headers,
+            Some(serde_json::json!({
+                "id": report_id,
+                "symbolicatedText": symbolicated_text
+            })),
+        )
+        .await;
+        assert_eq!(code, 200);
+
+        // Verify crash reports list + streaming the local symbolicated.txt file.
+        let (code, bytes) = send_req(
+            &app,
+            "GET",
+            "/v3/admin/crashes/reports?device_id=aaa-bbb-ccc&termination_code=0x8badf00d",
+            &crash_headers,
+            None,
+        )
+        .await;
+        assert_eq!(code, 200);
+        let reports_resp: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+        assert_eq!(reports_resp["reports"].as_array().unwrap().len(), 1);
+        assert_eq!(reports_resp["reports"][0]["id"], report_id);
+        assert_eq!(reports_resp["reports"][0]["has_crashes"], true);
+
+        let (code, bytes) = send_req(
+            &app,
+            "GET",
+            &format!("/v3/admin/crashes/reports/{report_id}"),
+            &crash_headers,
+            None,
+        )
+        .await;
+        assert_eq!(code, 200);
+        assert_eq!(String::from_utf8_lossy(&bytes), symbolicated_text);
+
+        // Verify crash review works by device_id (no Discord thread!).
+        let (code, bytes) =
+            send_req(&app, "GET", "/v2/crashes/aaa-bbb-ccc", &crash_headers, None).await;
+        assert_eq!(code, 200);
+        let review: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+        assert_eq!(review["device_id"], "aaa-bbb-ccc");
+        assert!(review["thread_id"].is_null());
+        assert!(review["reviewed_at_ms"].is_null());
+
+        let (code, bytes) = send_req(
+            &app,
+            "POST",
+            "/v2/crashes/aaa-bbb-ccc/review",
+            &crash_headers,
+            Some(serde_json::json!({
+                "reviewed_by": "triage-agent",
+                "note": "Investigated locally"
+            })),
+        )
+        .await;
+        assert_eq!(code, 200);
+        let reviewed: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+        assert_eq!(reviewed["reviewed_by"], "triage-agent");
+        assert_eq!(reviewed["review_note"], "Investigated locally");
+
+        // Verify crash signature summary includes the recorded crash.
+        let (code, bytes) = send_req(
+            &app,
+            "GET",
+            "/v3/admin/crashes/summary?app_version=2.3.0",
+            &crash_headers,
+            None,
+        )
+        .await;
+        assert_eq!(code, 200);
+        let summary: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+        assert_eq!(summary.as_array().unwrap().len(), 1);
+        assert_eq!(summary[0]["crash_count"], 1);
+        assert_eq!(summary[0]["termination_code"], "0x8badf00d");
+    }
+
+    #[tokio::test]
+    async fn admin_endpoints_and_auth_isolation_work_end_to_end() {
+        let (app, app_context, _dir) = test_app_with_context().await;
+        let crash_headers = [("x-api-key", CRASH_KEY.to_string())];
+
+        // Seed two users with activity and version metadata.
+        let now_ms = crate::auth::now_ms();
+        let day = crate::activity::utc_day_string(now_ms);
+        let info = DeviceInfo {
+            user_id: Some("adm-usr-001".to_string()),
+            release_version: Some("2.4.0".to_string()),
+            build_version: Some("20261208.4".to_string()),
+            os_platform: Some("iOS".to_string()),
+            os_version: Some("26.3".to_string()),
+            user_locale: Some("en_US".to_string()),
+        };
+        app_context
+            .db_client()
+            .upsert_user_activity("adm-usr-001", Some(&info), &day, now_ms, now_ms, 3)
+            .await
+            .expect("activity");
+
+        // Auth isolation: app bearer token cannot access /v3/admin/* or another user's /v3/messages.
+        let (token, _) = crate::auth::mint_session(&app_context, "adm-usr-001", None, None, false)
+            .await
+            .expect("session");
+        let app_headers = [("authorization", format!("Bearer {token}"))];
+
+        for path in [
+            "/v3/admin/users",
+            "/v3/admin/users/adm-usr-001",
+            "/v3/admin/versions",
+            "/v3/admin/analytics/overview",
+            "/v3/admin/analytics/dau",
+            "/v3/admin/analytics/retention",
+            "/v3/admin/analytics/events",
+            "/v3/admin/crashes/reports",
+            "/v3/admin/crashes/summary",
+            "/v3/admin/diagnostics",
+            "/v3/admin/logs",
+        ] {
+            let (code, _) = send_req(&app, "GET", path, &app_headers, None).await;
+            assert_eq!(code, 401, "{path} must reject app bearer token");
+        }
+        let (code, _) = send_req(
+            &app,
+            "GET",
+            "/v3/messages/other-user-999",
+            &app_headers,
+            None,
+        )
+        .await;
+        assert_eq!(code, 401, "cross-user /v3/messages must be rejected");
+
+        // Admin user listing & detail.
+        let (code, bytes) = send_req(
+            &app,
+            "GET",
+            "/v3/admin/users?release_version=2.4.0&os_platform=iOS",
+            &crash_headers,
+            None,
+        )
+        .await;
+        assert_eq!(code, 200);
+        let list: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+        assert_eq!(list["users"].as_array().unwrap().len(), 1);
+        assert_eq!(list["users"][0]["device_id"], "adm-usr-001");
+
+        let (code, bytes) = send_req(
+            &app,
+            "GET",
+            "/v3/admin/users/adm-usr-001",
+            &crash_headers,
+            None,
+        )
+        .await;
+        assert_eq!(code, 200);
+        let detail: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+        assert_eq!(detail["user"]["device_id"], "adm-usr-001");
+        assert_eq!(detail["version_history"].as_array().unwrap().len(), 1);
+        assert_eq!(detail["recent_activity"].as_array().unwrap().len(), 1);
+        assert_eq!(detail["message_count"], 0);
+        assert_eq!(detail["crashes_30d"], 0);
+
+        // Toggle AI disabled and developer unlock (post_to_thread: false).
+        let (code, _) = send_req(
+            &app,
+            "POST",
+            "/v3/admin/users/adm-usr-001/ai",
+            &crash_headers,
+            Some(serde_json::json!({ "ai_disabled": true })),
+        )
+        .await;
+        assert_eq!(code, 200);
+        let updated = app_context
+            .db_client()
+            .get_user_with_id(&"adm-usr-001".to_string())
+            .await
+            .expect("db")
+            .expect("user");
+        assert!(updated.ai_disabled);
+
+        let (code, bytes) = send_req(
+            &app,
+            "POST",
+            "/v3/admin/users/adm-usr-001/unlock",
+            &crash_headers,
+            Some(serde_json::json!({
+                "unlocked": true,
+                "post_to_thread": false,
+                "actor": "admin-test"
+            })),
+        )
+        .await;
+        assert_eq!(code, 200);
+        let unlocked: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+        assert_eq!(unlocked["developer_unlocked"], true);
+        assert_eq!(unlocked["unlocked_by"], "admin-test");
+
+        // Versions, overview, DAU, retention.
+        let (code, bytes) = send_req(
+            &app,
+            "GET",
+            "/v3/admin/versions?days=7&os_platform=iOS",
+            &crash_headers,
+            None,
+        )
+        .await;
+        assert_eq!(code, 200);
+        let versions: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+        assert_eq!(versions[0]["release_version"], "2.4.0");
+        assert_eq!(versions[0]["user_count"], 1);
+
+        let (code, bytes) = send_req(
+            &app,
+            "GET",
+            "/v3/admin/analytics/overview?days=30",
+            &crash_headers,
+            None,
+        )
+        .await;
+        assert_eq!(code, 200);
+        let overview: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+        assert!(overview["total_users"].as_i64().unwrap() >= 1);
+        assert_eq!(overview["new_users_today"], 1);
+        assert_eq!(overview["developer_unlocked_users"], 1);
+        assert_eq!(overview["dau"], 1);
+
+        let (code, bytes) = send_req(
+            &app,
+            "GET",
+            &format!("/v3/admin/analytics/dau?since={day}&os_platform=iOS"),
+            &crash_headers,
+            None,
+        )
+        .await;
+        assert_eq!(code, 200);
+        let dau: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+        assert_eq!(dau[0]["day"], day);
+        assert_eq!(dau[0]["active_users"], 1);
+
+        let (code, bytes) = send_req(
+            &app,
+            "GET",
+            "/v3/admin/analytics/retention?days=30",
+            &crash_headers,
+            None,
+        )
+        .await;
+        assert_eq!(code, 200);
+        let retention: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+        assert_eq!(retention[0]["cohort_day"], day);
+        assert_eq!(retention[0]["cohort_size"], 1);
     }
 }

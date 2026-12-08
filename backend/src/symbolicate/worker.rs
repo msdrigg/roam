@@ -29,9 +29,9 @@ struct LeasedPayload {
     payload_index: i64,
     #[allow(dead_code)]
     device_id: String,
-    #[serde(deserialize_with = "string_to_i64")]
+    #[serde(default, deserialize_with = "crate::utils::string_to_i64_optional")]
     #[allow(dead_code)]
-    thread_id: i64,
+    thread_id: Option<i64>,
     metric_payload_json: String,
     diagnostics: serde_json::Value,
     installation_info: serde_json::Value,
@@ -53,14 +53,6 @@ struct ResultRequest<'a> {
     symbolicated_text: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
     error: Option<&'a str>,
-}
-
-fn string_to_i64<'de, D>(deserializer: D) -> Result<i64, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    let s = String::deserialize(deserializer)?;
-    s.parse().map_err(serde::de::Error::custom)
 }
 
 #[derive(Clone)]

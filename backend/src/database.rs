@@ -1,6 +1,6 @@
 use std::{path::PathBuf, str::FromStr, time::Duration};
 
-use crate::{UserId, utils::i64_to_string};
+use crate::UserId;
 use anyhow::Context;
 use sqlx::{
     sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions},
@@ -9,6 +9,7 @@ use sqlx::{
 use tokio::fs::create_dir_all;
 
 use crate::cli::RoamCli;
+pub use crate::database_analytics::*;
 
 #[derive(Debug, Clone)]
 pub struct DatabaseClient {
@@ -66,9 +67,24 @@ impl DatabaseClient {
         let user = sqlx::query_as!(
             User,
             r#"
-            SELECT thread_id as "thread_id!", device_id as "device_id!: String", apns_token,
-            device_info_json as "device_info?: Json<DeviceInfo>",
-            ai_disabled as "ai_disabled!: bool"
+            SELECT
+                device_id as "device_id!: String",
+                thread_id,
+                apns_token,
+                device_info_json as "device_info?: Json<DeviceInfo>",
+                ai_disabled as "ai_disabled!: bool",
+                first_seen_at_ms as "first_seen_at_ms!",
+                last_seen_at_ms as "last_seen_at_ms!",
+                release_version,
+                build_version,
+                os_platform,
+                os_version,
+                user_locale,
+                developer_unlocked as "developer_unlocked!: bool",
+                unlocked_at_ms,
+                unlocked_by,
+                messages_synced_at_ms,
+                history_exhausted as "history_exhausted!: bool"
             FROM users WHERE device_id = ?
             "#,
             device_id
@@ -86,9 +102,24 @@ impl DatabaseClient {
         let user = sqlx::query_as!(
             User,
             r#"
-            SELECT thread_id as "thread_id!", device_id as "device_id!: String", apns_token,
-            device_info_json as "device_info?: Json<DeviceInfo>",
-            ai_disabled as "ai_disabled!: bool"
+            SELECT
+                device_id as "device_id!: String",
+                thread_id,
+                apns_token,
+                device_info_json as "device_info?: Json<DeviceInfo>",
+                ai_disabled as "ai_disabled!: bool",
+                first_seen_at_ms as "first_seen_at_ms!",
+                last_seen_at_ms as "last_seen_at_ms!",
+                release_version,
+                build_version,
+                os_platform,
+                os_version,
+                user_locale,
+                developer_unlocked as "developer_unlocked!: bool",
+                unlocked_at_ms,
+                unlocked_by,
+                messages_synced_at_ms,
+                history_exhausted as "history_exhausted!: bool"
             FROM users WHERE thread_id = ?
             "#,
             thread_id
@@ -125,6 +156,26 @@ impl DatabaseClient {
             .device_info
             .as_ref()
             .map(|device_info| Json(device_info.clone()));
+        let release_version = user
+            .device_info
+            .as_ref()
+            .and_then(|d| d.release_version.as_deref());
+        let build_version = user
+            .device_info
+            .as_ref()
+            .and_then(|d| d.build_version.as_deref());
+        let os_platform = user
+            .device_info
+            .as_ref()
+            .and_then(|d| d.os_platform.as_deref());
+        let os_version = user
+            .device_info
+            .as_ref()
+            .and_then(|d| d.os_version.as_deref());
+        let user_locale = user
+            .device_info
+            .as_ref()
+            .and_then(|d| d.user_locale.as_deref());
         let user = sqlx::query_as!(
             User,
             r#"
@@ -132,17 +183,40 @@ impl DatabaseClient {
             SET
                 thread_id = COALESCE(?, thread_id),
                 apns_token = COALESCE(?, apns_token),
-                device_info_json = COALESCE(?, device_info_json)
+                device_info_json = COALESCE(?, device_info_json),
+                release_version = COALESCE(?, release_version),
+                build_version = COALESCE(?, build_version),
+                os_platform = COALESCE(?, os_platform),
+                os_version = COALESCE(?, os_version),
+                user_locale = COALESCE(?, user_locale)
             WHERE device_id = ?
             RETURNING
                 device_id as "device_id!: String",
-                thread_id as "thread_id!",
-                apns_token, device_info_json as "device_info?: Json<DeviceInfo>",
-                ai_disabled as "ai_disabled!: bool"
+                thread_id,
+                apns_token,
+                device_info_json as "device_info?: Json<DeviceInfo>",
+                ai_disabled as "ai_disabled!: bool",
+                first_seen_at_ms as "first_seen_at_ms!",
+                last_seen_at_ms as "last_seen_at_ms!",
+                release_version,
+                build_version,
+                os_platform,
+                os_version,
+                user_locale,
+                developer_unlocked as "developer_unlocked!: bool",
+                unlocked_at_ms,
+                unlocked_by,
+                messages_synced_at_ms,
+                history_exhausted as "history_exhausted!: bool"
             "#,
             user.thread_id,
             user.apns_token,
             device_info_json,
+            release_version,
+            build_version,
+            os_platform,
+            os_version,
+            user_locale,
             device_id
         )
         .fetch_one(&self.writer_pool)
@@ -215,19 +289,70 @@ impl DatabaseClient {
     }
 
     pub async fn create_user(&self, user: &User) -> Result<User, anyhow::Error> {
+        let release_version = user.release_version.as_deref().or_else(|| {
+            user.device_info
+                .as_ref()
+                .and_then(|d| d.0.release_version.as_deref())
+        });
+        let build_version = user.build_version.as_deref().or_else(|| {
+            user.device_info
+                .as_ref()
+                .and_then(|d| d.0.build_version.as_deref())
+        });
+        let os_platform = user.os_platform.as_deref().or_else(|| {
+            user.device_info
+                .as_ref()
+                .and_then(|d| d.0.os_platform.as_deref())
+        });
+        let os_version = user.os_version.as_deref().or_else(|| {
+            user.device_info
+                .as_ref()
+                .and_then(|d| d.0.os_version.as_deref())
+        });
+        let user_locale = user.user_locale.as_deref().or_else(|| {
+            user.device_info
+                .as_ref()
+                .and_then(|d| d.0.user_locale.as_deref())
+        });
         sqlx::query_as!(
             User,
             r#"
-            INSERT INTO users (device_id, thread_id, apns_token, device_info_json)
-            VALUES (?, ?, ?, ?)
-            RETURNING device_id as "device_id!: String", thread_id as "thread_id!", apns_token,
-            device_info_json as "device_info?: Json<DeviceInfo>",
-            ai_disabled as "ai_disabled!: bool"
+            INSERT INTO users (
+                device_id, thread_id, apns_token, device_info_json,
+                first_seen_at_ms, last_seen_at_ms,
+                release_version, build_version, os_platform, os_version, user_locale
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            RETURNING
+                device_id as "device_id!: String",
+                thread_id,
+                apns_token,
+                device_info_json as "device_info?: Json<DeviceInfo>",
+                ai_disabled as "ai_disabled!: bool",
+                first_seen_at_ms as "first_seen_at_ms!",
+                last_seen_at_ms as "last_seen_at_ms!",
+                release_version,
+                build_version,
+                os_platform,
+                os_version,
+                user_locale,
+                developer_unlocked as "developer_unlocked!: bool",
+                unlocked_at_ms,
+                unlocked_by,
+                messages_synced_at_ms,
+                history_exhausted as "history_exhausted!: bool"
             "#,
             user.device_id,
             user.thread_id,
             user.apns_token,
-            user.device_info
+            user.device_info,
+            user.first_seen_at_ms,
+            user.last_seen_at_ms,
+            release_version,
+            build_version,
+            os_platform,
+            os_version,
+            user_locale
         )
         .fetch_one(&self.writer_pool)
         .await
@@ -241,16 +366,17 @@ impl DatabaseClient {
         sqlx::query!(
             r#"
             INSERT INTO pending_symbolications (
-                id, device_id, thread_id, payload_path, diagnostics_json,
+                id, device_id, thread_id, upload_id, payload_path, diagnostics_json,
                 installation_info_json, binary_uuids_json, payload_index,
                 received_at_ms, leased_at_ms, completed_at_ms, failed_at_ms,
                 attempts, last_error
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             "#,
             row.id,
             row.device_id,
             row.thread_id,
+            row.upload_id,
             row.payload_path,
             row.diagnostics_json,
             row.installation_info_json,
@@ -302,7 +428,8 @@ impl DatabaseClient {
             RETURNING
                 id as "id!: String",
                 device_id as "device_id!: String",
-                thread_id as "thread_id!",
+                thread_id,
+                upload_id,
                 payload_path as "payload_path!: String",
                 diagnostics_json as "diagnostics_json!: String",
                 installation_info_json as "installation_info_json!: String",
@@ -340,7 +467,8 @@ impl DatabaseClient {
             RETURNING
                 id as "id!: String",
                 device_id as "device_id!: String",
-                thread_id as "thread_id!",
+                thread_id,
+                upload_id,
                 payload_path as "payload_path!: String",
                 diagnostics_json as "diagnostics_json!: String",
                 installation_info_json as "installation_info_json!: String",
@@ -379,7 +507,8 @@ impl DatabaseClient {
             RETURNING
                 id as "id!: String",
                 device_id as "device_id!: String",
-                thread_id as "thread_id!",
+                thread_id,
+                upload_id,
                 payload_path as "payload_path!: String",
                 diagnostics_json as "diagnostics_json!: String",
                 installation_info_json as "installation_info_json!: String",
@@ -412,61 +541,8 @@ impl DatabaseClient {
         latest_crash_message_id: Option<i64>,
         facts: &crate::crash_rules::CrashFacts,
     ) -> Result<CrashReview, anyhow::Error> {
-        let now_ms = chrono::Utc::now().timestamp_millis();
-        let app_version = facts.app_version.as_deref();
-        let installed_version = facts.installed_version.as_deref();
-        let device_type = facts.device_type.as_deref();
-        let os_version = facts.os_version.as_deref();
-        let termination_code = facts.termination_code.as_deref();
-        sqlx::query_as!(
-            CrashReview,
-            r#"
-            INSERT INTO crash_reviews (
-                thread_id, latest_crash_message_id, latest_crash_at_ms,
-                app_version, installed_version, device_type, os_version,
-                exception_type, signal, termination_code
-            )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(thread_id) DO UPDATE SET
-                latest_crash_message_id = excluded.latest_crash_message_id,
-                latest_crash_at_ms = excluded.latest_crash_at_ms,
-                app_version = excluded.app_version,
-                installed_version = excluded.installed_version,
-                device_type = excluded.device_type,
-                os_version = excluded.os_version,
-                exception_type = excluded.exception_type,
-                signal = excluded.signal,
-                termination_code = excluded.termination_code
-            RETURNING thread_id,
-                latest_crash_message_id,
-                latest_crash_at_ms,
-                app_version,
-                installed_version,
-                device_type,
-                os_version,
-                exception_type,
-                signal,
-                termination_code,
-                reviewed_at_ms,
-                reviewed_by,
-                reviewed_message_id,
-                matched_rule_id,
-                review_note
-            "#,
-            thread_id,
-            latest_crash_message_id,
-            now_ms,
-            app_version,
-            installed_version,
-            device_type,
-            os_version,
-            facts.exception_type,
-            facts.signal,
-            termination_code,
-        )
-        .fetch_one(&self.writer_pool)
-        .await
-        .context("Error recording crash for review")
+        self.record_crash_for_review_v2(None, Some(thread_id), latest_crash_message_id, None, facts)
+            .await
     }
 
     /// Marks a thread reviewed as of now.
@@ -519,7 +595,11 @@ impl DatabaseClient {
                 matched_rule_id = COALESCE(?, matched_rule_id),
                 review_note = COALESCE(?, review_note)
             WHERE thread_id = ?
-            RETURNING thread_id,
+            RETURNING
+                review_key as "review_key!: String",
+                thread_id,
+                device_id,
+                latest_report_id,
                 latest_crash_message_id,
                 latest_crash_at_ms,
                 app_version,
@@ -562,7 +642,11 @@ impl DatabaseClient {
                 matched_rule_id = NULL,
                 review_note = NULL
             WHERE thread_id = ?
-            RETURNING thread_id,
+            RETURNING
+                review_key as "review_key!: String",
+                thread_id,
+                device_id,
+                latest_report_id,
                 latest_crash_message_id,
                 latest_crash_at_ms,
                 app_version,
@@ -604,7 +688,11 @@ impl DatabaseClient {
         sqlx::query_as!(
             CrashReview,
             r#"
-            SELECT thread_id,
+            SELECT
+                review_key as "review_key!: String",
+                thread_id,
+                device_id,
+                latest_report_id,
                 latest_crash_message_id,
                 latest_crash_at_ms,
                 app_version,
@@ -645,7 +733,11 @@ impl DatabaseClient {
         sqlx::query_as!(
             CrashReview,
             r#"
-            SELECT thread_id,
+            SELECT
+                review_key as "review_key!: String",
+                thread_id,
+                device_id,
+                latest_report_id,
                 latest_crash_message_id,
                 latest_crash_at_ms,
                 app_version,
@@ -679,57 +771,15 @@ impl DatabaseClient {
         received_at_ms: i64,
         crashes: &[crate::crash_records::ParsedCrash],
     ) -> Result<u64, anyhow::Error> {
-        let mut tx = self.writer_pool.begin().await?;
-        let mut inserted = 0;
-        for crash in crashes {
-            let facts = &crash.facts;
-            let app_version = facts.app_version.as_deref();
-            let installed_version = facts.installed_version.as_deref();
-            let device_type = facts.device_type.as_deref();
-            let os_version = facts.os_version.as_deref();
-            let termination_code = facts.termination_code.as_deref();
-            let window_begin = crash.window_begin.as_deref();
-            let window_end = crash.window_end.as_deref();
-            let crash_day = crash.crash_day.as_deref();
-            let user_id = crash.user_id.as_deref();
-            let app_build_version = crash.app_build_version.as_deref();
-            inserted += sqlx::query!(
-                r#"
-                INSERT OR IGNORE INTO crash_records (
-                    thread_id, message_id, crash_index, received_at_ms,
-                    window_begin, window_end, crash_day, user_id,
-                    app_version, app_build_version, installed_version,
-                    device_type, os_version, exception_type, signal,
-                    termination_code, matched_rule_id, dev_build
-                )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                "#,
-                thread_id,
-                message_id,
-                crash.crash_index,
-                received_at_ms,
-                window_begin,
-                window_end,
-                crash_day,
-                user_id,
-                app_version,
-                app_build_version,
-                installed_version,
-                device_type,
-                os_version,
-                facts.exception_type,
-                facts.signal,
-                termination_code,
-                crash.matched_rule_id,
-                crash.dev_build,
-            )
-            .execute(&mut *tx)
-            .await
-            .context("Error inserting crash record")?
-            .rows_affected();
-        }
-        tx.commit().await?;
-        Ok(inserted)
+        self.insert_crash_records_v2(
+            None,
+            Some(thread_id),
+            Some(message_id),
+            None,
+            received_at_ms,
+            crashes,
+        )
+        .await
     }
 
     /// Crash records newest first. `before_id` pages on the previous page's
@@ -746,6 +796,8 @@ impl DatabaseClient {
             SELECT id,
                 thread_id,
                 message_id,
+                device_id,
+                report_id,
                 crash_index,
                 received_at_ms,
                 window_begin,
@@ -768,14 +820,16 @@ impl DatabaseClient {
               AND (?3 IS NULL OR thread_id = ?3)
               AND (?4 IS NULL OR COALESCE(crash_day, date(received_at_ms / 1000, 'unixepoch')) >= ?4)
               AND (?5 IS NULL OR id < ?5)
+              AND (?6 IS NULL OR device_id = ?6 OR user_id = ?6)
             ORDER BY id DESC
-            LIMIT ?6
+            LIMIT ?7
             "#,
             filter.include_dev,
             filter.app_version,
             filter.thread_id,
             filter.since_day,
             before_id,
+            filter.device_id,
             limit,
         )
         .fetch_all(&self.reader_pool)
@@ -794,12 +848,13 @@ impl DatabaseClient {
             r#"
             SELECT COALESCE(crash_day, date(received_at_ms / 1000, 'unixepoch')) AS "day!: String",
                 COUNT(*) AS "crashes!: i64",
-                COUNT(DISTINCT thread_id) AS "devices!: i64"
+                COUNT(DISTINCT COALESCE(device_id, CAST(thread_id AS TEXT), user_id)) AS "devices!: i64"
             FROM crash_records
             WHERE (?1 OR dev_build = 0)
               AND (?2 IS NULL OR app_version = ?2)
               AND (?3 IS NULL OR thread_id = ?3)
               AND (?4 IS NULL OR COALESCE(crash_day, date(received_at_ms / 1000, 'unixepoch')) >= ?4)
+              AND (?5 IS NULL OR device_id = ?5 OR user_id = ?5)
             GROUP BY 1
             ORDER BY 1
             "#,
@@ -807,6 +862,7 @@ impl DatabaseClient {
             filter.app_version,
             filter.thread_id,
             filter.since_day,
+            filter.device_id,
         )
         .fetch_all(&self.reader_pool)
         .await
@@ -840,7 +896,8 @@ impl DatabaseClient {
             RETURNING
                 id as "id!: String",
                 device_id as "device_id!: String",
-                thread_id as "thread_id!",
+                thread_id,
+                upload_id,
                 payload_path as "payload_path!: String",
                 diagnostics_json as "diagnostics_json!: String",
                 installation_info_json as "installation_info_json!: String",
@@ -962,7 +1019,8 @@ impl DatabaseClient {
             RETURNING
                 id as "id!: String",
                 device_id as "device_id!: String",
-                thread_id as "thread_id!",
+                thread_id,
+                upload_id,
                 payload_path as "payload_path!: String",
                 diagnostics_json as "diagnostics_json!: String",
                 installation_info_json as "installation_info_json!: String",
@@ -1289,15 +1347,29 @@ impl DatabaseClient {
 /// on that scale, and retrying within the same second just burns attempts.
 const RETRY_BACKOFF_BASE: Duration = Duration::from_secs(5 * 60);
 
-#[derive(Debug, serde::Serialize)]
+#[derive(Debug, Clone, serde::Serialize, sqlx::FromRow)]
 pub struct User {
     pub device_id: UserId,
-    #[serde(serialize_with = "i64_to_string")]
-    pub thread_id: i64,
+    #[serde(serialize_with = "crate::utils::i64_to_string_optional")]
+    pub thread_id: Option<i64>,
     pub apns_token: Option<String>,
     pub device_info: Option<Json<DeviceInfo>>,
     #[serde(skip_serializing)]
     pub ai_disabled: bool,
+    pub first_seen_at_ms: i64,
+    pub last_seen_at_ms: i64,
+    pub release_version: Option<String>,
+    pub build_version: Option<String>,
+    pub os_platform: Option<String>,
+    pub os_version: Option<String>,
+    pub user_locale: Option<String>,
+    pub developer_unlocked: bool,
+    pub unlocked_at_ms: Option<i64>,
+    pub unlocked_by: Option<String>,
+    #[serde(skip_serializing)]
+    pub messages_synced_at_ms: Option<i64>,
+    #[serde(skip_serializing)]
+    pub history_exhausted: bool,
 }
 
 #[derive(Default)]
@@ -1318,18 +1390,17 @@ pub struct DeviceInfo {
     pub user_locale: Option<String>,
 }
 
-/// Review state for the crashes in one Discord thread.
+/// Review state for the crashes of one device or Discord thread.
 ///
 /// See `migrations/20260811000000_crash_reviews.up.sql` for the unreviewed
 /// predicate; [`CrashReview::is_unreviewed`] mirrors it in Rust.
-///
-/// These queries were runtime-checked until
-/// `20260811120000_users_device_id_text`, because the untyped `users.device_id`
-/// column segfaulted rustc during macro expansion.
-#[derive(Debug, Clone, serde::Serialize)]
+#[derive(Debug, Clone, serde::Serialize, sqlx::FromRow)]
 pub struct CrashReview {
-    #[serde(serialize_with = "i64_to_string")]
-    pub thread_id: i64,
+    pub review_key: String,
+    #[serde(serialize_with = "crate::utils::i64_to_string_optional")]
+    pub thread_id: Option<i64>,
+    pub device_id: Option<String>,
+    pub latest_report_id: Option<String>,
     #[serde(serialize_with = "crate::utils::i64_to_string_optional")]
     pub latest_crash_message_id: Option<i64>,
     pub latest_crash_at_ms: i64,
@@ -1364,13 +1435,15 @@ impl CrashReview {
 
 /// One crash out of a symbolicated report. See
 /// `migrations/20260928120000_crash_records.up.sql`.
-#[derive(Debug, Clone, serde::Serialize)]
+#[derive(Debug, Clone, serde::Serialize, sqlx::FromRow)]
 pub struct CrashRecord {
     pub id: i64,
-    #[serde(serialize_with = "i64_to_string")]
-    pub thread_id: i64,
-    #[serde(serialize_with = "i64_to_string")]
-    pub message_id: i64,
+    #[serde(serialize_with = "crate::utils::i64_to_string_optional")]
+    pub thread_id: Option<i64>,
+    #[serde(serialize_with = "crate::utils::i64_to_string_optional")]
+    pub message_id: Option<i64>,
+    pub device_id: Option<String>,
+    pub report_id: Option<String>,
     pub crash_index: i64,
     pub received_at_ms: i64,
     /// Device-local wall-clock time, no offset.
@@ -1396,6 +1469,7 @@ pub struct CrashRecordFilter {
     pub include_dev: bool,
     pub app_version: Option<String>,
     pub thread_id: Option<i64>,
+    pub device_id: Option<String>,
     /// Inclusive `YYYY-MM-DD`.
     pub since_day: Option<String>,
 }
@@ -1404,7 +1478,7 @@ pub struct CrashRecordFilter {
 pub struct DailyCrashCount {
     pub day: String,
     pub crashes: i64,
-    /// Distinct reporting threads, one per user.
+    /// Distinct reporting devices or threads.
     pub devices: i64,
 }
 
@@ -1412,7 +1486,8 @@ pub struct DailyCrashCount {
 pub struct PendingSymbolication {
     pub id: String,
     pub device_id: String,
-    pub thread_id: i64,
+    pub thread_id: Option<i64>,
+    pub upload_id: Option<String>,
     pub payload_path: String,
     pub diagnostics_json: String,
     pub installation_info_json: String,
@@ -1561,7 +1636,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(page.len(), 2);
-        assert_eq!(page[0].thread_id, 2);
+        assert_eq!(page[0].thread_id, Some(2));
         let rest = db
             .list_crash_records(&CrashRecordFilter::default(), Some(page[1].id), 2)
             .await
@@ -1578,7 +1653,7 @@ mod tests {
             .record_crash_for_review(42, Some(1001), &facts("1.50"))
             .await
             .expect("record");
-        assert_eq!(recorded.thread_id, 42);
+        assert_eq!(recorded.thread_id, Some(42));
         assert_eq!(recorded.app_version.as_deref(), Some("1.50"));
         assert_eq!(recorded.exception_type, Some(10));
         assert!(recorded.is_unreviewed());
@@ -1680,7 +1755,7 @@ mod tests {
             .await
             .expect("list");
         assert_eq!(running_150.len(), 1);
-        assert_eq!(running_150[0].thread_id, 2);
+        assert_eq!(running_150[0].thread_id, Some(2));
 
         // Thread 3 is the one the two filters disagree about.
         let updated_away = db
@@ -1688,7 +1763,7 @@ mod tests {
             .await
             .expect("list");
         assert_eq!(updated_away.len(), 1);
-        assert_eq!(updated_away[0].thread_id, 3);
+        assert_eq!(updated_away[0].thread_id, Some(3));
 
         // Both filters AND together, so a mismatched pair matches nothing.
         assert!(
@@ -1745,7 +1820,8 @@ mod tests {
         PendingSymbolication {
             id: id.to_string(),
             device_id: "device".to_string(),
-            thread_id: 7,
+            thread_id: Some(7),
+            upload_id: None,
             payload_path: "/tmp/payload.json".to_string(),
             diagnostics_json: "{}".to_string(),
             installation_info_json: "{}".to_string(),

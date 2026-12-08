@@ -35,8 +35,6 @@ const TRANSLATE_COMMAND_PREFIX: &str = ":translate:";
 const TRANSLATE_SLASH_COMMAND: &str = "/translate";
 const TRANSLATE_SLASH_COMMAND_NAME: &str = "translate";
 const TRANSLATE_SLASH_COMMAND_TEXT_OPTION: &str = "text";
-const DISABLE_AI_SLASH_COMMAND_NAME: &str = "disableai";
-const ENABLE_AI_SLASH_COMMAND_NAME: &str = "enableai";
 const NO_TRANSLATION: &str = "NO_TRANSLATION";
 const NO_RESPONSE_EVALUATED_MARKER: &str = "AI responder evaluated: no response needed";
 const AI_CONTEXT_FETCH_LIMIT: u8 = 50;
@@ -64,17 +62,19 @@ pub async fn start_client(ctx: AppContext) -> anyhow::Result<JoinHandle<anyhow::
         .to_string();
     ctx.ai_responder_discord_bot_id()
         .context("AI_RESPONDER_DISCORD_BOT_ID is required when AI responder is enabled")?;
-    ctx.ai_responder_discord_client()
+    let ai_client = ctx
+        .ai_responder_discord_client()
         .context("AI responder Discord REST client was not configured")?;
     ctx.openai_api_key()
         .context("OPENAI_API_KEY is required when AI responder is enabled")?;
     ctx.ai_responder_human_support_user_id()
         .context("AI_RESPONDER_HUMAN_SUPPORT_USER_ID is required when AI responder is enabled")?;
-    ctx.ai_responder_discord_client()
-        .context("AI responder Discord REST client was not configured")?
-        .register_guild_translate_command()
-        .await
-        .context("Error registering AI responder /translate guild command")?;
+    crate::slash_commands::register_for_bot(
+        &ctx,
+        ai_client,
+        crate::slash_commands::SlashBot::AiResponder,
+    )
+    .await;
 
     let intents =
         GatewayIntents::GUILDS | GatewayIntents::GUILD_MESSAGES | GatewayIntents::MESSAGE_CONTENT;
@@ -505,56 +505,26 @@ impl EventHandler for Handler {
 
         let thread_id = u64::from(command.channel_id) as i64;
         let command_id = u64::from(command.id) as i64;
-        match command.data.name.as_str() {
-            TRANSLATE_SLASH_COMMAND_NAME => {
-                if let Err(err) = handle_translate_interaction(self.ctx.clone(), ctx, command).await
-                {
-                    tracing::warn!(
-                        thread_id,
-                        command_id,
-                        error = ?err,
-                        "AI responder failed to handle /translate interaction"
-                    );
-                }
+        if command.data.name == TRANSLATE_SLASH_COMMAND_NAME {
+            if let Err(err) = handle_translate_interaction(self.ctx.clone(), ctx, command).await {
+                tracing::warn!(
+                    thread_id,
+                    command_id,
+                    error = ?err,
+                    "AI responder failed to handle /translate interaction"
+                );
             }
-            DISABLE_AI_SLASH_COMMAND_NAME => {
-                if let Err(err) = handle_set_ai_disabled_interaction(
-                    self.ctx.clone(),
-                    self.pending_messages.clone(),
-                    ctx,
-                    command,
-                    true,
-                )
-                .await
-                {
-                    tracing::warn!(
-                        thread_id,
-                        command_id,
-                        error = ?err,
-                        "AI responder failed to handle /disableai interaction"
-                    );
-                }
-            }
-            ENABLE_AI_SLASH_COMMAND_NAME => {
-                if let Err(err) = handle_set_ai_disabled_interaction(
-                    self.ctx.clone(),
-                    self.pending_messages.clone(),
-                    ctx,
-                    command,
-                    false,
-                )
-                .await
-                {
-                    tracing::warn!(
-                        thread_id,
-                        command_id,
-                        error = ?err,
-                        "AI responder failed to handle /enableai interaction"
-                    );
-                }
-            }
-            _ => {}
+            return;
         }
+
+        crate::slash_commands::handle_interaction(
+            self.ctx.clone(),
+            ctx,
+            command,
+            crate::slash_commands::SlashBot::AiResponder,
+            Some(self.pending_messages.clone()),
+        )
+        .await;
     }
 
     async fn ready(&self, _: Context, ready: Ready) {
@@ -630,13 +600,12 @@ async fn respond_to_user_message(
     message_id: i64,
     mut messages: Vec<DiscordMessage>,
 ) -> anyhow::Result<()> {
-    if ctx
+    let thread_user = ctx
         .db_client()
         .get_user_with_thread(thread_id)
         .await
-        .context("Error loading thread user for AI response gate")?
-        .is_some_and(|user| user.ai_disabled)
-    {
+        .context("Error loading thread user for AI response gate")?;
+    if thread_user.as_ref().is_some_and(|user| user.ai_disabled) {
         tracing::info!(
             thread_id,
             message_id,
@@ -779,7 +748,7 @@ async fn respond_to_user_message(
             return Ok(());
         }
 
-        ai_client
+        let sent = ai_client
             .send_message(
                 thread_id,
                 &content,
@@ -788,6 +757,18 @@ async fn respond_to_user_message(
             )
             .await
             .context("Error sending AI responder message")?;
+        if let Some(user) = thread_user.as_ref()
+            && let Err(err) = ctx
+                .cache_discord_message(&user.device_id, thread_id, &sent)
+                .await
+        {
+            tracing::warn!(
+                thread_id,
+                message_id = sent.id,
+                error = ?err,
+                "AI responder failed to cache sent message"
+            );
+        }
         if let Err(err) = responder
             .send_hidden_english_translation_if_needed(thread_id, "AI response", &content)
             .await
@@ -1799,13 +1780,15 @@ async fn handle_translate_interaction(
 ) -> anyhow::Result<()> {
     let thread_id = u64::from(command.channel_id) as i64;
     let author_id = u64::from(command.user.id) as i64;
-    if Some(author_id) != app_ctx.ai_responder_human_support_user_id() {
+    if !(app_ctx.is_discord_admin(author_id)
+        || Some(author_id) == app_ctx.ai_responder_human_support_user_id())
+    {
         command
             .create_response(
                 &discord_ctx.http,
                 CreateInteractionResponse::Message(
                     CreateInteractionResponseMessage::new()
-                        .content("Only the configured human support user can use /translate.")
+                        .content("Only configured support admins can use /translate.")
                         .ephemeral(true),
                 ),
             )
@@ -1869,115 +1852,23 @@ async fn handle_translate_interaction(
     Ok(())
 }
 
-async fn handle_set_ai_disabled_interaction(
-    app_ctx: AppContext,
-    pending_messages: Arc<Mutex<HashMap<i64, i64>>>,
-    discord_ctx: Context,
-    command: CommandInteraction,
-    disabled: bool,
-) -> anyhow::Result<()> {
-    let thread_id = u64::from(command.channel_id) as i64;
-    let author_id = u64::from(command.user.id) as i64;
-    let command_label = if disabled { "/disableai" } else { "/enableai" };
-
-    if Some(author_id) != app_ctx.ai_responder_human_support_user_id() {
-        command
-            .create_response(
-                &discord_ctx.http,
-                CreateInteractionResponse::Message(
-                    CreateInteractionResponseMessage::new()
-                        .content(format!(
-                            "Only the configured human support user can use {command_label}."
-                        ))
-                        .ephemeral(true),
-                ),
-            )
-            .await
-            .with_context(|| format!("Error sending unauthorized {command_label} response"))?;
-        return Ok(());
-    }
-
-    if app_ctx
-        .db_client()
-        .get_user_with_thread(thread_id)
-        .await
-        .with_context(|| format!("Error loading thread user for {command_label}"))?
-        .is_none()
-    {
-        command
-            .create_response(
-                &discord_ctx.http,
-                CreateInteractionResponse::Message(
-                    CreateInteractionResponseMessage::new()
-                        .content(format!(
-                            "{command_label} can only be used inside a Roam support thread."
-                        ))
-                        .ephemeral(true),
-                ),
-            )
-            .await
-            .with_context(|| format!("Error sending unknown-thread {command_label} response"))?;
-        return Ok(());
-    }
-
-    app_ctx
-        .db_client()
-        .set_thread_ai_disabled(thread_id, disabled)
-        .await
-        .with_context(|| format!("Error updating ai_disabled flag for {command_label}"))?;
-
-    if disabled {
-        pending_messages
-            .lock()
-            .expect("AI responder pending mutex should not poison")
-            .remove(&thread_id);
-    }
-
-    let content = if disabled {
-        "AI responder disabled in this thread. Use /enableai to turn it back on."
-    } else {
-        "AI responder re-enabled in this thread."
-    };
-    command
-        .create_response(
-            &discord_ctx.http,
-            CreateInteractionResponse::Message(
-                CreateInteractionResponseMessage::new()
-                    .content(content)
-                    .ephemeral(true),
-            ),
-        )
-        .await
-        .with_context(|| format!("Error acknowledging {command_label} interaction"))?;
-
-    tracing::info!(
-        thread_id,
-        author_id,
-        disabled,
-        "AI responder updated ai_disabled flag for thread"
-    );
-
-    Ok(())
-}
-
 async fn translate_and_send_human_support_message(
     ctx: AppContext,
     thread_id: i64,
     text: &str,
 ) -> anyhow::Result<bool> {
-    if ctx
+    let Some(user) = ctx
         .db_client()
         .get_user_with_thread(thread_id)
         .await
         .context("Error loading thread user for translation command")?
-        .is_none()
-    {
+    else {
         tracing::debug!(
             thread_id,
             "AI responder ignored translate command in unknown thread"
         );
         return Ok(false);
-    }
+    };
 
     let Some(ai_client) = ctx.ai_responder_discord_client() else {
         bail!("AI responder Discord client is not configured");
@@ -2002,7 +1893,7 @@ async fn translate_and_send_human_support_message(
     }
 
     let marked = format!("{TRANSLATED_SUPPORT_PREFIX}{translated}");
-    ai_client
+    let sent = ai_client
         .send_message(
             thread_id,
             &truncate_discord_message(&marked),
@@ -2011,6 +1902,17 @@ async fn translate_and_send_human_support_message(
         )
         .await
         .context("Error sending translated human support message")?;
+    if let Err(err) = ctx
+        .cache_discord_message(&user.device_id, thread_id, &sent)
+        .await
+    {
+        tracing::warn!(
+            thread_id,
+            message_id = sent.id,
+            error = ?err,
+            "AI responder failed to cache translated support message"
+        );
+    }
 
     Ok(true)
 }

@@ -1,11 +1,22 @@
 {
   "db_name": "SQLite",
-  "query": "\n            SELECT thread_id,\n                latest_crash_message_id,\n                latest_crash_at_ms,\n                app_version,\n                installed_version,\n                device_type,\n                os_version,\n                exception_type,\n                signal,\n                termination_code,\n                reviewed_at_ms,\n                reviewed_by,\n                reviewed_message_id,\n                matched_rule_id,\n                review_note\n            FROM crash_reviews\n            WHERE (?1 = 0 OR reviewed_at_ms IS NULL OR reviewed_at_ms < latest_crash_at_ms)\n              AND (?2 IS NULL OR app_version = ?2)\n              AND (?3 IS NULL OR installed_version = ?3)\n              AND (?4 IS NULL OR latest_crash_at_ms < ?4)\n            ORDER BY latest_crash_at_ms DESC\n            LIMIT ?5\n            ",
+  "query": "\n            UPDATE crash_reviews\n            SET reviewed_at_ms = NULL,\n                reviewed_by = NULL,\n                reviewed_message_id = NULL,\n                matched_rule_id = NULL,\n                review_note = NULL\n            WHERE thread_id = ?\n            RETURNING\n                review_key as \"review_key!: String\",\n                thread_id,\n                device_id,\n                latest_report_id,\n                latest_crash_message_id,\n                latest_crash_at_ms,\n                app_version,\n                installed_version,\n                device_type,\n                os_version,\n                exception_type,\n                signal,\n                termination_code,\n                reviewed_at_ms,\n                reviewed_by,\n                reviewed_message_id,\n                matched_rule_id,\n                review_note\n            ",
   "describe": {
     "columns": [
       {
-        "name": "thread_id",
+        "name": "review_key!: String",
         "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "crash_reviews",
+            "name": "review_key"
+          }
+        }
+      },
+      {
+        "name": "thread_id",
+        "ordinal": 1,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -15,8 +26,30 @@
         }
       },
       {
+        "name": "device_id",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "crash_reviews",
+            "name": "device_id"
+          }
+        }
+      },
+      {
+        "name": "latest_report_id",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "crash_reviews",
+            "name": "latest_report_id"
+          }
+        }
+      },
+      {
         "name": "latest_crash_message_id",
-        "ordinal": 1,
+        "ordinal": 4,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -27,7 +60,7 @@
       },
       {
         "name": "latest_crash_at_ms",
-        "ordinal": 2,
+        "ordinal": 5,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -38,7 +71,7 @@
       },
       {
         "name": "app_version",
-        "ordinal": 3,
+        "ordinal": 6,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -49,7 +82,7 @@
       },
       {
         "name": "installed_version",
-        "ordinal": 4,
+        "ordinal": 7,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -60,7 +93,7 @@
       },
       {
         "name": "device_type",
-        "ordinal": 5,
+        "ordinal": 8,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -71,7 +104,7 @@
       },
       {
         "name": "os_version",
-        "ordinal": 6,
+        "ordinal": 9,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -82,7 +115,7 @@
       },
       {
         "name": "exception_type",
-        "ordinal": 7,
+        "ordinal": 10,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -93,7 +126,7 @@
       },
       {
         "name": "signal",
-        "ordinal": 8,
+        "ordinal": 11,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -104,7 +137,7 @@
       },
       {
         "name": "termination_code",
-        "ordinal": 9,
+        "ordinal": 12,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -115,7 +148,7 @@
       },
       {
         "name": "reviewed_at_ms",
-        "ordinal": 10,
+        "ordinal": 13,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -126,7 +159,7 @@
       },
       {
         "name": "reviewed_by",
-        "ordinal": 11,
+        "ordinal": 14,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -137,7 +170,7 @@
       },
       {
         "name": "reviewed_message_id",
-        "ordinal": 12,
+        "ordinal": 15,
         "type_info": "Integer",
         "origin": {
           "Table": {
@@ -148,7 +181,7 @@
       },
       {
         "name": "matched_rule_id",
-        "ordinal": 13,
+        "ordinal": 16,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -159,7 +192,7 @@
       },
       {
         "name": "review_note",
-        "ordinal": 14,
+        "ordinal": 17,
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -170,10 +203,13 @@
       }
     ],
     "parameters": {
-      "Right": 5
+      "Right": 1
     },
     "nullable": [
-      false,
+      true,
+      true,
+      true,
+      true,
       true,
       false,
       true,
@@ -190,5 +226,5 @@
       true
     ]
   },
-  "hash": "ebbfba9b7c5af0984343175106a2ab0d288f15331bd88297d7ed8b6d77e7df59"
+  "hash": "601920d71eb162a41234dde9f9aac306670483f7dc340fe693279d36ff7bb2e2"
 }

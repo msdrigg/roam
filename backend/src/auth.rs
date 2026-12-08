@@ -248,12 +248,14 @@ enum Budget {
     Push,
     Typing,
     Reads,
+    Analytics,
 }
 
 const DIAGNOSTICS_HOURLY_LIMIT: u32 = 200;
 const PUSH_HOURLY_LIMIT: u32 = 60;
 const TYPING_HOURLY_LIMIT: u32 = 2_000;
 const READ_HOURLY_LIMIT: u32 = 2_000;
+const ANALYTICS_HOURLY_LIMIT: u32 = 120;
 
 /// Legacy callers are bucketed per address when the path does not name an
 /// install, so the low-volume classes have to tolerate several subscribers
@@ -268,6 +270,7 @@ impl Budget {
             Self::Push => "push",
             Self::Typing => "typing",
             Self::Reads => "reads",
+            Self::Analytics => "analytics",
         }
     }
 
@@ -284,6 +287,7 @@ fn budget_for(path: &str) -> Budget {
         "/v2/new-message" | "/new-message" => Budget::Messages,
         "/v2/upload-diagnostics" => Budget::Diagnostics,
         "/new-apns" => Budget::Push,
+        "/v3/analytics/events" => Budget::Analytics,
         p if p.starts_with("/upload-diagnostics/") => Budget::Diagnostics,
         p if p.starts_with("/typing/") => Budget::Typing,
         _ => Budget::Reads,
@@ -292,10 +296,14 @@ fn budget_for(path: &str) -> Budget {
 
 /// The install id a path names.
 ///
-/// The three highest-volume routes carry it, which lets a legacy caller be
+/// The highest-volume routes carry it, which lets a legacy caller be
 /// bucketed per install rather than per address. Without that, one carrier NAT
 /// address would put every subscriber behind it into a single typing bucket.
 fn path_user_id(path: &str) -> Option<&str> {
+    if let Some(rest) = path.strip_prefix("/v3/messages/") {
+        let user_id = rest.split('/').next().unwrap_or("");
+        return (!user_id.is_empty()).then_some(user_id);
+    }
     ["/typing/", "/updates/", "/messages/"]
         .iter()
         .find_map(|prefix| path.strip_prefix(prefix))
@@ -318,6 +326,7 @@ fn enforce_budget(
         Budget::Push => PUSH_HOURLY_LIMIT,
         Budget::Typing => TYPING_HOURLY_LIMIT,
         Budget::Reads => READ_HOURLY_LIMIT,
+        Budget::Analytics => ANALYTICS_HOURLY_LIMIT,
     };
     // A legacy caller bucketed by address covers several people; one bucketed
     // by the install it names does not.
@@ -361,6 +370,19 @@ pub async fn app_auth(
         }
         None => authenticate_legacy(&app_context, &headers, &path, now)?,
     };
+
+    if let Some(user_id) = caller.user_id.as_deref()
+        && let Err(err) = app_context
+            .activity_coalescer()
+            .record(app_context.db_client(), user_id, None, now)
+            .await
+    {
+        tracing::warn!(
+            user_id = %user_id,
+            error = ?err,
+            "Failed to record authenticated request activity"
+        );
+    }
 
     let mut request = request;
     request.extensions_mut().insert(caller);
@@ -799,6 +821,18 @@ mod tests {
         assert!(matches!(budget_for("/typing/aaa-bbb-ccc"), Budget::Typing));
         assert!(matches!(budget_for("/updates/aaa-bbb-ccc"), Budget::Reads));
         assert!(matches!(budget_for("/messages/aaa"), Budget::Reads));
+        assert!(matches!(
+            budget_for("/v3/messages/aaa-bbb-ccc"),
+            Budget::Reads
+        ));
+        assert!(matches!(
+            budget_for("/v3/messages/aaa-bbb-ccc/123/attachments/456"),
+            Budget::Reads
+        ));
+        assert!(matches!(
+            budget_for("/v3/analytics/events"),
+            Budget::Analytics
+        ));
     }
 
     #[test]
@@ -822,6 +856,15 @@ mod tests {
         assert_eq!(path_user_id("/typing/aaa-bbb-ccc"), Some("aaa-bbb-ccc"));
         assert_eq!(path_user_id("/updates/aaa-bbb-ccc"), Some("aaa-bbb-ccc"));
         assert_eq!(path_user_id("/messages/aaa-bbb-ccc"), Some("aaa-bbb-ccc"));
+        assert_eq!(
+            path_user_id("/v3/messages/aaa-bbb-ccc"),
+            Some("aaa-bbb-ccc")
+        );
+        assert_eq!(
+            path_user_id("/v3/messages/aaa-bbb-ccc/123/attachments/456"),
+            Some("aaa-bbb-ccc")
+        );
+        assert_eq!(path_user_id("/v3/messages/"), None);
         assert_eq!(path_user_id("/v2/new-message"), None);
         assert_eq!(path_user_id("/typing/"), None);
         assert_eq!(path_user_id("/typing/a/b"), None);
@@ -874,9 +917,12 @@ mod tests {
         for path in [
             "/updates/aaa-bbb-ccc",
             "/messages/aaa-bbb-ccc",
+            "/v3/messages/aaa-bbb-ccc",
+            "/v3/messages/aaa-bbb-ccc/123/attachments/456",
+            "/v3/analytics/events",
             "/typing/aaa-bbb-ccc",
         ] {
-            assert!(!requires_proof(path), "{path} is sent on a timer");
+            assert!(!requires_proof(path), "{path} should not require proof");
         }
     }
 

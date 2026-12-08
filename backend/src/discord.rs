@@ -269,39 +269,69 @@ impl DiscordClient {
         }
     }
 
-    pub async fn register_guild_translate_command(&self) -> Result<(), DiscordError> {
+    /// Atomically replaces this application's guild slash commands via Discord's
+    /// bulk overwrite endpoint so stale commands are removed automatically.
+    pub async fn register_guild_commands(
+        &self,
+        commands: &[serde_json::Value],
+    ) -> Result<(), DiscordError> {
         let application_id = self.get_current_application_id().await?;
-        let translate_body = serde_json::json!({
-            "name": "translate",
-            "type": 1,
-            "description": "Translate a support reply to the user's language",
-            "options": [{
-                "type": 3,
-                "name": "text",
-                "description": "Support message to translate",
-                "required": true
-            }]
-        });
-        self.register_guild_command(&application_id, "translate", &translate_body)
-            .await?;
+        let _permit = self.acquire().await.expect("Semaphore should never close");
+        self.error_on_locked()?;
 
-        let disable_body = serde_json::json!({
-            "name": "disableai",
-            "type": 1,
-            "description": "Disable the AI responder in this thread until it is re-enabled"
-        });
-        self.register_guild_command(&application_id, "disableai", &disable_body)
-            .await?;
+        let command_url = format!(
+            "{}/applications/{}/guilds/{}/commands",
+            Self::DISCORD_API_BASE_URL,
+            application_id,
+            self.guild_id
+        );
 
-        let enable_body = serde_json::json!({
-            "name": "enableai",
-            "type": 1,
-            "description": "Re-enable the AI responder in this thread"
-        });
-        self.register_guild_command(&application_id, "enableai", &enable_body)
+        let response = self
+            .client
+            .put(&command_url)
+            .header("Authorization", format!("Bot {}", self.token))
+            .header("Content-Type", "application/json")
+            .json(commands)
+            .send()
+            .await
+            .map_err(|e| DiscordError::ConnectionError(e.into()))?;
+        self.update_rate_limit(response.headers());
+        self.except_error_response(response, "registering guild commands")
             .await?;
+        tracing::info!(
+            guild_id = self.guild_id,
+            count = commands.len(),
+            "Registered guild slash commands"
+        );
 
         Ok(())
+    }
+
+    pub async fn register_guild_translate_command(&self) -> Result<(), DiscordError> {
+        let commands = [
+            serde_json::json!({
+                "name": "translate",
+                "type": 1,
+                "description": "Translate a support reply to the user's language",
+                "options": [{
+                    "type": 3,
+                    "name": "text",
+                    "description": "Support message to translate",
+                    "required": true
+                }]
+            }),
+            serde_json::json!({
+                "name": "disableai",
+                "type": 1,
+                "description": "Disable the AI responder in this thread until it is re-enabled"
+            }),
+            serde_json::json!({
+                "name": "enableai",
+                "type": 1,
+                "description": "Re-enable the AI responder in this thread"
+            }),
+        ];
+        self.register_guild_commands(&commands).await
     }
 
     async fn get_current_application_id(&self) -> Result<String, DiscordError> {
@@ -329,43 +359,6 @@ impl DiscordClient {
             })?;
 
         Ok(application.id)
-    }
-
-    async fn register_guild_command(
-        &self,
-        application_id: &str,
-        name: &str,
-        body: &serde_json::Value,
-    ) -> Result<(), DiscordError> {
-        let _permit = self.acquire().await.expect("Semaphore should never close");
-        self.error_on_locked()?;
-
-        let command_url = format!(
-            "{}/applications/{}/guilds/{}/commands",
-            Self::DISCORD_API_BASE_URL,
-            application_id,
-            self.guild_id
-        );
-
-        let response = self
-            .client
-            .post(&command_url)
-            .header("Authorization", format!("Bot {}", self.token))
-            .header("Content-Type", "application/json")
-            .json(body)
-            .send()
-            .await
-            .map_err(|e| DiscordError::ConnectionError(e.into()))?;
-        self.update_rate_limit(response.headers());
-        self.except_error_response(response, &format!("registering {name} command"))
-            .await?;
-        tracing::info!(
-            guild_id = self.guild_id,
-            command = name,
-            "Registered AI responder guild command"
-        );
-
-        Ok(())
     }
 
     pub async fn get_messages_in_thread(

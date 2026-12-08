@@ -1,0 +1,218 @@
+{
+  "db_name": "SQLite",
+  "query": "\n            SELECT\n                device_id as \"device_id!: String\",\n                thread_id,\n                apns_token,\n                device_info_json as \"device_info?: Json<DeviceInfo>\",\n                ai_disabled as \"ai_disabled!: bool\",\n                first_seen_at_ms as \"first_seen_at_ms!\",\n                last_seen_at_ms as \"last_seen_at_ms!\",\n                release_version,\n                build_version,\n                os_platform,\n                os_version,\n                user_locale,\n                developer_unlocked as \"developer_unlocked!: bool\",\n                unlocked_at_ms,\n                unlocked_by,\n                messages_synced_at_ms,\n                history_exhausted as \"history_exhausted!: bool\"\n            FROM users WHERE thread_id = ?\n            ",
+  "describe": {
+    "columns": [
+      {
+        "name": "device_id!: String",
+        "ordinal": 0,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "device_id"
+          }
+        }
+      },
+      {
+        "name": "thread_id",
+        "ordinal": 1,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "thread_id"
+          }
+        }
+      },
+      {
+        "name": "apns_token",
+        "ordinal": 2,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "apns_token"
+          }
+        }
+      },
+      {
+        "name": "device_info?: Json<DeviceInfo>",
+        "ordinal": 3,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "device_info_json"
+          }
+        }
+      },
+      {
+        "name": "ai_disabled!: bool",
+        "ordinal": 4,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "ai_disabled"
+          }
+        }
+      },
+      {
+        "name": "first_seen_at_ms!",
+        "ordinal": 5,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "first_seen_at_ms"
+          }
+        }
+      },
+      {
+        "name": "last_seen_at_ms!",
+        "ordinal": 6,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "last_seen_at_ms"
+          }
+        }
+      },
+      {
+        "name": "release_version",
+        "ordinal": 7,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "release_version"
+          }
+        }
+      },
+      {
+        "name": "build_version",
+        "ordinal": 8,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "build_version"
+          }
+        }
+      },
+      {
+        "name": "os_platform",
+        "ordinal": 9,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "os_platform"
+          }
+        }
+      },
+      {
+        "name": "os_version",
+        "ordinal": 10,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "os_version"
+          }
+        }
+      },
+      {
+        "name": "user_locale",
+        "ordinal": 11,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "user_locale"
+          }
+        }
+      },
+      {
+        "name": "developer_unlocked!: bool",
+        "ordinal": 12,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "developer_unlocked"
+          }
+        }
+      },
+      {
+        "name": "unlocked_at_ms",
+        "ordinal": 13,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "unlocked_at_ms"
+          }
+        }
+      },
+      {
+        "name": "unlocked_by",
+        "ordinal": 14,
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "unlocked_by"
+          }
+        }
+      },
+      {
+        "name": "messages_synced_at_ms",
+        "ordinal": 15,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "messages_synced_at_ms"
+          }
+        }
+      },
+      {
+        "name": "history_exhausted!: bool",
+        "ordinal": 16,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "history_exhausted"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 1
+    },
+    "nullable": [
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "20a7ff59cfd00d351ddbb66e65b6076bd2c68b28ce3a8fdd1a5e05eea1ab87e5"
+}

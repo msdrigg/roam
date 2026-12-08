@@ -9,6 +9,8 @@ pub async fn start_tasks(app_context: AppContext) -> Result<JoinHandle<()>, Box<
         let mut push_interval = tokio::time::interval(Duration::from_secs(60 * 5));
         let mut rename_interval = tokio::time::interval(Duration::from_secs(60 * 30));
         let mut attest_reap_interval = tokio::time::interval(Duration::from_secs(60 * 15));
+        let mut activity_flush_interval = tokio::time::interval(Duration::from_secs(30));
+        let mut log_reap_interval = tokio::time::interval(Duration::from_secs(60 * 60 * 24));
         loop {
             tokio::select! {
                 _ = push_interval.tick() => {
@@ -46,6 +48,43 @@ pub async fn start_tasks(app_context: AppContext) -> Result<JoinHandle<()>, Box<
                         Ok(_) => {}
                         Err(err) => {
                             tracing::error!("Error reaping expired attestation state: {:?}", err);
+                        }
+                    }
+                }
+                _ = activity_flush_interval.tick() => {
+                    match app_context
+                        .activity_coalescer()
+                        .flush_all(app_context.db_client())
+                        .await
+                    {
+                        Ok(flushed) if flushed > 0 => {
+                            tracing::debug!(flushed, "Flushed coalesced user activity");
+                        }
+                        Ok(_) => {}
+                        Err(err) => {
+                            tracing::error!("Error flushing coalesced user activity: {:?}", err);
+                        }
+                    }
+                }
+                _ = log_reap_interval.tick() => {
+                    let retention_days = app_context.log_retention_days();
+                    let retention_ms = (retention_days.min(36_500) as i64) * 24 * 60 * 60 * 1000;
+                    let cutoff_ms = chrono::Utc::now().timestamp_millis() - retention_ms;
+                    match app_context
+                        .db_client()
+                        .reap_old_diagnostic_logs(cutoff_ms)
+                        .await
+                    {
+                        Ok(reaped) if reaped > 0 => {
+                            tracing::info!(
+                                reaped,
+                                retention_days,
+                                "Reaped expired diagnostic logs"
+                            );
+                        }
+                        Ok(_) => {}
+                        Err(err) => {
+                            tracing::error!("Error reaping expired diagnostic logs: {:?}", err);
                         }
                     }
                 }
