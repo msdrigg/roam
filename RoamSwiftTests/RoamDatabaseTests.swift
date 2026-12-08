@@ -113,6 +113,184 @@ extension RoamDatabaseTests {
         #expect(reopened.device(id: device.id)?.seenNetworks == ["Cabin", "Home"])
         #expect(reopened.device(id: device.id)?.timeZone == "US/Eastern")
     }
+
+    @Test func testPruneOldFetchedMessagesKeepsNewestAndPreservesPending() throws {
+        let urls = try makeTemporaryDatabaseURLs()
+        let database = try RoamDatabase(databaseURL: urls.database, lockURL: urls.lock)
+
+        let baseDate = Date(timeIntervalSince1970: 1_730_000_000)
+        var fetchedIDs: [String] = []
+        for index in 0..<6 {
+            let id = generateDiscordSnowflake(baseDate.addingTimeInterval(TimeInterval(index * 60)))
+            fetchedIDs.append(id)
+            let hash = index == 0 ? "hash-pruned-only" : (index == 1 ? "hash-shared-with-pending" : "hash-kept-\(index)")
+            let attachment = Message.SentAttachment(
+                id: "att-\(index)",
+                dataHash: hash,
+                dataSize: 128,
+                filename: "file-\(index).png",
+                mimetype: "image/png"
+            )
+            let message = Message(
+                id: id,
+                message: "Fetched \(index)",
+                author: index % 2 == 0 ? .me : .support,
+                fetchedBackend: true,
+                viewed: true,
+                attachments: [attachment]
+            )
+            try database.saveMessage(message)
+        }
+
+        let pendingUpload = AttachmentUpload(
+            filename: "pending.png",
+            dataHash: "hash-shared-with-pending",
+            dataSize: 128,
+            contentType: "image/png",
+            id: "pending-att"
+        )
+        let pendingMessage = Message(
+            id: "pending-keep-me",
+            message: "Waiting to send",
+            author: .me,
+            fetchedBackend: false,
+            viewed: true,
+            unsentAttachment: pendingUpload,
+            nonce: "nonce-keep"
+        )
+        try database.saveMessage(pendingMessage)
+
+        let result = try database.pruneOldFetchedMessages(keepLatest: 3)
+
+        #expect(Set(result.prunedMessageIDs) == Set(fetchedIDs.prefix(3)))
+        #expect(result.unreferencedAttachmentHashes == Set(["hash-pruned-only", "hash-kept-2"]))
+        #expect(result.remainingAttachmentHashes.contains("hash-shared-with-pending"))
+        #expect(!result.remainingAttachmentHashes.contains("hash-pruned-only"))
+
+        let reopened = try RoamDatabase(databaseURL: urls.database, lockURL: urls.lock)
+        let remainingIDs = Set(reopened.messages().map(\.id))
+        #expect(remainingIDs == Set(fetchedIDs.suffix(3) + ["pending-keep-me"]))
+    }
+}
+
+struct MessagingWireAndAttachmentTests {
+    @Test func testDecodeLegacyMessagingUpdateResponse() throws {
+        let json = """
+        {
+          "messages": [
+            {
+              "id": "1315000000000000001",
+              "content": "Hello",
+              "author": { "id": "999" },
+              "attachments": []
+            }
+          ],
+          "presence": {
+            "last_support_typing": "2026-12-08T00:00:00Z",
+            "last_self_typing": null
+          }
+        }
+        """
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        decoder.dataDecodingStrategy = .base64
+        let decoded = try decoder.decode(MessagingUpdateResponse.self, from: Data(json.utf8))
+
+        #expect(decoded.messages.count == 1)
+        #expect(decoded.hasMore == nil)
+        #expect(decoded.oldestId == nil)
+        #expect(decoded.developerUnlocked == nil)
+        #expect(decoded.presence.lastSupportTyping != nil)
+    }
+
+    @Test func testDecodeV3MessagingUpdateResponseWithLazyAttachment() throws {
+        let json = """
+        {
+          "messages": [
+            {
+              "id": "1315000000000000002",
+              "content": "Screenshot attached",
+              "author": { "id": "1229219148228460595" },
+              "attachments": [
+                {
+                  "id": "att-42",
+                  "filename": "screen.png",
+                  "content_type": "image/png",
+                  "data": ""
+                }
+              ],
+              "nonce": "abc123",
+              "ai_message": false,
+              "human_support_message": false
+            }
+          ],
+          "presence": {
+            "last_support_typing": null,
+            "last_self_typing": null
+          },
+          "has_more": true,
+          "oldest_id": "1315000000000000002",
+          "developer_unlocked": true
+        }
+        """
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        decoder.dataDecodingStrategy = .base64
+        let decoded = try decoder.decode(MessagingUpdateResponse.self, from: Data(json.utf8))
+
+        #expect(decoded.hasMore == true)
+        #expect(decoded.oldestId == "1315000000000000002")
+        #expect(decoded.developerUnlocked == true)
+
+        let model = try #require(decoded.messages.first)
+        let message = Message(model)
+        #expect(message.nonce == "abc123")
+        #expect(message.sentAttachments.count == 1)
+        let attachment = try #require(message.sentAttachments.first)
+        #expect(attachment.id == "att-42")
+        #expect(attachment.dataHash.isEmpty)
+        #expect(attachment.dataSize == 0)
+        #expect(attachment.filename == "screen.png")
+        #expect(attachment.mimetype == "image/png")
+        #expect(!attachment.isDownloadedLocally)
+    }
+
+    @Test func testSentAttachmentIsDownloadedLocallyReflectsDiskState() throws {
+        let tempContainer = FileManager.default.temporaryDirectory
+            .appendingPathComponent("RoamAttachmentTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempContainer, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempContainer) }
+
+        let lazyAttachment = Message.SentAttachment(
+            id: "1",
+            dataHash: "",
+            dataSize: 0,
+            filename: "photo.png",
+            mimetype: "image/png"
+        )
+        #expect(!lazyAttachment.isDownloadedLocally)
+        #expect(!lazyAttachment.isDownloadedLocally(in: tempContainer))
+
+        let missingFileAttachment = Message.SentAttachment(
+            id: "2",
+            dataHash: "deadbeef",
+            dataSize: 4,
+            filename: "photo.png",
+            mimetype: "image/png"
+        )
+        #expect(!missingFileAttachment.isDownloadedLocally(in: tempContainer))
+
+        let fileDir = tempContainer
+            .appendingPathComponent("message-attachments", isDirectory: true)
+            .appendingPathComponent("deadbeef", isDirectory: true)
+        try FileManager.default.createDirectory(at: fileDir, withIntermediateDirectories: true)
+        try Data([0x01, 0x02, 0x03, 0x04]).write(to: fileDir.appendingPathComponent("photo.png"))
+
+        #expect(missingFileAttachment.isDownloadedLocally(in: tempContainer))
+
+        deleteAttachmentDirectories(forHashes: ["deadbeef"], containerURL: tempContainer)
+        #expect(!missingFileAttachment.isDownloadedLocally(in: tempContainer))
+    }
 }
 
 struct DevicePresenceTests {

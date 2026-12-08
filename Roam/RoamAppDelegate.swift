@@ -69,6 +69,10 @@ final class RoamAppDelegate: NSObject, NSApplicationDelegate, UNUserNotification
                 }
             }
         }
+
+        #if !WIDGET
+        reportAppLaunchAnalytics()
+        #endif
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         return !UserDefaults.standard.bool(forKey: UserDefaultKeys.showMenuBar)
@@ -475,6 +479,10 @@ private enum ActivationPolicyCoalescer {
                     ecpMonitor.setDevice(selectedDevice)
                 }
             }
+
+            #if !WIDGET
+            reportAppLaunchAnalytics()
+            #endif
 
             return true
         }

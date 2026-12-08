@@ -100,6 +100,9 @@ actor RoamDataHandler {
     private var cachedPrimaryApps: [AppLink]?
     private var cachedMessages: [Message]?
     private var cachedUnreadMessageCount: Int?
+    private var cachedHasMoreHistory: Bool = false
+    private var downloadedScrollbackAttachments: [String: Message.SentAttachment] = [:]
+    private var activeAttachmentDownloads: [String: Task<Message.SentAttachment, Error>] = [:]
     /// Nonces whose send is currently on the wire.
     ///
     /// This replaced a single process-wide "a send is running" flag. That flag
@@ -823,17 +826,72 @@ actor RoamDataHandler {
         refreshMessageCache()
     }
 
+    func hasMoreMessageHistory() -> Bool {
+        if cachedHasMoreHistory {
+            return true
+        }
+        return database.messages().count(where: { $0.fetchedBackend })
+            >= RoamDatabase.recentMessageCacheLimit
+    }
+
+    func cachedDownloadedAttachment(messageId: String, attachmentId: String) -> Message.SentAttachment? {
+        let key = "\(messageId)/\(attachmentId)"
+        if let cached = downloadedScrollbackAttachments[key], cached.isDownloadedLocally {
+            return cached
+        }
+        if let stored = database.messages().first(where: { $0.id == messageId })?
+            .sentAttachments.first(where: { $0.id == attachmentId }),
+            stored.isDownloadedLocally
+        {
+            return stored
+        }
+        return nil
+    }
+
+    private func pruneCachedMessagesIfNeeded() async throws -> Bool {
+        let result = try await database.pruneOldFetchedMessages(
+            keepLatest: RoamDatabase.recentMessageCacheLimit)
+        guard !result.prunedMessageIDs.isEmpty else {
+            return false
+        }
+        cachedHasMoreHistory = true
+        let activeScrollbackHashes = Set(downloadedScrollbackAttachments.values.map(\.dataHash))
+        deleteAttachmentDirectories(
+            forHashes: result.unreferencedAttachmentHashes.subtracting(activeScrollbackHashes)
+        )
+        return true
+    }
+
     #if !WIDGET
         @discardableResult
         func refreshMessages(viewed: Bool) async -> Int {
-            let latestMessageId = requestMessages().last { $0.fetchedBackend }?.id
+            let existingMessages = requestMessages()
+            let existingById = Dictionary(uniqueKeysWithValues: existingMessages.map { ($0.id, $0) })
+            let latestMessageId = existingMessages.last { $0.fetchedBackend }?.id
 
             do {
-                let updates = try await getMessagingUpdates(after: latestMessageId)
+                let updates = try await getMessagingUpdates(
+                    after: latestMessageId,
+                    before: nil,
+                    limit: nil,
+                    includeAttachmentData: false
+                )
                 if let lastSupportTyping = updates.presence.lastSupportTyping {
                     UserDefaults.standard.set(
                         lastSupportTyping.timeIntervalSince1970,
                         forKey: UserDefaultKeys.lastSupportTypingTime)
+                }
+                if updates.developerUnlocked == true {
+                    await MainActor.run {
+                        _ = TipStore.shared.redeemDeveloperUnlock()
+                    }
+                }
+                if latestMessageId == nil {
+                    if let hasMore = updates.hasMore {
+                        cachedHasMoreHistory = hasMore
+                    }
+                } else if updates.hasMore == true {
+                    cachedHasMoreHistory = true
                 }
 
                 var messagesToSave: [Message] = []
@@ -842,6 +900,12 @@ actor RoamDataHandler {
                     var message = Message(response)
                     if viewed {
                         message.viewed = true
+                    }
+                    if let existing = existingById[message.id] {
+                        message.sentAttachments = mergeDownloadedAttachments(
+                            incoming: message.sentAttachments,
+                            existing: existing.sentAttachments
+                        )
                     }
                     messagesToSave.append(message)
 
@@ -858,7 +922,8 @@ actor RoamDataHandler {
                 for messageId in pendingMessagesToDelete {
                     try await database.deleteMessage(id: messageId)
                 }
-                if !messagesToSave.isEmpty || !pendingMessagesToDelete.isEmpty {
+                let didPrune = try await pruneCachedMessagesIfNeeded()
+                if !messagesToSave.isEmpty || !pendingMessagesToDelete.isEmpty || didPrune {
                     refreshMessageCache()
                 }
 
@@ -868,6 +933,138 @@ actor RoamDataHandler {
                 Log.backend.warning("Error refreshing messages: \(error, privacy: .public)")
                 await sendPendingMessages(reason: "refreshMessages after refresh failure")
                 return 0
+            }
+        }
+
+        /// Fetches older messages strictly before `before` for in-memory
+        /// scrollback without persisting them into SQLite.
+        func loadOlderMessages(
+            before: String,
+            limit: Int = 30
+        ) async throws -> (messages: [Message], hasMore: Bool, oldestId: String?) {
+            let response = try await getMessageHistory(before: before, limit: limit)
+            if response.developerUnlocked == true {
+                await MainActor.run {
+                    _ = TipStore.shared.redeemDeveloperUnlock()
+                }
+            }
+
+            let existingById = Dictionary(
+                uniqueKeysWithValues: database.messages().map { ($0.id, $0) })
+
+            let converted: [Message] = response.messages.map { item in
+                var message = Message(item)
+                message.viewed = true
+                message.fetchedBackend = true
+                if let existing = existingById[message.id] {
+                    message.sentAttachments = mergeDownloadedAttachments(
+                        incoming: message.sentAttachments,
+                        existing: existing.sentAttachments
+                    )
+                }
+                message.sentAttachments = message.sentAttachments.map { attachment in
+                    if attachment.isDownloadedLocally {
+                        return attachment
+                    }
+                    let key = "\(message.id)/\(attachment.id)"
+                    if let cached = downloadedScrollbackAttachments[key], cached.isDownloadedLocally {
+                        return cached
+                    }
+                    return attachment
+                }
+                return message
+            }
+
+            let hasMore: Bool
+            if let serverHasMore = response.hasMore {
+                hasMore = serverHasMore && !converted.isEmpty
+            } else if let beforeSnowflake = UInt64(before) {
+                let anyOlder = converted.contains { message in
+                    guard let snowflake = UInt64(message.id) else { return false }
+                    return snowflake < beforeSnowflake
+                }
+                hasMore = anyOlder && converted.count >= limit
+            } else {
+                hasMore = converted.count >= limit
+            }
+
+            let oldestId =
+                response.oldestId
+                ?? converted.compactMap { UInt64($0.id) }.min().map(String.init)
+                ?? converted.first?.id
+
+            return (messages: converted, hasMore: hasMore, oldestId: oldestId)
+        }
+
+        func ensureAttachmentDownloaded(
+            messageId: String,
+            attachment: Message.SentAttachment
+        ) async throws -> Message.SentAttachment {
+            if attachment.isDownloadedLocally {
+                return attachment
+            }
+            if let cached = cachedDownloadedAttachment(
+                messageId: messageId, attachmentId: attachment.id)
+            {
+                return cached
+            }
+
+            let key = "\(messageId)/\(attachment.id)"
+            if let inFlight = activeAttachmentDownloads[key] {
+                return try await inFlight.value
+            }
+
+            let task = Task<Message.SentAttachment, Error> {
+                let data = try await downloadMessageAttachment(
+                    messageId: messageId,
+                    attachmentId: attachment.id
+                )
+                let hash = fastHashData(data: data)
+                try storeAttachmentToDisk(
+                    attachmentData: data,
+                    hash: hash,
+                    filename: attachment.filename
+                )
+                return Message.SentAttachment(
+                    id: attachment.id,
+                    dataHash: hash,
+                    dataSize: Int64(data.count),
+                    filename: attachment.filename,
+                    mimetype: attachment.mimetype
+                )
+            }
+            activeAttachmentDownloads[key] = task
+            defer { activeAttachmentDownloads.removeValue(forKey: key) }
+
+            let downloaded = try await task.value
+            downloadedScrollbackAttachments[key] = downloaded
+
+            if var storedMessage = database.messages().first(where: { $0.id == messageId }) {
+                var updatedAttachments = storedMessage.sentAttachments
+                if let index = updatedAttachments.firstIndex(where: { $0.id == attachment.id }) {
+                    updatedAttachments[index] = downloaded
+                    storedMessage.sentAttachments = updatedAttachments
+                    try await database.saveMessage(storedMessage)
+                    refreshMessageCache()
+                }
+            }
+
+            return downloaded
+        }
+
+        private func mergeDownloadedAttachments(
+            incoming: [Message.SentAttachment],
+            existing: [Message.SentAttachment]
+        ) -> [Message.SentAttachment] {
+            let existingById = Dictionary(uniqueKeysWithValues: existing.map { ($0.id, $0) })
+            return incoming.map { attachment in
+                if !attachment.dataHash.isEmpty {
+                    return attachment
+                }
+                if let local = existingById[attachment.id], local.isDownloadedLocally {
+                    return local
+                }
+                return attachment
             }
         }
 
@@ -1085,6 +1282,7 @@ actor RoamDataHandler {
                 do {
                     try await database.saveMessage(savedMessage)
                     try await database.deleteMessage(id: pendingMessage.id)
+                    _ = try? await pruneCachedMessagesIfNeeded()
                     refreshMessageCache()
                     UserDefaults.standard.set(true, forKey: UserDefaultKeys.hasSentFirstMessage)
                     return true

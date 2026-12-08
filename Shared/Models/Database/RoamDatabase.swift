@@ -4,6 +4,14 @@ import RoamGRDB
 import OSLog
 
 final class RoamDatabase: @unchecked Sendable {
+    static let recentMessageCacheLimit = 80
+
+    struct MessagePruneResult: Sendable, Equatable {
+        let prunedMessageIDs: [String]
+        let unreferencedAttachmentHashes: Set<String>
+        let remainingAttachmentHashes: Set<String>
+    }
+
     enum DeviceListKind: String {
         case visible
         case hidden
@@ -287,9 +295,61 @@ final class RoamDatabase: @unchecked Sendable {
         }
     }
 
-    private func write(_ body: (Database) throws -> Void) throws {
+    @discardableResult
+    func pruneOldFetchedMessages(
+        keepLatest: Int = RoamDatabase.recentMessageCacheLimit
+    ) throws -> MessagePruneResult {
+        let limit = max(0, keepLatest)
+        let earlyResult: MessagePruneResult? = stateLock.withLock {
+            let fetchedCount = snapshot.messagesByID.values.count { $0.fetchedBackend }
+            guard fetchedCount > limit else {
+                return MessagePruneResult(
+                    prunedMessageIDs: [],
+                    unreferencedAttachmentHashes: [],
+                    remainingAttachmentHashes: Self.referencedAttachmentHashes(
+                        in: snapshot.messagesByID.values)
+                )
+            }
+            return nil
+        }
+        if let earlyResult {
+            return earlyResult
+        }
+
+        return try write { db in
+            try Self.pruneOldFetchedMessages(keepLatest: limit, db: db)
+        }
+    }
+
+    @discardableResult
+    func pruneOldFetchedMessages(
+        keepLatest: Int = RoamDatabase.recentMessageCacheLimit
+    ) async throws -> MessagePruneResult {
+        let limit = max(0, keepLatest)
+        let earlyResult: MessagePruneResult? = stateLock.withLock {
+            let fetchedCount = snapshot.messagesByID.values.count { $0.fetchedBackend }
+            guard fetchedCount > limit else {
+                return MessagePruneResult(
+                    prunedMessageIDs: [],
+                    unreferencedAttachmentHashes: [],
+                    remainingAttachmentHashes: Self.referencedAttachmentHashes(
+                        in: snapshot.messagesByID.values)
+                )
+            }
+            return nil
+        }
+        if let earlyResult {
+            return earlyResult
+        }
+
+        return try await writeAsync { db in
+            try Self.pruneOldFetchedMessages(keepLatest: limit, db: db)
+        }
+    }
+
+    private func write<T>(_ body: (Database) throws -> T) throws -> T {
         do {
-            let nextSnapshot = try dbWriter.writeWithoutTransaction { [fileLock] db in
+            let (result, nextSnapshot) = try dbWriter.writeWithoutTransaction { [fileLock] db in
                 try Self.performWrite(body, db: db, fileLock: fileLock)
             }
 
@@ -298,6 +358,7 @@ final class RoamDatabase: @unchecked Sendable {
             }
             recordSuccessfulPersistentAccess()
             postExternalChangeNotification()
+            return result
         } catch {
             let dataError = DataHandlerError.from(error: error)
             recordPersistentError(dataError)
@@ -305,22 +366,26 @@ final class RoamDatabase: @unchecked Sendable {
         }
     }
 
-    private func writeAsync(_ body: @escaping @Sendable (Database) throws -> Void) async throws {
+    private func writeAsync<T: Sendable>(
+        _ body: @escaping @Sendable (Database) throws -> T
+    ) async throws -> T {
         do {
             // The write holds an flock on a lock file in the shared app-group
             // container. Being suspended mid-write gets the app killed with
             // 0xdead10cc, so hold a background assertion until it unlocks.
-            let nextSnapshot = try await DatabaseWriteSuspensionGuard.protectingFromSuspension {
-                try await dbWriter.writeWithoutTransaction { [fileLock] db in
-                    try Self.performWrite(body, db: db, fileLock: fileLock)
+            let (result, nextSnapshot) = try await DatabaseWriteSuspensionGuard
+                .protectingFromSuspension {
+                    try await dbWriter.writeWithoutTransaction { [fileLock] db in
+                        try Self.performWrite(body, db: db, fileLock: fileLock)
+                    }
                 }
-            }
 
             stateLock.withLock {
                 snapshot = nextSnapshot
             }
             recordSuccessfulPersistentAccess()
             postExternalChangeNotification()
+            return result
         } catch {
             let dataError = DataHandlerError.from(error: error)
             recordPersistentError(dataError)
@@ -445,25 +510,92 @@ final class RoamDatabase: @unchecked Sendable {
         return try body()
     }
 
-    private static func performWrite(
-        _ body: (Database) throws -> Void,
+    private static func performWrite<T>(
+        _ body: (Database) throws -> T,
         db: Database,
         fileLock: DatabaseFileLock?
-    ) throws -> RoamDataSnapshot {
+    ) throws -> (T, RoamDataSnapshot) {
         // Only the mutating transaction needs the cross-process file lock.
         // Reloading the snapshot afterwards full-scans every table, and holding
         // the flock across that widens the window in which a suspension gets the
         // app killed with 0xdead10cc - so it runs unlocked, on the same writer
         // connection.
+        var result: T?
         try withExclusiveDatabaseLock(fileLock) {
             try db.inTransaction {
-                try body(db)
+                result = try body(db)
                 try db.execute(sql: "UPDATE app_state SET revision = revision + 1 WHERE id = 1")
                 return .commit
             }
         }
 
-        return try Self.loadSnapshot(from: db)
+        let snapshot = try Self.loadSnapshot(from: db)
+        return (result!, snapshot)
+    }
+
+    private static func isNewerFetchedMessage(_ lhs: Message, than rhs: Message) -> Bool {
+        switch (UInt64(lhs.id), UInt64(rhs.id)) {
+        case let (left?, right?):
+            return left > right
+        case (_?, nil):
+            return true
+        case (nil, _?):
+            return false
+        case (nil, nil):
+            return lhs.id > rhs.id
+        }
+    }
+
+    private static func referencedAttachmentHashes<S: Sequence>(in messages: S) -> Set<String>
+    where S.Element == Message {
+        var hashes: Set<String> = []
+        for message in messages {
+            for attachment in message.sentAttachments where !attachment.dataHash.isEmpty {
+                hashes.insert(attachment.dataHash)
+            }
+            if let unsent = message.unsentAttachment, !unsent.dataHash.isEmpty {
+                hashes.insert(unsent.dataHash)
+            }
+        }
+        return hashes
+    }
+
+    private static func pruneOldFetchedMessages(
+        keepLatest: Int,
+        db: Database
+    ) throws -> MessagePruneResult {
+        let allRows = try Row.fetchAll(db, sql: "SELECT * FROM messages")
+        let allMessages = allRows.map(decodeMessage)
+
+        let pendingMessages = allMessages.filter { !$0.fetchedBackend }
+        let fetchedMessages = allMessages
+            .filter { $0.fetchedBackend }
+            .sorted(by: isNewerFetchedMessage)
+
+        guard fetchedMessages.count > keepLatest else {
+            return MessagePruneResult(
+                prunedMessageIDs: [],
+                unreferencedAttachmentHashes: [],
+                remainingAttachmentHashes: referencedAttachmentHashes(in: allMessages)
+            )
+        }
+
+        let keptFetched = Array(fetchedMessages.prefix(keepLatest))
+        let prunedFetched = Array(fetchedMessages.dropFirst(keepLatest))
+
+        for message in prunedFetched {
+            try db.execute(sql: "DELETE FROM messages WHERE id = ?", arguments: [message.id])
+        }
+
+        let remainingHashes = referencedAttachmentHashes(in: keptFetched + pendingMessages)
+        let prunedHashes = referencedAttachmentHashes(in: prunedFetched)
+        let unreferencedHashes = prunedHashes.subtracting(remainingHashes)
+
+        return MessagePruneResult(
+            prunedMessageIDs: prunedFetched.map(\.id),
+            unreferencedAttachmentHashes: unreferencedHashes,
+            remainingAttachmentHashes: remainingHashes
+        )
     }
 
     private static func mergedList(_ preferred: [String], with existing: [String]) -> [String] {

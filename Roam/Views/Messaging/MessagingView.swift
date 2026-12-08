@@ -27,6 +27,14 @@ struct MessageView: View {
     @AppStorage(UserDefaultKeys.lastApnsRequestTime) private var lastApnsRequestTime: Double = -1
     @AppStorage(UserDefaultKeys.lastSupportTypingTime) private var lastSupportTypingTimeInterval: TimeInterval = Date.distantPast.timeIntervalSince1970
     @State private var lastSelfTypingTime: Date = Date.distantPast
+    @State private var olderMessages: [Message] = []
+    @State private var hasMoreHistory: Bool = false
+    @State private var reachedBeginningOfHistory: Bool = false
+    @State private var isLoadingOlder: Bool = false
+    @State private var loadOlderError: Bool = false
+    @State private var isScrollbackHeaderVisible: Bool = false
+    @State private var hasCompletedInitialLoad: Bool = false
+    @State private var lastTailMessageId: String?
     @Environment(\.colorScheme) var colorScheme
     @AppStorageColor(UserDefaultKeys.customAccentColor) private var meColor: Color = .accentColor
 
@@ -78,12 +86,50 @@ struct MessageView: View {
         }
     }
 
+    private static func isOrderedBefore(_ lhs: Message, _ rhs: Message) -> Bool {
+        switch (UInt64(lhs.id), UInt64(rhs.id)) {
+        case let (left?, right?):
+            return left < right
+        case (_?, nil):
+            return true
+        case (nil, _?):
+            return false
+        case (nil, nil):
+            switch (lhs.lastSendAttempt, rhs.lastSendAttempt) {
+            case let (left?, right?):
+                return left == right ? lhs.id < rhs.id : left < right
+            case (_?, nil):
+                return true
+            case (nil, _?):
+                return false
+            case (nil, nil):
+                return lhs.id < rhs.id
+            }
+        }
+    }
+
+    private var combinedConversationMessages: [Message] {
+        var byId: [String: Message] = [:]
+        for message in olderMessages {
+            byId[message.id] = message
+        }
+        // Cached messages override in-memory scrollback copies on collision.
+        for message in messageLoader.messages ?? [] {
+            byId[message.id] = message
+        }
+        return byId.values.sorted(by: Self.isOrderedBefore)
+    }
+
+    private var oldestFetchedMessageId: String? {
+        combinedConversationMessages.first(where: { $0.fetchedBackend })?.id
+    }
+
     /// True once support has sent the unlock code into this conversation.
     ///
-    /// Read off the loader's raw list rather than `messages`, because the code
-    /// itself is a hidden message and `messages` has already filtered it out.
+    /// Read off the raw list rather than `messages`, because the code itself
+    /// is a hidden message and `messages` has already filtered it out.
     private var receivedDeveloperUnlockCode: Bool {
-        (messageLoader.messages ?? []).contains { message in
+        combinedConversationMessages.contains { message in
             message.author == .support && TipStore.isDeveloperUnlockCode(message.message)
         }
     }
@@ -110,21 +156,28 @@ struct MessageView: View {
     }
 
     var messages: [Message] {
-        (
-            [Message(
-                id: "start",
-                message: String(
-                    // swiftlint:disable:next line_length
-                    localized: "Hi, I'm Scott. I make the Roam app. What's on your mind? I'll do my best to respond to these messages as quick as I can. I've asked a virtual assistant to do an initial followup to get you the fastest response, but I read every message personally!",
-                    comment: "First message to user in a chat"
-                ),
-                author: .support,
-                fetchedBackend: false
-            )]
-            + (messageLoader.messages ?? [])
-                .filter{!$0.hidden}
-            + [developerUnlockMessage].compactMap({$0})
-            + [roboMessage].compactMap({$0})
+        var leadMessages: [Message] = []
+        if !hasMoreHistory {
+            leadMessages.append(
+                Message(
+                    id: "start",
+                    message: String(
+                        // swiftlint:disable:next line_length
+                        localized: "Hi, I'm Scott. I make the Roam app. What's on your mind? I'll do my best to respond to these messages as quick as I can. I've asked a virtual assistant to do an initial followup to get you the fastest response, but I read every message personally!",
+                        comment: "First message to user in a chat"
+                    ),
+                    author: .support,
+                    fetchedBackend: false
+                )
+            )
+        }
+
+        return (
+            leadMessages
+            + combinedConversationMessages
+                .filter { !$0.hidden }
+            + [developerUnlockMessage].compactMap({ $0 })
+            + [roboMessage].compactMap({ $0 })
         ).filter { !$0.message.isEmpty || !$0.sentAttachments.isEmpty || $0.unsentAttachment != nil }
     }
 
@@ -196,12 +249,12 @@ struct MessageView: View {
                         notifyTyping()
                     }
                 }
-                // `initial: true` so a code that arrived while the user was
-                // elsewhere in the app still lands the moment they open the
-                // chat. `redeemDeveloperUnlock` only reports true the once, so
-                // reopening the chat later doesn't re-fire the confetti.
                 .onChange(of: receivedDeveloperUnlockCode, initial: true) { _, received in
-                    guard received, tipStore.redeemDeveloperUnlock() else { return }
+                    guard received else { return }
+                    _ = tipStore.redeemDeveloperUnlock()
+                }
+                .onChange(of: tipStore.isDeveloperUnlocked, initial: false) { wasUnlocked, isUnlocked in
+                    guard !wasUnlocked && isUnlocked else { return }
                     celebration.celebrate()
                 }
                 .task(id: hasSentFirstMessage) {
@@ -478,8 +531,17 @@ struct MessageView: View {
         ScrollViewReader { scrollValue in
             ScrollView {
                 LazyVStack {
+                    if hasMoreHistory {
+                        scrollbackHeader(scrollProxy: scrollValue)
+                    }
                     ForEach(zippedMessages, id: \.0.id) { (message, previous) in
-                        MessageBubble(message: message, previous: previous, onRetry: retryMessage)
+                        MessageBubble(
+                            message: message,
+                            previous: previous,
+                            onRetry: retryMessage,
+                            onAttachmentDownloaded: handleAttachmentDownloaded
+                        )
+                        .id(message.id)
                     }
                     if showSupportTypingIndicator {
                         SupportTypingIndicator()
@@ -497,16 +559,150 @@ struct MessageView: View {
 #if !os(watchOS)
             .textSelection(.enabled)
 #endif
-            .onChange(of: messages.count) { _, _ in
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-                    if let id = messages.last?.id {
-                        withAnimation(.easeInOut) {
-                            scrollValue.scrollTo(id)
-                        }
+            .onAppear {
+                lastTailMessageId = messages.last?.id
+                syncHasMoreHistoryFromLocalCache()
+                Task {
+                    await syncHasMoreHistory()
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                    hasCompletedInitialLoad = true
+                }
+            }
+            .onChange(of: messageLoader.messages?.count) { _, _ in
+                syncHasMoreHistoryFromLocalCache()
+            }
+            .onChange(of: messages.last?.id) { oldId, newId in
+                guard let newId, newId != oldId, newId != lastTailMessageId else {
+                    lastTailMessageId = newId
+                    return
+                }
+                let hadPreviousTail = lastTailMessageId != nil
+                lastTailMessageId = newId
+                guard hadPreviousTail else { return }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+                    withAnimation(.easeInOut) {
+                        scrollValue.scrollTo(newId, anchor: .bottom)
                     }
                 }
             }
             .frame(maxWidth: .infinity)
+        }
+    }
+
+    @ViewBuilder
+    private func scrollbackHeader(scrollProxy: ScrollViewProxy) -> some View {
+        Group {
+            if isLoadingOlder {
+                ProgressView()
+                    .controlSize(.small)
+                    .padding(.vertical, 10)
+            } else if loadOlderError {
+                Button {
+                    Task {
+                        await loadOlderHistory(scrollProxy: scrollProxy)
+                    }
+                } label: {
+                    Text(
+                        "Load earlier messages",
+                        comment: "Button at the top of chat history to retry loading older messages"
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain)
+                .padding(.vertical, 10)
+            } else {
+                ProgressView()
+                    .controlSize(.small)
+                    .padding(.vertical, 10)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .onAppear {
+            isScrollbackHeaderVisible = true
+            if hasCompletedInitialLoad && !loadOlderError {
+                Task {
+                    await loadOlderHistory(scrollProxy: scrollProxy)
+                }
+            }
+        }
+        .onDisappear {
+            isScrollbackHeaderVisible = false
+        }
+        .onChange(of: hasCompletedInitialLoad) { _, ready in
+            if ready && isScrollbackHeaderVisible && !loadOlderError {
+                Task {
+                    await loadOlderHistory(scrollProxy: scrollProxy)
+                }
+            }
+        }
+    }
+
+    private func syncHasMoreHistoryFromLocalCache() {
+        guard !reachedBeginningOfHistory else { return }
+        let fetchedCount = (messageLoader.messages ?? []).count(where: { $0.fetchedBackend })
+        if fetchedCount >= RoamDatabase.recentMessageCacheLimit {
+            hasMoreHistory = true
+        }
+    }
+
+    private func syncHasMoreHistory() async {
+        guard !reachedBeginningOfHistory else { return }
+        let handlerHasMore = await RoamDataHandler.shared.hasMoreMessageHistory()
+        if handlerHasMore {
+            hasMoreHistory = true
+        }
+    }
+
+    private func loadOlderHistory(scrollProxy: ScrollViewProxy) async {
+        guard !isLoadingOlder, hasMoreHistory, let beforeId = oldestFetchedMessageId else {
+            return
+        }
+        let anchorId = messages.first?.id
+        isLoadingOlder = true
+        loadOlderError = false
+        defer { isLoadingOlder = false }
+
+        do {
+            let page = try await RoamDataHandler.shared.loadOlderMessages(before: beforeId, limit: 30)
+            let existingIds = Set(combinedConversationMessages.map(\.id))
+            let newOlder = page.messages.filter { !existingIds.contains($0.id) }
+
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
+                if !newOlder.isEmpty {
+                    olderMessages.append(contentsOf: newOlder)
+                }
+                hasMoreHistory = page.hasMore && !newOlder.isEmpty
+                if !hasMoreHistory {
+                    reachedBeginningOfHistory = true
+                }
+            }
+
+            if !newOlder.isEmpty, let anchorId {
+                await Task.yield()
+                var scrollTransaction = Transaction()
+                scrollTransaction.disablesAnimations = true
+                withTransaction(scrollTransaction) {
+                    scrollProxy.scrollTo(anchorId, anchor: .top)
+                }
+            }
+        } catch is CancellationError {
+            return
+        } catch {
+            Log.backend.warning("Error loading older messages: \(error, privacy: .public)")
+            loadOlderError = true
+        }
+    }
+
+    private func handleAttachmentDownloaded(messageId: String, attachment: Message.SentAttachment) {
+        guard let index = olderMessages.firstIndex(where: { $0.id == messageId }) else {
+            return
+        }
+        if let attachmentIndex = olderMessages[index].sentAttachments.firstIndex(where: { $0.id == attachment.id }) {
+            olderMessages[index].sentAttachments[attachmentIndex] = attachment
         }
     }
 
@@ -519,6 +715,7 @@ struct MessageView: View {
             try? await Task.sleep(nanoseconds: 1000 * 1000 * 1000)
             if hasSentFirstMessage || messages.contains(where: { $0.fetchedBackend }) {
                 let result = await RoamDataHandler.shared.refreshMessages(viewed: true)
+                await syncHasMoreHistory()
                 Log.userInteraction.notice("Got \(result, privacy: .public) message updates")
 
                 if result > 0 {

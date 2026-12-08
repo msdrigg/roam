@@ -44,12 +44,27 @@ public struct Message: Codable, Sendable {
         case support
     }
 
-    struct SentAttachment: Codable, Hashable {
+    struct SentAttachment: Codable, Hashable, Sendable {
         let id: String
         let dataHash: String
         let dataSize: Int64
         let filename: String
         let mimetype: String
+
+        var dataURL: URL? {
+            attachmentFileURL(hash: dataHash, filename: filename)
+        }
+
+        var isDownloadedLocally: Bool {
+            isDownloadedLocally(in: roamAppGroupContainerURL())
+        }
+
+        func isDownloadedLocally(in containerURL: URL?) -> Bool {
+            guard let url = attachmentFileURL(hash: dataHash, filename: filename, containerURL: containerURL) else {
+                return false
+            }
+            return FileManager.default.fileExists(atPath: url.path)
+        }
     }
 
     init(
@@ -133,13 +148,10 @@ extension Message {
 extension Message {
     /// `localAttachment` is the copy the sender already holds on disk.
     ///
-    /// The send response no longer echoes attachment bytes back: the backend
-    /// was re-fetching an 8MB diagnostics file off Discord's CDN and base64ing
-    /// it into an 11MB response, for bytes the device had just uploaded from
-    /// its own disk. An attachment that arrives with no data is matched to that
-    /// local copy instead, so the message keeps a usable `dataHash` rather than
-    /// being written out as an empty file. Polled messages still carry data and
-    /// take the path below.
+    /// Send responses omit echoed attachment bytes so the client reuses the local
+    /// upload. Polled and paginated responses also omit attachment bytes when
+    /// `include_attachment_data=false`, keeping metadata with an empty `dataHash`
+    /// so the file can be downloaded on demand.
     init(_ message: MessageModelResponse, localAttachment: AttachmentUpload? = nil) {
         self.init(
             id: message.id,
@@ -147,13 +159,21 @@ extension Message {
             author: message.author,
             attachments: message.attachments?.compactMap({ attachment in
                 if attachment.data.isEmpty {
-                    guard let localAttachment else { return nil }
+                    if let localAttachment {
+                        return Message.SentAttachment(
+                            id: attachment.id,
+                            dataHash: localAttachment.dataHash,
+                            dataSize: localAttachment.dataSize,
+                            filename: localAttachment.filename,
+                            mimetype: localAttachment.contentType
+                        )
+                    }
                     return Message.SentAttachment(
                         id: attachment.id,
-                        dataHash: localAttachment.dataHash,
-                        dataSize: localAttachment.dataSize,
-                        filename: localAttachment.filename,
-                        mimetype: localAttachment.contentType
+                        dataHash: "",
+                        dataSize: 0,
+                        filename: attachment.filename,
+                        mimetype: attachment.contentType
                     )
                 }
                 let hash = fastHashData(data: attachment.data)
@@ -171,6 +191,7 @@ extension Message {
                     mimetype: attachment.contentType
                 )
             }) ?? [],
+            nonce: message.nonce,
             aiMessage: message.aiMessage,
             humanSupportMessage: message.humanSupportMessage
         )

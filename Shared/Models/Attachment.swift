@@ -43,8 +43,9 @@ public struct AttachmentUpload: Codable, Sendable, Hashable {
     }
 
     public var dataURL: URL? {
+        guard !dataHash.isEmpty else { return nil }
         // Read from view bodies, so this must stay allocation-cheap and must not
-        // touch `containermanagerd` -- see `roamAppGroupContainerURL()`.
+        // touch `containermanagerd` (see `roamAppGroupContainerURL()`).
         guard let containerURL = roamAppGroupContainerURL() else {
             Log.data.error("Unable to get group container URL")
             return nil

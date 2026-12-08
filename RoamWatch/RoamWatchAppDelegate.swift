@@ -88,6 +88,10 @@ extension RoamWatchAppDelegate: WKApplicationDelegate {
                 UserDefaults.standard.set(version, forKey: UserDefaultKeys.firstInstallVersion)
             }
         }
+
+        #if !WIDGET
+        reportAppLaunchAnalytics()
+        #endif
     }
 
     func didFailToRegisterForRemoteNotificationsWithError(_ error: any Error) {

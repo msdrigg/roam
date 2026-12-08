@@ -349,15 +349,38 @@ func storeAttachmentToDisk(attachmentData: Data, hash: String, filename: String)
     return try storeUserFileToDisk(data: attachmentData, filename: filename, path: ["message-attachments", hash])
 }
 
-func loadAttachmentFromDisk(hash: String, filename: String) throws -> Data {
-    guard let containerURL = roamAppGroupContainerURL() else {
-        throw DataHandlerError.noContainerURL
+func attachmentFileURL(
+    hash: String,
+    filename: String,
+    containerURL: URL? = roamAppGroupContainerURL()
+) -> URL? {
+    guard !hash.isEmpty, let containerURL else {
+        return nil
     }
-
-    let attachmentDirectoryURL = containerURL
+    return containerURL
         .appendingPathComponent("message-attachments", isDirectory: true)
         .appendingPathComponent(hash, isDirectory: true)
+        .appendingPathComponent(filename)
+}
 
-    let fileURL = attachmentDirectoryURL.appendingPathComponent(filename)
+func loadAttachmentFromDisk(hash: String, filename: String) throws -> Data {
+    guard let fileURL = attachmentFileURL(hash: hash, filename: filename) else {
+        throw DataHandlerError.noContainerURL
+    }
     return try Data(contentsOf: fileURL)
+}
+
+func deleteAttachmentDirectories(
+    forHashes hashes: Set<String>,
+    containerURL: URL? = roamAppGroupContainerURL()
+) {
+    guard !hashes.isEmpty, let containerURL else { return }
+    let attachmentsRoot = containerURL.appendingPathComponent("message-attachments", isDirectory: true)
+    let fileManager = FileManager.default
+    for hash in hashes where !hash.isEmpty {
+        let dirURL = attachmentsRoot.appendingPathComponent(hash, isDirectory: true)
+        if fileManager.fileExists(atPath: dirURL.path) {
+            try? fileManager.removeItem(at: dirURL)
+        }
+    }
 }

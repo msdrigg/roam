@@ -121,6 +121,14 @@ public struct WorkersAttachmentDownload: Decodable, Sendable {
         case contentType = "content_type"
         case id = "id"
     }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        filename = try container.decode(String.self, forKey: .filename)
+        data = try container.decodeIfPresent(Data.self, forKey: .data) ?? Data()
+        contentType = try container.decode(String.self, forKey: .contentType)
+        id = try container.decode(String.self, forKey: .id)
+    }
 }
 
 public struct WorkersAttachmentUpload: Encodable, Sendable {
@@ -213,6 +221,17 @@ public struct MessageModelResponse: Decodable, Sendable {
 struct MessagingUpdateResponse: Decodable, Sendable {
     let messages: [MessageModelResponse]
     let presence: PresenceInfo
+    let hasMore: Bool?
+    let oldestId: String?
+    let developerUnlocked: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case messages
+        case presence
+        case hasMore = "has_more"
+        case oldestId = "oldest_id"
+        case developerUnlocked = "developer_unlocked"
+    }
 }
 
 struct PresenceInfo: Decodable, Sendable {
@@ -225,14 +244,60 @@ struct PresenceInfo: Decodable, Sendable {
     }
 }
 
-func getMessagingUpdates(after: String?) async throws -> MessagingUpdateResponse {
-    let userId = getSystemInstallID()
+public struct AnalyticsEventPayload: Encodable, Sendable {
+    public let name: String
+    public let occurredAtMs: Int64
+    public let properties: [String: String]?
 
-    var url = "\(globalBackendURL)/updates/\(userId)"
-    if let after {
-        url = "\(url)?after=\(after)"
+    public init(
+        name: String,
+        occurredAtMs: Int64 = Int64(Date.now.timeIntervalSince1970 * 1000),
+        properties: [String: String]? = nil
+    ) {
+        self.name = name
+        self.occurredAtMs = occurredAtMs
+        self.properties = properties
     }
-    guard let url = URL(string: url) else {
+}
+
+private struct AnalyticsEventsRequest: Encodable, Sendable {
+    let userId: String
+    let installationInfo: InstallationInfo
+    let events: [AnalyticsEventPayload]
+}
+
+private enum MessagingRequestError: Error {
+    case httpStatus(Int)
+}
+
+private func fetchMessagingPage(
+    path: String,
+    after: String? = nil,
+    before: String? = nil,
+    limit: Int? = nil,
+    includeAttachmentData: Bool = false
+) async throws -> MessagingUpdateResponse {
+    guard var components = URLComponents(string: "\(globalBackendURL)\(path)") else {
+        throw URLError(.badURL)
+    }
+
+    var queryItems: [URLQueryItem] = []
+    if let after {
+        queryItems.append(URLQueryItem(name: "after", value: after))
+    }
+    if let before {
+        queryItems.append(URLQueryItem(name: "before", value: before))
+    }
+    if let limit {
+        queryItems.append(URLQueryItem(name: "limit", value: String(limit)))
+    }
+    if !includeAttachmentData {
+        queryItems.append(URLQueryItem(name: "include_attachment_data", value: "false"))
+    }
+    if !queryItems.isEmpty {
+        components.queryItems = queryItems
+    }
+    guard let url = components.url else {
         throw URLError(.badURL)
     }
 
@@ -250,23 +315,155 @@ func getMessagingUpdates(after: String?) async throws -> MessagingUpdateResponse
     guard statusCode == 200 else {
         if let responseData = String(data: data, encoding: .utf8) {
             Log.backend.error(
-                "Received failed status code \(statusCode, privacy: .public) get messages response with data: \(responseData, privacy: .public)"
+                "Received failed status code \(statusCode, privacy: .public) for \(path, privacy: .public) with data: \(responseData, privacy: .public)"
             )
         } else {
             Log.backend.error(
-                "Received failed (\(statusCode, privacy: .public)) get messages response and data could not be converted to a String"
+                "Received failed (\(statusCode, privacy: .public)) for \(path, privacy: .public) and data could not be converted to a String"
             )
         }
-        throw URLError(.badServerResponse)
+        throw MessagingRequestError.httpStatus(statusCode)
     }
 
     let decoder = JSONDecoder()
     decoder.dateDecodingStrategy = .iso8601
     decoder.dataDecodingStrategy = .base64
     let messages = try decoder.decode(MessagingUpdateResponse.self, from: data)
-    Log.backend.notice("Got \(messages.messages, privacy: .public) updates from backend")
+    Log.backend.notice("Got \(messages.messages.count, privacy: .public) updates from backend")
     return messages
 }
+
+func getMessagingUpdates(
+    after: String? = nil,
+    before: String? = nil,
+    limit: Int? = nil,
+    includeAttachmentData: Bool = false
+) async throws -> MessagingUpdateResponse {
+    let userId = getSystemInstallID()
+    do {
+        return try await fetchMessagingPage(
+            path: "/updates/\(userId)",
+            after: after,
+            before: before,
+            limit: limit,
+            includeAttachmentData: includeAttachmentData
+        )
+    } catch MessagingRequestError.httpStatus {
+        throw URLError(.badServerResponse)
+    }
+}
+
+func getMessageHistory(before: String, limit: Int = 30) async throws -> MessagingUpdateResponse {
+    let userId = getSystemInstallID()
+    do {
+        return try await fetchMessagingPage(
+            path: "/v3/messages/\(userId)",
+            before: before,
+            limit: limit,
+            includeAttachmentData: false
+        )
+    } catch MessagingRequestError.httpStatus(404) {
+        // Older backends only expose `/updates/{userId}`.
+        return try await getMessagingUpdates(
+            after: nil,
+            before: before,
+            limit: limit,
+            includeAttachmentData: false
+        )
+    } catch MessagingRequestError.httpStatus {
+        throw URLError(.badServerResponse)
+    }
+}
+
+func downloadMessageAttachment(messageId: String, attachmentId: String) async throws -> Data {
+    let userId = getSystemInstallID()
+    let encodedUserId = userId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? userId
+    let encodedMessageId = messageId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? messageId
+    let encodedAttachmentId = attachmentId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? attachmentId
+    guard
+        let url = URL(
+            string: "\(globalBackendURL)/v3/messages/\(encodedUserId)/\(encodedMessageId)/attachments/\(encodedAttachmentId)"
+        )
+    else {
+        throw URLError(.badURL)
+    }
+
+    var request = URLRequest(url: url)
+    request.httpMethod = "GET"
+    request.timeoutInterval = BackendTimeout.send
+
+    let (data, response) = try await BackendAuth.shared.authorizedData(for: request)
+    let statusCode =
+        if let httpResponse = response as? HTTPURLResponse {
+            httpResponse.statusCode
+        } else {
+            -1
+        }
+    guard statusCode == 200 else {
+        Log.backend.error(
+            "Attachment download failed status=\(statusCode, privacy: .public) messageId=\(messageId, privacy: .public) attachmentId=\(attachmentId, privacy: .public)"
+        )
+        throw URLError(.badServerResponse)
+    }
+
+    return data
+}
+
+public func sendAnalyticsEvents(_ events: [AnalyticsEventPayload]) async {
+    guard !events.isEmpty else { return }
+    guard let url = URL(string: "\(globalBackendURL)/v3/analytics/events") else {
+        Log.backend.debug("Invalid analytics events URL")
+        return
+    }
+
+    var request = URLRequest(url: url)
+    request.httpMethod = "POST"
+    request.addValue("application/json", forHTTPHeaderField: "Content-Type")
+    request.timeoutInterval = BackendTimeout.ephemeral
+
+    let payload = AnalyticsEventsRequest(
+        userId: getSystemInstallID(),
+        installationInfo: InstallationInfo(),
+        events: events
+    )
+    do {
+        request.httpBody = try JSONEncoder().encode(payload)
+        let (_, response) = try await BackendAuth.shared.authorizedData(for: request)
+        let statusCode = (response as? HTTPURLResponse)?.statusCode ?? -1
+        guard (200..<300).contains(statusCode) else {
+            Log.backend.debug("Analytics events rejected with status \(statusCode, privacy: .public)")
+            return
+        }
+    } catch {
+        Log.backend.debug("Failed sending analytics events: \(error, privacy: .public)")
+    }
+}
+
+#if !WIDGET
+public func reportAppLaunchAnalytics() {
+    guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else {
+        return
+    }
+    #if os(iOS)
+        let platform = "iOS"
+    #elseif os(macOS)
+        let platform = "macOS"
+    #elseif os(watchOS)
+        let platform = "watchOS"
+    #elseif os(visionOS)
+        let platform = "visionOS"
+    #else
+        let platform = "unknown"
+    #endif
+    let event = AnalyticsEventPayload(
+        name: "app_launch",
+        properties: ["platform": platform]
+    )
+    Task.detached(priority: .utility) {
+        await sendAnalyticsEvents([event])
+    }
+}
+#endif
 
 public func sendTyping() async throws {
     let userId = getSystemInstallID()

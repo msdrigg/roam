@@ -4,6 +4,7 @@ struct MessageBubble: View {
     let message: Message
     let previous: Message?
     var onRetry: ((String) -> Void)?
+    var onAttachmentDownloaded: ((String, Message.SentAttachment) -> Void)?
 
     @Environment(\.colorScheme) var colorScheme
 
@@ -114,7 +115,13 @@ struct MessageBubble: View {
                     if isDiagnostics(attachment.filename) {
                         diagnosticsBubble
                     } else {
-                        AttachmentView(attachment: attachment, message: message)
+                        AttachmentView(
+                            attachment: attachment,
+                            message: message,
+                            onDownloaded: { downloaded in
+                                onAttachmentDownloaded?(message.id, downloaded)
+                            }
+                        )
                             .background(color)
                             .frame(minWidth: 120, maxHeight: globalMaxThumbnailSize / 2)
                     }
