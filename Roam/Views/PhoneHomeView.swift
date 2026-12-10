@@ -92,14 +92,18 @@ struct PhoneHomeView: View {
                     "Error selecting an initial device \(error, privacy: .public)")
             }
         }
-        .onChange(of: primaryDeviceLoader.device?.id, initial: true) { _, newId in
-            guard selectedDeviceId.map({ deviceIds.contains($0) }) != true else { return }
-            selectedDeviceId = newId
+        .onChange(of: primaryDeviceLoader.device?.id, initial: true) { _, _ in
+            reconcileSelection(with: deviceIds)
         }
+        // Deleting the selected device promotes a new primary before the
+        // list drops the old one, so the primary change above lands while the
+        // stale selection still looks valid.
         .onChange(of: deviceIds) { _, ids in
             if ids.isEmpty {
                 selectedDeviceId = nil
                 zoomPresenter.dismiss(animated: true)
+            } else {
+                reconcileSelection(with: ids)
             }
         }
         .task(id: autoOpenDeviceId) {
@@ -122,6 +126,14 @@ struct PhoneHomeView: View {
     private var stackLayout: PhoneRemoteLayout? {
         if deviceIds.count == 1 { return .single }
         return usesSidebar ? .sidebar : nil
+    }
+
+    private func reconcileSelection(with ids: [String]) {
+        guard selectedDeviceId.map({ ids.contains($0) }) != true else { return }
+        // A missing primary is replaced by `ensureValidPrimaryDevice`, which
+        // brings us back here.
+        let primaryId = primaryDeviceLoader.device?.id
+        selectedDeviceId = primaryId.flatMap { ids.contains($0) ? $0 : nil }
     }
 
     private var autoOpenDeviceId: String? {
