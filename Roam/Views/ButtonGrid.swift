@@ -11,7 +11,7 @@ struct ButtonGrid: View {
     /// Worth a one-time hint, but never a reason to withhold the keypress.
     var volumeRoutedOverHDMI = false
     var headphonesModeUnsupported = false
-    /// Leaves the headphones slot empty, for a device without the mode.
+    /// Drops the headphones button and centers the rest of its row, for a device without the mode.
     var hidesHeadphonesMode = false
     /// Enables hold-and-slide on the mute button to mute for a set number of seconds.
     var onTimedMute: ((Int) -> Void)?
@@ -160,31 +160,36 @@ struct ButtonGrid: View {
         ]
         return Grid(horizontalSpacing: buttonSpacing, verticalSpacing: buttonSpacing) {
             ForEach(buttonRows, id: \.first?.0) { row in
-                GridRow {
-                    ForEach(row, id: \.0) { button in
-                        if hidesHeadphonesMode && button.2 == .headphonesMode {
-                            Color.clear
-                                .frame(width: buttonWidth, height: buttonHeight)
-                                .accessibilityHidden(true)
-                        } else {
-                            let view = maybeTipButton(button)
-                                .disabled(disabled.contains(button.2))
-                                .breatheEffect(enabled.contains(button.2))
-                                .symbolEffect(.bounce, value: pressCounter(button.2))
-#if !os(visionOS)
-                                .sensoryFeedback(.impact, trigger: pressCounter(button.2))
-
-#endif
-                                view
-#if !os(watchOS)
-                                .customKeyboardShortcut(button.3)
-#endif
+                if hidesHeadphonesMode && row.contains(where: { $0.2 == .headphonesMode }) {
+                    // Outside a GridRow the stack spans every column, which centers it.
+                    HStack(spacing: buttonSpacing) {
+                        ForEach(row.filter { $0.2 != .headphonesMode }, id: \.0) { button in
+                            gridButton(button)
+                        }
+                    }
+                } else {
+                    GridRow {
+                        ForEach(row, id: \.0) { button in
+                            gridButton(button)
                         }
                     }
                 }
             }
         }
         .fixedSize()
+    }
+
+    private func gridButton(_ button: (String, String, RemoteButton, CustomKeyboardShortcut.Key)) -> some View {
+        maybeTipButton(button)
+            .disabled(disabled.contains(button.2))
+            .breatheEffect(enabled.contains(button.2))
+            .symbolEffect(.bounce, value: pressCounter(button.2))
+#if !os(visionOS)
+            .sensoryFeedback(.impact, trigger: pressCounter(button.2))
+#endif
+#if !os(watchOS)
+            .customKeyboardShortcut(button.3)
+#endif
     }
 }
 
