@@ -58,6 +58,7 @@ APNS_DISABLED=false
 DATA_DIR=
 DATABASE_URL=
 LOG_RETENTION_DAYS=90
+AUTOMATED_LOG_RETENTION_DAYS=7
 SQLX_OFFLINE=true
 ```
 
@@ -66,7 +67,8 @@ Behavior toggles and retention:
 -   `DISCORD_POST_CRASHES` (default `false`): when `false`, crashes, diagnostic uploads, and auto-review results are stored locally in SQLite and `DATA_DIR` instead of being posted into Discord threads. Set to `true` to restore Discord crash and diagnostic thread posts.
 -   `SLASH_COMMANDS_BOT` (default `auto`): selects which bot registers and handles guild slash commands (`auto`, `ai`, or `bridge`). In `auto` mode, the AI responder bot owns slash commands when enabled and the bridge bot takes over otherwise.
 -   `DISCORD_ADMIN_USER_IDS`: optional comma-separated Discord user IDs authorized to run admin slash commands. When unset, falls back to `AI_RESPONDER_HUMAN_SUPPORT_USER_ID`.
--   `LOG_RETENTION_DAYS` (default `90`): number of days to retain detailed rows in `diagnostic_logs` and `diagnostic_logs_fts` before background cleanup.
+-   `LOG_RETENTION_DAYS` (default `90`): number of days to retain detailed rows in `diagnostic_logs` and `diagnostic_logs_fts` before background cleanup. Covers diagnostics a user submits by hand, not automated rows.
+-   `AUTOMATED_LOG_RETENTION_DAYS` (default `7`): number of days to retain log lines the app uploads on its own while `/enablelogs` is on for that user (rows with `automated = 1` in `diagnostic_logs`). An hourly task deletes older rows, and the upload route drops lines already older than the window.
 
 Optional AI responder variables:
 
@@ -248,7 +250,11 @@ Guild slash commands are registered and handled by the bot selected via `SLASH_C
 | `/crashes [user_id] [app_version]` | List recent crash reports and summaries. |
 | `/disableai [user_id]` | Disable the AI responder for a user. |
 | `/enableai [user_id]` | Re-enable the AI responder for a user. |
+| `/enablelogs [user_id]` | Turn on automated log collection for a user. Off by default. |
+| `/disablelogs [user_id]` | Turn automated log collection back off. |
 | `/translate text:<string>` | Translate a reply and post it visibly in the support thread (ephemeral ack to support). |
+
+With log collection on, the app learns the flag from `log_collection_enabled` in the `/updates/{user_id}` and `/v3/messages/{user_id}` responses and posts the file-log lines written since its last successful upload to `POST /v3/logs` every 15 minutes while it runs. The route stores them in `diagnostic_logs` with `automated = 1` and answers `{ log_collection_enabled, accepted }`; once the flag is off it stores nothing and the app stops. Search them with `/v3/admin/logs?device_id=...&automated=true`.
 
 Upgrade/device-info notices and crash/diagnostic dumps are no longer posted into Discord threads by default. User version changes and activity are tracked in SQLite, and crash reports, diagnostics, and auto-review results are stored locally in SQLite and `DATA_DIR`. Set `DISCORD_POST_CRASHES=true` if you want crash reports and diagnostics posted to Discord threads again.
 
@@ -279,6 +285,8 @@ Only the four that create something durable (`/v2/new-message`, `/new-message`,
 `X-Roam-Client-Data`, and only those are metered. So a token lifted out of the
 app's memory can read that install's own messages and nothing more.
 `GET /v3/ecp/auth-keys` (below) also checks an assertion, in its handler.
+`POST /v3/logs` stays off the list: the app sends it on a 15-minute timer, and
+it stores nothing unless a developer turned on log collection for that install.
 
 Method-based classification looks equivalent and is not. `/typing` is a POST
 the app sends every five seconds while someone is composing (720/hour), and
@@ -571,7 +579,7 @@ wrapped by `scripts/roam_crashes.py` (`python3 scripts/roam_crashes.py --help`).
 | GET | `/v3/admin/crashes/summary` | Top crash signatures grouped by rule, exception, signal, termination code, and `app_version`. Query: `since_ms`, `app_version`, `limit`. |
 | GET | `/v3/admin/diagnostics` | List diagnostic uploads stored locally. Query: `device_id`, `release_version`, `since_ms`, `before_ms`, `limit`. Returns `{ uploads, next_before_ms }`. |
 | GET | `/v3/admin/diagnostics/{upload_id}` | Return diagnostic upload metadata as JSON, or stream raw `Diagnostics.json` when `raw=true`. |
-| GET | `/v3/admin/logs` | Full-text search (SQLite FTS5) over indexed diagnostic and crash logs. Query: `q`, `device_id`, `upload_id`, `level`, `category`, `source`, `release_version`, `since_ms`, `until_ms`, `before_id`, `limit`. Returns `{ logs, next_before_id }`. |
+| GET | `/v3/admin/logs` | Full-text search (SQLite FTS5) over indexed diagnostic and crash logs. Query: `q`, `device_id`, `upload_id`, `level`, `category`, `source`, `release_version`, `since_ms`, `until_ms`, `automated`, `before_id`, `limit`. Returns `{ logs, next_before_id }`. |
 
 ### Regenerating the `.sqlx` offline cache
 

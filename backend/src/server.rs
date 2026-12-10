@@ -14,7 +14,7 @@ use crate::{
         support_only,
     },
     presence::UserPresenceInfo,
-    symbolicate::{DsymUploadMetadata, RoamDebugInfo, scan_binary_uuids},
+    symbolicate::{DsymUploadMetadata, LogEntry, RoamDebugInfo, scan_binary_uuids},
     utils::{i64_to_string, string_to_i64_optional},
 };
 use anyhow::Context;
@@ -253,6 +253,7 @@ fn router(app_context: AppContext) -> Router {
         .route("/new-message", post(new_message_old))
         .route("/v2/new-message", post(new_message))
         .route("/v2/upload-diagnostics", post(upload_metric_diagnostics))
+        .route(AUTOMATED_LOGS_PATH, post(upload_automated_logs))
         .route("/new-apns", post(new_apns))
         .route(
             "/upload-diagnostics/{diagnostic_key}",
@@ -879,6 +880,7 @@ struct UserState {
     has_more: bool,
     oldest_id: Option<String>,
     developer_unlocked: bool,
+    log_collection_enabled: bool,
 }
 
 #[derive(Serialize)]
@@ -992,6 +994,7 @@ async fn fetch_user_state(
             has_more: false,
             oldest_id: None,
             developer_unlocked: false,
+            log_collection_enabled: false,
         }));
     };
 
@@ -1002,6 +1005,7 @@ async fn fetch_user_state(
             has_more: false,
             oldest_id: None,
             developer_unlocked: user.developer_unlocked,
+            log_collection_enabled: user.log_collection_enabled,
         }));
     }
 
@@ -1112,6 +1116,7 @@ async fn fetch_user_state(
         has_more,
         oldest_id,
         developer_unlocked: user.developer_unlocked,
+        log_collection_enabled: user.log_collection_enabled,
     }))
 }
 
@@ -1431,13 +1436,12 @@ struct DiagnosticRequest {
 fn build_diagnostic_logs(
     upload_id: &str,
     device_id: &str,
-    diagnostics: &RoamDebugInfo,
+    logs: &[LogEntry],
     release_version: Option<&str>,
     os_version: Option<&str>,
+    automated: bool,
 ) -> Vec<NewDiagnosticLog> {
-    diagnostics
-        .logs
-        .iter()
+    logs.iter()
         .map(|entry| NewDiagnosticLog {
             upload_id: upload_id.to_string(),
             device_id: device_id.to_string(),
@@ -1449,8 +1453,94 @@ fn build_diagnostic_logs(
             message: entry.message.clone(),
             release_version: release_version.map(str::to_string),
             os_version: os_version.map(str::to_string),
+            automated,
         })
         .collect()
+}
+
+pub const AUTOMATED_LOGS_PATH: &str = "/v3/logs";
+
+/// Ceiling on lines stored from one automated upload. The app sends at most
+/// this many per request and picks up the rest on its next pass.
+const AUTOMATED_LOGS_MAX_LINES: usize = 5_000;
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AutomatedLogsRequest {
+    user_id: String,
+    #[serde(default)]
+    installation_info: Option<DeviceInfo>,
+    logs: Vec<LogEntry>,
+}
+
+#[derive(Serialize)]
+struct AutomatedLogsResponse {
+    log_collection_enabled: bool,
+    accepted: u64,
+}
+
+/// Stores lines the app collected on its own. Refuses nothing: when the flag
+/// is off it stores nothing and says so, and the app stops uploading.
+async fn upload_automated_logs(
+    State(app_context): State<AppContext>,
+    Extension(caller): Extension<Caller>,
+    Json(request): Json<AutomatedLogsRequest>,
+) -> Result<Json<AutomatedLogsResponse>, ApiError> {
+    caller.authorize_user(&request.user_id)?;
+    let user = app_context
+        .db_client()
+        .get_user_with_id(&request.user_id)
+        .await
+        .map_err(ApiError::DatabaseError)?;
+    let Some(user) = user.filter(|u| u.log_collection_enabled) else {
+        return Ok(Json(AutomatedLogsResponse {
+            log_collection_enabled: false,
+            accepted: 0,
+        }));
+    };
+
+    // Lines the reaper would delete on its next pass, or stamped by a clock
+    // far enough ahead to dodge it, are dropped at the door.
+    let now_ms = chrono::Utc::now().timestamp_millis();
+    let retention_ms =
+        (app_context.automated_log_retention_days().min(36_500) as i64) * 24 * 60 * 60 * 1000;
+    let oldest_ms = now_ms - retention_ms;
+    let newest_ms = now_ms + 24 * 60 * 60 * 1000;
+    let mut logs = request.logs;
+    logs.retain(|entry| {
+        let ts = entry.timestamp.timestamp_millis();
+        (oldest_ms..=newest_ms).contains(&ts)
+    });
+    if logs.len() > AUTOMATED_LOGS_MAX_LINES {
+        logs.drain(..logs.len() - AUTOMATED_LOGS_MAX_LINES);
+    }
+
+    let info = request.installation_info.as_ref();
+    let release_version = info
+        .and_then(|i| i.release_version.clone())
+        .or(user.release_version.clone());
+    let os_version = info
+        .and_then(|i| i.os_version.clone())
+        .or(user.os_version.clone());
+    let upload_id = format!("auto-{}", Uuid::new_v4());
+    let rows = build_diagnostic_logs(
+        &upload_id,
+        &user.device_id,
+        &logs,
+        release_version.as_deref(),
+        os_version.as_deref(),
+        true,
+    );
+    let accepted = app_context
+        .db_client()
+        .insert_diagnostic_logs(&rows)
+        .await
+        .map_err(ApiError::DatabaseError)?;
+
+    Ok(Json(AutomatedLogsResponse {
+        log_collection_enabled: true,
+        accepted,
+    }))
 }
 
 async fn upload_metric_diagnostics(
@@ -1574,9 +1664,10 @@ async fn upload_metric_diagnostics(
     let new_logs = build_diagnostic_logs(
         &upload_id,
         &device_id,
-        &diagnostics,
+        &diagnostics.logs,
         release_version.as_deref(),
         os_version.as_deref(),
+        false,
     );
     if !new_logs.is_empty() {
         app_context
@@ -3292,9 +3383,10 @@ async fn upload_diagnostics(
         let new_logs = build_diagnostic_logs(
             &upload_id,
             &device_id,
-            debug_info,
+            &debug_info.logs,
             release_version.as_deref(),
             os_version.as_deref(),
+            false,
         );
         if !new_logs.is_empty() {
             app_context
@@ -4171,6 +4263,8 @@ struct AdminLogsQuery {
     #[serde(default)]
     until_ms: Option<i64>,
     #[serde(default)]
+    automated: Option<bool>,
+    #[serde(default)]
     before_id: Option<i64>,
     #[serde(default = "default_admin_logs_limit")]
     limit: i64,
@@ -4197,6 +4291,7 @@ async fn admin_search_logs(
         release_version: query.release_version,
         since_ms: query.since_ms,
         until_ms: query.until_ms,
+        automated: query.automated,
     };
     let logs = app_context
         .db_client()
@@ -4962,6 +5057,75 @@ mod tests {
         assert_eq!(body["messages"].as_array().unwrap().len(), 0);
         assert_eq!(body["has_more"], false);
         assert_eq!(body["developer_unlocked"], true);
+    }
+
+    #[tokio::test]
+    async fn automated_logs_are_stored_only_while_collection_is_on() {
+        let (app, app_context, _dir) = test_app_with_context().await;
+        let (token, _) = crate::auth::mint_session(&app_context, "aaa-bbb-ccc", None, None, false)
+            .await
+            .expect("session");
+        let headers = [("authorization", format!("Bearer {token}"))];
+        app_context
+            .ensure_user_record(&"aaa-bbb-ccc".to_string(), &UserUpdate::default())
+            .await
+            .expect("user");
+
+        let now = chrono::Utc::now();
+        let payload = serde_json::json!({
+            "userId": "aaa-bbb-ccc",
+            "installationInfo": { "releaseVersion": "1.70", "osVersion": "26.1" },
+            "logs": [
+                { "message": "fresh line", "timestamp": now.to_rfc3339(), "level": "Notice",
+                  "category": "Backend", "subsystem": null, "source": "file-log" },
+                { "message": "stale line",
+                  "timestamp": (now - chrono::Duration::days(30)).to_rfc3339(),
+                  "level": "Notice", "category": "Backend", "subsystem": null },
+            ],
+        });
+
+        let (code, bytes) =
+            send_req(&app, "POST", "/v3/logs", &headers, Some(payload.clone())).await;
+        assert_eq!(code, 200);
+        let body: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+        assert_eq!(body["log_collection_enabled"], false);
+        assert_eq!(body["accepted"], 0);
+
+        app_context
+            .set_user_log_collection_enabled("aaa-bbb-ccc", true)
+            .await
+            .expect("enable");
+        let (code, bytes) = send_req(&app, "GET", "/updates/aaa-bbb-ccc", &headers, None).await;
+        assert_eq!(code, 200);
+        let body: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+        assert_eq!(body["log_collection_enabled"], true);
+
+        let (code, bytes) = send_req(&app, "POST", "/v3/logs", &headers, Some(payload)).await;
+        assert_eq!(code, 200);
+        let body: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+        assert_eq!(body["log_collection_enabled"], true);
+        assert_eq!(body["accepted"], 1);
+
+        let stored = app_context
+            .db_client()
+            .search_diagnostic_logs(
+                &DiagnosticLogFilter {
+                    device_id: Some("aaa-bbb-ccc".to_string()),
+                    ..Default::default()
+                },
+                None,
+                10,
+            )
+            .await
+            .expect("search");
+        assert_eq!(stored.len(), 1);
+        assert!(stored[0].automated);
+        assert_eq!(stored[0].message, "fresh line");
+        assert_eq!(stored[0].release_version.as_deref(), Some("1.70"));
+
+        let other = serde_json::json!({ "userId": "xxx-yyy-zzz", "logs": [] });
+        let (code, _) = send_req(&app, "POST", "/v3/logs", &headers, Some(other)).await;
+        assert_eq!(code, 401);
     }
 
     #[tokio::test]

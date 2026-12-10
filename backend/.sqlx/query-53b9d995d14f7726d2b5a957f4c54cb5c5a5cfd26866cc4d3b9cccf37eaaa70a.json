@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "\n            SELECT\n                device_id as \"device_id!: String\",\n                thread_id,\n                apns_token,\n                device_info_json as \"device_info?: Json<DeviceInfo>\",\n                ai_disabled as \"ai_disabled!: bool\",\n                first_seen_at_ms as \"first_seen_at_ms!\",\n                last_seen_at_ms as \"last_seen_at_ms!\",\n                release_version,\n                build_version,\n                os_platform,\n                os_version,\n                user_locale,\n                developer_unlocked as \"developer_unlocked!: bool\",\n                unlocked_at_ms,\n                unlocked_by,\n                messages_synced_at_ms,\n                history_exhausted as \"history_exhausted!: bool\"\n            FROM users WHERE thread_id = ?\n            ",
+  "query": "\n            UPDATE users\n            SET\n                thread_id = COALESCE(?, thread_id),\n                apns_token = COALESCE(?, apns_token),\n                device_info_json = COALESCE(?, device_info_json),\n                release_version = COALESCE(?, release_version),\n                build_version = COALESCE(?, build_version),\n                os_platform = COALESCE(?, os_platform),\n                os_version = COALESCE(?, os_version),\n                user_locale = COALESCE(?, user_locale)\n            WHERE device_id = ?\n            RETURNING\n                device_id as \"device_id!: String\",\n                thread_id,\n                apns_token,\n                device_info_json as \"device_info?: Json<DeviceInfo>\",\n                ai_disabled as \"ai_disabled!: bool\",\n                first_seen_at_ms as \"first_seen_at_ms!\",\n                last_seen_at_ms as \"last_seen_at_ms!\",\n                release_version,\n                build_version,\n                os_platform,\n                os_version,\n                user_locale,\n                developer_unlocked as \"developer_unlocked!: bool\",\n                unlocked_at_ms,\n                unlocked_by,\n                messages_synced_at_ms,\n                history_exhausted as \"history_exhausted!: bool\",\n                log_collection_enabled as \"log_collection_enabled!: bool\"\n            ",
   "describe": {
     "columns": [
       {
@@ -189,10 +189,21 @@
             "name": "history_exhausted"
           }
         }
+      },
+      {
+        "name": "log_collection_enabled!: bool",
+        "ordinal": 17,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "log_collection_enabled"
+          }
+        }
       }
     ],
     "parameters": {
-      "Right": 1
+      "Right": 9
     },
     "nullable": [
       true,
@@ -211,8 +222,9 @@
       true,
       true,
       true,
+      false,
       false
     ]
   },
-  "hash": "20a7ff59cfd00d351ddbb66e65b6076bd2c68b28ce3a8fdd1a5e05eea1ab87e5"
+  "hash": "53b9d995d14f7726d2b5a957f4c54cb5c5a5cfd26866cc4d3b9cccf37eaaa70a"
 }

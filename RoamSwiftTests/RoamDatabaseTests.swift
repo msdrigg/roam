@@ -200,6 +200,7 @@ struct MessagingWireAndAttachmentTests {
         #expect(decoded.hasMore == nil)
         #expect(decoded.oldestId == nil)
         #expect(decoded.developerUnlocked == nil)
+        #expect(decoded.logCollectionEnabled == nil)
         #expect(decoded.presence.lastSupportTyping != nil)
     }
 
@@ -230,7 +231,8 @@ struct MessagingWireAndAttachmentTests {
           },
           "has_more": true,
           "oldest_id": "1315000000000000002",
-          "developer_unlocked": true
+          "developer_unlocked": true,
+          "log_collection_enabled": true
         }
         """
         let decoder = JSONDecoder()
@@ -241,6 +243,7 @@ struct MessagingWireAndAttachmentTests {
         #expect(decoded.hasMore == true)
         #expect(decoded.oldestId == "1315000000000000002")
         #expect(decoded.developerUnlocked == true)
+        #expect(decoded.logCollectionEnabled == true)
 
         let model = try #require(decoded.messages.first)
         let message = Message(model)

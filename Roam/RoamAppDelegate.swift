@@ -72,6 +72,11 @@ final class RoamAppDelegate: NSObject, NSApplicationDelegate, UNUserNotification
 
         #if !WIDGET
         reportAppLaunchAnalytics()
+        Task { await AutomatedLogUploader.shared.resumeIfEnabled() }
+        Task {
+            try? await Task.sleep(for: .seconds(2.5))
+            self.refreshMessages()
+        }
         #endif
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
@@ -482,6 +487,11 @@ private enum ActivationPolicyCoalescer {
 
             #if !WIDGET
             reportAppLaunchAnalytics()
+            Task { await AutomatedLogUploader.shared.resumeIfEnabled() }
+            Task {
+                try? await Task.sleep(for: .seconds(2.5))
+                self.refreshMessages()
+            }
             #endif
 
             return true

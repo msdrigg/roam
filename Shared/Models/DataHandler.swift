@@ -904,6 +904,8 @@ actor RoamDataHandler {
                         _ = TipStore.shared.redeemDeveloperUnlock()
                     }
                 }
+                await AutomatedLogUploader.shared.apply(
+                    enabled: updates.logCollectionEnabled == true)
                 if latestMessageId == nil {
                     if let hasMore = updates.hasMore {
                         cachedHasMoreHistory = hasMore
@@ -966,6 +968,8 @@ actor RoamDataHandler {
                     _ = TipStore.shared.redeemDeveloperUnlock()
                 }
             }
+            await AutomatedLogUploader.shared.apply(
+                enabled: response.logCollectionEnabled == true)
 
             let existingById = Dictionary(
                 uniqueKeysWithValues: database.messages().map { ($0.id, $0) })

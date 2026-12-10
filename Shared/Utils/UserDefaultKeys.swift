@@ -37,6 +37,11 @@ enum UserDefaultKeys {
     // Timed mute
     static let pendingTimedMute = "pendingTimedMute"
 
+    // Automated log collection, switched per user from the support Discord
+    static let automatedLogCollectionEnabled = "automatedLogCollectionEnabled"
+    /// `FileLogEntry.t` of the newest line the backend has accepted.
+    static let automatedLogUploadCursor = "automatedLogUploadCursor"
+
     // Touch pad
     static let touchPadEnabled = "touchPadEnabled"
     static let touchPadCoachShown = "touchPadCoachShown"

@@ -224,6 +224,7 @@ struct MessagingUpdateResponse: Decodable, Sendable {
     let hasMore: Bool?
     let oldestId: String?
     let developerUnlocked: Bool?
+    let logCollectionEnabled: Bool?
 
     enum CodingKeys: String, CodingKey {
         case messages
@@ -231,6 +232,7 @@ struct MessagingUpdateResponse: Decodable, Sendable {
         case hasMore = "has_more"
         case oldestId = "oldest_id"
         case developerUnlocked = "developer_unlocked"
+        case logCollectionEnabled = "log_collection_enabled"
     }
 }
 
@@ -464,6 +466,48 @@ public func reportAppLaunchAnalytics() {
     }
 }
 #endif
+
+private struct AutomatedLogsRequest: Encodable {
+    let userId: String
+    let installationInfo: InstallationInfo
+    let logs: [LogEntry]
+}
+
+private struct AutomatedLogsResponse: Decodable, Sendable {
+    let logCollectionEnabled: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case logCollectionEnabled = "log_collection_enabled"
+    }
+}
+
+/// Posts log lines collected while log collection is on, and returns whether
+/// the backend still wants them.
+func uploadAutomatedLogs(_ logs: [LogEntry]) async throws -> Bool {
+    guard let url = URL(string: "\(globalBackendURL)/v3/logs") else {
+        throw URLError(.badURL)
+    }
+    var request = URLRequest(url: url)
+    request.httpMethod = "POST"
+    request.addValue("application/json", forHTTPHeaderField: "Content-Type")
+    request.timeoutInterval = BackendTimeout.send
+
+    let encoder = JSONEncoder()
+    encoder.dateEncodingStrategy = .iso8601
+    request.httpBody = try encoder.encode(
+        AutomatedLogsRequest(
+            userId: getSystemInstallID(),
+            installationInfo: InstallationInfo(),
+            logs: logs
+        ))
+
+    let (data, response) = try await BackendAuth.shared.authorizedData(for: request)
+    let statusCode = (response as? HTTPURLResponse)?.statusCode ?? -1
+    guard statusCode == 200 else {
+        throw MessageFailedError.badResponse(statusCode)
+    }
+    return try JSONDecoder().decode(AutomatedLogsResponse.self, from: data).logCollectionEnabled
+}
 
 public func sendTyping() async throws {
     let userId = getSystemInstallID()

@@ -285,7 +285,7 @@ impl Budget {
 fn budget_for(path: &str) -> Budget {
     match path {
         "/v2/new-message" | "/new-message" => Budget::Messages,
-        "/v2/upload-diagnostics" => Budget::Diagnostics,
+        "/v2/upload-diagnostics" | crate::server::AUTOMATED_LOGS_PATH => Budget::Diagnostics,
         "/new-apns" => Budget::Push,
         "/v3/analytics/events" => Budget::Analytics,
         p if p.starts_with("/upload-diagnostics/") => Budget::Diagnostics,
@@ -819,6 +819,7 @@ mod tests {
         ));
         assert!(matches!(budget_for("/new-apns"), Budget::Push));
         assert!(matches!(budget_for("/typing/aaa-bbb-ccc"), Budget::Typing));
+        assert!(matches!(budget_for("/v3/logs"), Budget::Diagnostics));
         assert!(matches!(budget_for("/updates/aaa-bbb-ccc"), Budget::Reads));
         assert!(matches!(budget_for("/messages/aaa"), Budget::Reads));
         assert!(matches!(

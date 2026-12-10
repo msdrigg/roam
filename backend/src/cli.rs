@@ -199,6 +199,11 @@ pub struct RoamCli {
     /// Days to retain indexed diagnostic logs before reaping.
     #[arg(long, env, default_value_t = 90)]
     pub log_retention_days: u64,
+
+    /// Days to retain logs the app uploads on its own while a developer has
+    /// turned on log collection for that user.
+    #[arg(long, env, default_value_t = 7)]
+    pub automated_log_retention_days: u64,
 }
 
 impl RoamCli {
@@ -233,6 +238,7 @@ mod tests {
         assert_eq!(cli.slash_commands_bot, "auto");
         assert!(cli.discord_admin_user_ids.is_empty());
         assert_eq!(cli.log_retention_days, 90);
+        assert_eq!(cli.automated_log_retention_days, 7);
 
         let cli = RoamCli::parse_from([
             "roam-backend",
@@ -249,10 +255,13 @@ mod tests {
             "111,222",
             "--log-retention-days",
             "30",
+            "--automated-log-retention-days",
+            "3",
         ]);
         assert!(cli.discord_post_crashes);
         assert_eq!(cli.slash_commands_bot, "bridge");
         assert_eq!(cli.discord_admin_user_ids, vec![111, 222]);
         assert_eq!(cli.log_retention_days, 30);
+        assert_eq!(cli.automated_log_retention_days, 3);
     }
 }

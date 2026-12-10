@@ -91,6 +91,11 @@ extension RoamWatchAppDelegate: WKApplicationDelegate {
 
         #if !WIDGET
         reportAppLaunchAnalytics()
+        Task { await AutomatedLogUploader.shared.resumeIfEnabled() }
+        Task {
+            try? await Task.sleep(for: .seconds(2.5))
+            self.refreshMessages()
+        }
         #endif
     }
 

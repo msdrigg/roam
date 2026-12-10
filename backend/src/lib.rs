@@ -76,6 +76,7 @@ pub struct AppContext {
     slash_commands_bot: String,
     discord_admin_user_ids: Arc<Vec<i64>>,
     log_retention_days: u64,
+    automated_log_retention_days: u64,
 }
 
 impl AppContext {
@@ -172,6 +173,7 @@ impl AppContext {
             slash_commands_bot: cli.slash_commands_bot,
             discord_admin_user_ids: Arc::new(cli.discord_admin_user_ids),
             log_retention_days: cli.log_retention_days,
+            automated_log_retention_days: cli.automated_log_retention_days,
         })
     }
 
@@ -205,6 +207,10 @@ impl AppContext {
 
     pub fn log_retention_days(&self) -> u64 {
         self.log_retention_days
+    }
+
+    pub fn automated_log_retention_days(&self) -> u64 {
+        self.automated_log_retention_days
     }
 
     pub fn symbolicate_client(&self) -> &SymbolicationClient {
@@ -489,6 +495,28 @@ impl AppContext {
         }
         Ok(())
     }
+    /// Sends a silent push so the app polls `/updates` now rather than at its
+    /// next foreground. Returns whether a push went out.
+    pub async fn nudge_user_refresh(&self, user: &User) -> bool {
+        let Some(apns_token) = user.apns_token.as_ref().filter(|_| !self.apns_disabled) else {
+            return false;
+        };
+        match self
+            .apns_client
+            .send_background_push_notification(apns_token, "REFRESH")
+            .await
+        {
+            Ok(()) => true,
+            Err(err) => {
+                tracing::warn!(device_id = %user.device_id, error = ?err, "Refresh push failed");
+                if let Err(err) = self.handle_apns_error(&err, user).await {
+                    tracing::warn!(error = ?err, "Failed to clear rejected APNs token");
+                }
+                false
+            }
+        }
+    }
+
     async fn handle_apns_error(&self, err: &apns::ApnsError, user: &User) -> anyhow::Result<()> {
         if matches!(
             err.a2_reason(),
@@ -787,6 +815,18 @@ impl AppContext {
     ) -> Result<User, ApiError> {
         self.db_client()
             .set_user_ai_disabled(device_id, disabled)
+            .await
+            .map_err(ApiError::DatabaseError)?
+            .ok_or_else(|| ApiError::NotFound(format!("User with id {device_id} not found")))
+    }
+
+    pub async fn set_user_log_collection_enabled(
+        &self,
+        device_id: &str,
+        enabled: bool,
+    ) -> Result<User, ApiError> {
+        self.db_client()
+            .set_user_log_collection_enabled(device_id, enabled)
             .await
             .map_err(ApiError::DatabaseError)?
             .ok_or_else(|| ApiError::NotFound(format!("User with id {device_id} not found")))

@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "\n            INSERT INTO users (\n                device_id, thread_id, apns_token, device_info_json,\n                first_seen_at_ms, last_seen_at_ms,\n                release_version, build_version, os_platform, os_version, user_locale\n            )\n            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)\n            RETURNING\n                device_id as \"device_id!: String\",\n                thread_id,\n                apns_token,\n                device_info_json as \"device_info?: Json<DeviceInfo>\",\n                ai_disabled as \"ai_disabled!: bool\",\n                first_seen_at_ms as \"first_seen_at_ms!\",\n                last_seen_at_ms as \"last_seen_at_ms!\",\n                release_version,\n                build_version,\n                os_platform,\n                os_version,\n                user_locale,\n                developer_unlocked as \"developer_unlocked!: bool\",\n                unlocked_at_ms,\n                unlocked_by,\n                messages_synced_at_ms,\n                history_exhausted as \"history_exhausted!: bool\"\n            ",
+  "query": "\n            INSERT INTO users (\n                device_id, thread_id, apns_token, device_info_json,\n                first_seen_at_ms, last_seen_at_ms,\n                release_version, build_version, os_platform, os_version, user_locale\n            )\n            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)\n            RETURNING\n                device_id as \"device_id!: String\",\n                thread_id,\n                apns_token,\n                device_info_json as \"device_info?: Json<DeviceInfo>\",\n                ai_disabled as \"ai_disabled!: bool\",\n                first_seen_at_ms as \"first_seen_at_ms!\",\n                last_seen_at_ms as \"last_seen_at_ms!\",\n                release_version,\n                build_version,\n                os_platform,\n                os_version,\n                user_locale,\n                developer_unlocked as \"developer_unlocked!: bool\",\n                unlocked_at_ms,\n                unlocked_by,\n                messages_synced_at_ms,\n                history_exhausted as \"history_exhausted!: bool\",\n                log_collection_enabled as \"log_collection_enabled!: bool\"\n            ",
   "describe": {
     "columns": [
       {
@@ -189,6 +189,17 @@
             "name": "history_exhausted"
           }
         }
+      },
+      {
+        "name": "log_collection_enabled!: bool",
+        "ordinal": 17,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "log_collection_enabled"
+          }
+        }
       }
     ],
     "parameters": {
@@ -211,8 +222,9 @@
       true,
       true,
       true,
+      false,
       false
     ]
   },
-  "hash": "5bf26f088d20d115a0f744486b4da8145e5cfdcf8642e1bc10c3d5c4816c567f"
+  "hash": "7705c086892eab1fea43e1ba515cf888ca0bdd549fde96455d74f10a14e0741b"
 }

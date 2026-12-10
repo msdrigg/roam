@@ -11,6 +11,7 @@ pub async fn start_tasks(app_context: AppContext) -> Result<JoinHandle<()>, Box<
         let mut attest_reap_interval = tokio::time::interval(Duration::from_secs(60 * 15));
         let mut activity_flush_interval = tokio::time::interval(Duration::from_secs(30));
         let mut log_reap_interval = tokio::time::interval(Duration::from_secs(60 * 60 * 24));
+        let mut automated_log_reap_interval = tokio::time::interval(Duration::from_secs(60 * 60));
         loop {
             tokio::select! {
                 _ = push_interval.tick() => {
@@ -85,6 +86,28 @@ pub async fn start_tasks(app_context: AppContext) -> Result<JoinHandle<()>, Box<
                         Ok(_) => {}
                         Err(err) => {
                             tracing::error!("Error reaping expired diagnostic logs: {:?}", err);
+                        }
+                    }
+                }
+                _ = automated_log_reap_interval.tick() => {
+                    let retention_days = app_context.automated_log_retention_days();
+                    let retention_ms = (retention_days.min(36_500) as i64) * 24 * 60 * 60 * 1000;
+                    let cutoff_ms = chrono::Utc::now().timestamp_millis() - retention_ms;
+                    match app_context
+                        .db_client()
+                        .reap_old_automated_logs(cutoff_ms)
+                        .await
+                    {
+                        Ok(reaped) if reaped > 0 => {
+                            tracing::info!(
+                                reaped,
+                                retention_days,
+                                "Reaped expired automated logs"
+                            );
+                        }
+                        Ok(_) => {}
+                        Err(err) => {
+                            tracing::error!("Error reaping expired automated logs: {:?}", err);
                         }
                     }
                 }

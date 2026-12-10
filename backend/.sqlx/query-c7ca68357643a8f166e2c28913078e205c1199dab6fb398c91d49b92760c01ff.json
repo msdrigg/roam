@@ -1,6 +1,6 @@
 {
   "db_name": "SQLite",
-  "query": "\n            SELECT\n                device_id as \"device_id!: String\",\n                thread_id,\n                apns_token,\n                device_info_json as \"device_info?: Json<DeviceInfo>\",\n                ai_disabled as \"ai_disabled!: bool\",\n                first_seen_at_ms as \"first_seen_at_ms!\",\n                last_seen_at_ms as \"last_seen_at_ms!\",\n                release_version,\n                build_version,\n                os_platform,\n                os_version,\n                user_locale,\n                developer_unlocked as \"developer_unlocked!: bool\",\n                unlocked_at_ms,\n                unlocked_by,\n                messages_synced_at_ms,\n                history_exhausted as \"history_exhausted!: bool\"\n            FROM users WHERE device_id = ?\n            ",
+  "query": "\n            SELECT\n                device_id as \"device_id!: String\",\n                thread_id,\n                apns_token,\n                device_info_json as \"device_info?: Json<DeviceInfo>\",\n                ai_disabled as \"ai_disabled!: bool\",\n                first_seen_at_ms as \"first_seen_at_ms!\",\n                last_seen_at_ms as \"last_seen_at_ms!\",\n                release_version,\n                build_version,\n                os_platform,\n                os_version,\n                user_locale,\n                developer_unlocked as \"developer_unlocked!: bool\",\n                unlocked_at_ms,\n                unlocked_by,\n                messages_synced_at_ms,\n                history_exhausted as \"history_exhausted!: bool\",\n                log_collection_enabled as \"log_collection_enabled!: bool\"\n            FROM users WHERE device_id = ?\n            ",
   "describe": {
     "columns": [
       {
@@ -189,6 +189,17 @@
             "name": "history_exhausted"
           }
         }
+      },
+      {
+        "name": "log_collection_enabled!: bool",
+        "ordinal": 17,
+        "type_info": "Integer",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "log_collection_enabled"
+          }
+        }
       }
     ],
     "parameters": {
@@ -211,8 +222,9 @@
       true,
       true,
       true,
+      false,
       false
     ]
   },
-  "hash": "68d89007cfdc57cc38ea77d1edcb3d553be229bd9d1b1860a255d62e5f2f43a3"
+  "hash": "c7ca68357643a8f166e2c28913078e205c1199dab6fb398c91d49b92760c01ff"
 }

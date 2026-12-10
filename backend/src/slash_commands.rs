@@ -32,6 +32,8 @@ const CMD_REVOKEUNLOCK: &str = "revokeunlock";
 const CMD_CRASHES: &str = "crashes";
 const CMD_DISABLEAI: &str = "disableai";
 const CMD_ENABLEAI: &str = "enableai";
+const CMD_ENABLELOGS: &str = "enablelogs";
+const CMD_DISABLELOGS: &str = "disablelogs";
 const CMD_TRANSLATE: &str = "translate";
 
 const DAY_MS: i64 = 24 * 60 * 60 * 1000;
@@ -174,6 +176,28 @@ pub fn guild_command_definitions(include_translate: bool) -> Vec<Value> {
                 "required": false
             }]
         }),
+        json!({
+            "name": CMD_ENABLELOGS,
+            "type": 1,
+            "description": "Start automated log uploads from a user's app",
+            "options": [{
+                "type": 3,
+                "name": "user_id",
+                "description": "Install ID; defaults to the current support thread's user",
+                "required": false
+            }]
+        }),
+        json!({
+            "name": CMD_DISABLELOGS,
+            "type": 1,
+            "description": "Stop automated log uploads from a user's app",
+            "options": [{
+                "type": 3,
+                "name": "user_id",
+                "description": "Install ID; defaults to the current support thread's user",
+                "required": false
+            }]
+        }),
     ];
 
     if include_translate {
@@ -239,6 +263,8 @@ pub async fn handle_interaction(
             | CMD_CRASHES
             | CMD_DISABLEAI
             | CMD_ENABLEAI
+            | CMD_ENABLELOGS
+            | CMD_DISABLELOGS
     ) {
         return false;
     }
@@ -283,6 +309,8 @@ pub async fn handle_interaction(
         CMD_CRASHES => handle_crashes(&ctx, &command).await,
         CMD_DISABLEAI => handle_set_ai(&ctx, &command, pending_messages, true).await,
         CMD_ENABLEAI => handle_set_ai(&ctx, &command, pending_messages, false).await,
+        CMD_ENABLELOGS => handle_set_log_collection(&ctx, &command, invoker_id, true).await,
+        CMD_DISABLELOGS => handle_set_log_collection(&ctx, &command, invoker_id, false).await,
         _ => unreachable!(),
     };
 
@@ -595,6 +623,66 @@ async fn handle_set_ai(
     }
 }
 
+async fn handle_set_log_collection(
+    ctx: &AppContext,
+    command: &CommandInteraction,
+    invoker_id: i64,
+    enabled: bool,
+) -> Result<String, anyhow::Error> {
+    let channel_id = u64::from(command.channel_id) as i64;
+    let user_id_opt = option_str(command, "user_id");
+    let Some(user) = resolve_target_user(ctx.db_client(), channel_id, user_id_opt).await? else {
+        return Ok(
+            "No user found. Pass `user_id` or run this inside a Roam support thread.".to_string(),
+        );
+    };
+
+    let updated = ctx
+        .set_user_log_collection_enabled(&user.device_id, enabled)
+        .await
+        .map_err(|err| anyhow::anyhow!("{err}"))?;
+    tracing::info!(
+        device_id = %updated.device_id,
+        enabled,
+        invoker_id,
+        "Changed automated log collection"
+    );
+
+    let nudged = ctx.nudge_user_refresh(&updated).await;
+
+    Ok(format_log_collection_reply(
+        &updated.device_id,
+        enabled,
+        nudged,
+        ctx.automated_log_retention_days(),
+    ))
+}
+
+pub fn format_log_collection_reply(
+    device_id: &str,
+    enabled: bool,
+    nudged: bool,
+    retention_days: u64,
+) -> String {
+    let pickup = if nudged {
+        "A refresh push was sent, so the app should pick this up within a minute"
+    } else {
+        "No push token is on file, so the app picks this up the next time it checks for messages"
+    };
+    if enabled {
+        format!(
+            "Automated log collection is now **on** for `{device_id}`. {pickup}, then uploads \
+             new log lines every 15 minutes while it runs. Lines are kept for {retention_days} \
+             days. Use `/disablelogs` to stop."
+        )
+    } else {
+        format!(
+            "Automated log collection is now **off** for `{device_id}`. {pickup}. Lines already \
+             uploaded are deleted after {retention_days} days."
+        )
+    }
+}
+
 async fn count_crashing_devices_since(
     db: &DatabaseClient,
     since_ms: i64,
@@ -724,6 +812,15 @@ pub fn format_userinfo(
         "no".to_string()
     };
     let _ = writeln!(out, "- **Developer unlocked**: {unlock_str}");
+    let _ = writeln!(
+        out,
+        "- **Log collection**: {}",
+        if user.log_collection_enabled {
+            "on"
+        } else {
+            "off"
+        }
+    );
     let _ = writeln!(
         out,
         "- **Messages (cached)**: {message_count} | **Crashes (30d)**: {crash_count_30d}"
@@ -1118,10 +1215,12 @@ mod tests {
                 "crashes",
                 "disableai",
                 "enableai",
+                "enablelogs",
+                "disablelogs",
                 "translate",
             ]
         );
-        assert_eq!(without_translate.len(), 8);
+        assert_eq!(without_translate.len(), 10);
         assert!(!without_translate.iter().any(|c| c["name"] == "translate"));
 
         for cmd in &with_translate {
@@ -1173,6 +1272,7 @@ mod tests {
             unlocked_by: Some("discord:42".to_string()),
             messages_synced_at_ms: None,
             history_exhausted: false,
+            log_collection_enabled: true,
         };
         let history = vec![UserVersionHistoryEntry {
             id: 1,
@@ -1192,6 +1292,16 @@ mod tests {
         assert!(userinfo.contains("present"));
         assert!(userinfo.contains("Messages (cached)**: 14"));
         assert!(userinfo.contains("Crashes (30d)**: 2"));
+        assert!(userinfo.contains("Log collection**: on"));
+
+        for (enabled, nudged) in [(true, true), (false, false)] {
+            let reply = format_log_collection_reply("install-abc-123", enabled, nudged, 7);
+            assert!(reply.chars().count() <= DISCORD_REPLY_MAX_CHARS);
+            assert!(!reply.contains('\u{2014}'));
+            assert!(reply.contains("install-abc-123"));
+            assert!(reply.contains("7 days"));
+            assert!(reply.contains(if enabled { "**on**" } else { "**off**" }));
+        }
 
         let versions_rows: Vec<VersionBreakdownRow> = (0..30)
             .map(|i| VersionBreakdownRow {

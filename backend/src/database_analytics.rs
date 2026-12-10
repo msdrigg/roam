@@ -19,7 +19,8 @@ macro_rules! user_select_cols {
         "device_id, thread_id, apns_token, device_info_json AS device_info, \
          ai_disabled, first_seen_at_ms, last_seen_at_ms, release_version, \
          build_version, os_platform, os_version, user_locale, developer_unlocked, \
-         unlocked_at_ms, unlocked_by, messages_synced_at_ms, history_exhausted"
+         unlocked_at_ms, unlocked_by, messages_synced_at_ms, history_exhausted, \
+         log_collection_enabled"
     };
 }
 
@@ -210,6 +211,7 @@ pub struct NewDiagnosticLog {
     pub message: String,
     pub release_version: Option<String>,
     pub os_version: Option<String>,
+    pub automated: bool,
 }
 
 #[derive(Debug, Clone, Serialize, FromRow)]
@@ -225,6 +227,7 @@ pub struct DiagnosticLog {
     pub message: String,
     pub release_version: Option<String>,
     pub os_version: Option<String>,
+    pub automated: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -238,6 +241,7 @@ pub struct DiagnosticLogFilter {
     pub release_version: Option<String>,
     pub since_ms: Option<i64>,
     pub until_ms: Option<i64>,
+    pub automated: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
@@ -770,6 +774,22 @@ impl DatabaseClient {
         .fetch_optional(&self.writer_pool)
         .await
         .context("Error updating user ai_disabled flag")
+    }
+
+    pub async fn set_user_log_collection_enabled(
+        &self,
+        device_id: &str,
+        enabled: bool,
+    ) -> Result<Option<User>, anyhow::Error> {
+        sqlx::query_as(concat!(
+            "UPDATE users SET log_collection_enabled = ? WHERE device_id = ? RETURNING ",
+            user_select_cols!()
+        ))
+        .bind(enabled)
+        .bind(device_id)
+        .fetch_optional(&self.writer_pool)
+        .await
+        .context("Error updating user log_collection_enabled flag")
     }
 
     pub async fn set_user_developer_unlocked(
@@ -1494,9 +1514,10 @@ impl DatabaseClient {
                 r#"
                 INSERT INTO diagnostic_logs (
                     upload_id, device_id, logged_at, logged_at_ms,
-                    level, category, source, message, release_version, os_version
+                    level, category, source, message, release_version, os_version,
+                    automated
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 "#,
             )
             .bind(&log.upload_id)
@@ -1509,6 +1530,7 @@ impl DatabaseClient {
             .bind(&log.message)
             .bind(&log.release_version)
             .bind(&log.os_version)
+            .bind(log.automated)
             .execute(&mut *tx)
             .await
             .context("Error inserting diagnostic log")?
@@ -1587,7 +1609,8 @@ impl DatabaseClient {
             QueryBuilder::<Sqlite>::new(
                 r#"
                 SELECT l.id, l.upload_id, l.device_id, l.logged_at, l.logged_at_ms,
-                       l.level, l.category, l.source, l.message, l.release_version, l.os_version
+                       l.level, l.category, l.source, l.message, l.release_version, l.os_version,
+                       l.automated
                 FROM diagnostic_logs l
                 JOIN diagnostic_logs_fts fts ON fts.rowid = l.id
                 WHERE diagnostic_logs_fts MATCH "#,
@@ -1596,7 +1619,8 @@ impl DatabaseClient {
             QueryBuilder::<Sqlite>::new(
                 r#"
                 SELECT l.id, l.upload_id, l.device_id, l.logged_at, l.logged_at_ms,
-                       l.level, l.category, l.source, l.message, l.release_version, l.os_version
+                       l.level, l.category, l.source, l.message, l.release_version, l.os_version,
+                       l.automated
                 FROM diagnostic_logs l
                 WHERE 1=1"#,
             )
@@ -1629,6 +1653,9 @@ impl DatabaseClient {
         if let Some(until_ms) = filter.until_ms {
             qb.push(" AND l.logged_at_ms <= ").push_bind(until_ms);
         }
+        if let Some(automated) = filter.automated {
+            qb.push(" AND l.automated = ").push_bind(automated);
+        }
         if let Some(before) = before_id {
             qb.push(" AND l.id < ").push_bind(before);
         }
@@ -1646,16 +1673,31 @@ impl DatabaseClient {
         let result = sqlx::query(
             r#"
             DELETE FROM diagnostic_logs
-            WHERE (logged_at_ms IS NOT NULL AND logged_at_ms < ?1)
-               OR (logged_at_ms IS NULL AND upload_id IN (
-                   SELECT id FROM diagnostic_uploads WHERE received_at_ms < ?1
-               ))
+            WHERE automated = 0
+              AND ((logged_at_ms IS NOT NULL AND logged_at_ms < ?1)
+                OR (logged_at_ms IS NULL AND upload_id IN (
+                    SELECT id FROM diagnostic_uploads WHERE received_at_ms < ?1
+                )))
             "#,
         )
         .bind(cutoff_ms)
         .execute(&self.writer_pool)
         .await
         .context("Error reaping old diagnostic logs")?;
+        Ok(result.rows_affected())
+    }
+
+    pub async fn reap_old_automated_logs(&self, cutoff_ms: i64) -> Result<u64, anyhow::Error> {
+        let result = sqlx::query(
+            r#"
+            DELETE FROM diagnostic_logs
+            WHERE automated = 1 AND (logged_at_ms IS NULL OR logged_at_ms < ?)
+            "#,
+        )
+        .bind(cutoff_ms)
+        .execute(&self.writer_pool)
+        .await
+        .context("Error reaping old automated logs")?;
         Ok(result.rows_affected())
     }
 
@@ -2700,6 +2742,7 @@ mod tests {
                 message: "WebSocket handshake failed with roku-tv:8060 timeout".to_string(),
                 release_version: Some("2.0.0".to_string()),
                 os_version: Some("18.2".to_string()),
+                automated: false,
             },
             NewDiagnosticLog {
                 upload_id: "upl-1".to_string(),
@@ -2712,6 +2755,7 @@ mod tests {
                 message: "Discovered Living Room TV via SSDP".to_string(),
                 release_version: Some("2.0.0".to_string()),
                 os_version: Some("18.2".to_string()),
+                automated: false,
             },
             NewDiagnosticLog {
                 upload_id: "upl-1".to_string(),
@@ -2724,6 +2768,7 @@ mod tests {
                 message: "WebSocket connection reset by peer".to_string(),
                 release_version: Some("2.0.0".to_string()),
                 os_version: Some("18.2".to_string()),
+                automated: false,
             },
         ];
         assert_eq!(db.insert_diagnostic_logs(&logs).await.unwrap(), 3);
@@ -2792,6 +2837,85 @@ mod tests {
             .await
             .unwrap();
         assert!(after_reap.is_empty());
+    }
+
+    #[tokio::test]
+    async fn log_collection_flag_and_automated_log_retention() {
+        let (db, _dir) = test_client().await;
+        let now = day_ms(2026, 12, 8, 12);
+
+        let user = db
+            .ensure_user_row("dev-logs", &UserUpdate::default(), now)
+            .await
+            .expect("ensure user");
+        assert!(!user.log_collection_enabled);
+
+        let on = db
+            .set_user_log_collection_enabled("dev-logs", true)
+            .await
+            .unwrap()
+            .expect("user exists");
+        assert!(on.log_collection_enabled);
+        let fetched = db
+            .get_user_with_id(&"dev-logs".to_string())
+            .await
+            .unwrap()
+            .expect("user exists");
+        assert!(fetched.log_collection_enabled);
+        assert!(
+            db.set_user_log_collection_enabled("missing", true)
+                .await
+                .unwrap()
+                .is_none()
+        );
+
+        let log = |upload_id: &str, logged_at_ms: i64, automated: bool| NewDiagnosticLog {
+            upload_id: upload_id.to_string(),
+            device_id: "dev-logs".to_string(),
+            logged_at: None,
+            logged_at_ms: Some(logged_at_ms),
+            level: Some("Notice".to_string()),
+            category: Some("Backend".to_string()),
+            source: Some("file-log".to_string()),
+            message: format!("line from {upload_id}"),
+            release_version: None,
+            os_version: None,
+            automated,
+        };
+        let ten_days_ago = now - 10 * 24 * 60 * 60 * 1000;
+        db.insert_diagnostic_logs(&[
+            log("manual-old", ten_days_ago, false),
+            log("auto-old", ten_days_ago, true),
+            log("auto-new", now, true),
+        ])
+        .await
+        .unwrap();
+
+        let cutoff = now - 7 * 24 * 60 * 60 * 1000;
+        assert_eq!(db.reap_old_automated_logs(cutoff).await.unwrap(), 1);
+        // The manual-diagnostics reaper leaves automated rows alone.
+        assert_eq!(db.reap_old_diagnostic_logs(now + 1).await.unwrap(), 1);
+
+        let remaining = db
+            .search_diagnostic_logs(&DiagnosticLogFilter::default(), None, 50)
+            .await
+            .unwrap();
+        assert_eq!(remaining.len(), 1);
+        assert_eq!(remaining[0].upload_id, "auto-new");
+        assert!(remaining[0].automated);
+
+        let manual_only = db
+            .search_diagnostic_logs(
+                &DiagnosticLogFilter {
+                    automated: Some(false),
+                    ..Default::default()
+                },
+                None,
+                50,
+            )
+            .await
+            .unwrap();
+        assert!(manual_only.is_empty());
     }
 
     #[tokio::test]

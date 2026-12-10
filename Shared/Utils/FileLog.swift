@@ -375,6 +375,33 @@ public enum FileLog {
         return Array(decodeEntries(data).suffix(limit))
     }
 
+    /// Entries from every run file stamped after `cursor`, oldest first, capped
+    /// at the `limit` oldest. Files untouched since the cursor are not read.
+    ///
+    /// Another process's lines still sitting in its unflushed buffer are
+    /// stamped before they reach disk, so a cursor that has moved past them
+    /// skips them.
+    public static func collect(after cursor: TimeInterval, limit: Int) -> [FileLogEntry] {
+        flushNow()
+        guard let directory = directoryURL() else { return [] }
+        let cursorDate = Date(timeIntervalSince1970: cursor)
+        let files =
+            (try? FileManager.default.contentsOfDirectory(
+                at: directory, includingPropertiesForKeys: [.contentModificationDateKey]))
+            ?? []
+
+        var collected: [FileLogEntry] = []
+        for file in files where file.pathExtension == "jsonl" {
+            let modified = try? file.resourceValues(forKeys: [.contentModificationDateKey])
+                .contentModificationDate
+            if let modified, modified < cursorDate { continue }
+            guard let data = try? Data(contentsOf: file) else { continue }
+            collected.append(contentsOf: decodeEntries(data).filter { $0.t > cursor })
+        }
+        collected.sort { $0.t < $1.t }
+        return Array(collected.prefix(limit))
+    }
+
     private static func decodeEntries(_ data: Data) -> [FileLogEntry] {
         let decoder = JSONDecoder()
         return data.split(separator: 0x0A, omittingEmptySubsequences: true).compactMap { line in

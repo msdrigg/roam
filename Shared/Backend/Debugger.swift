@@ -412,3 +412,80 @@ func currentRunLogEntries() -> (entries: [LogEntry], notes: [String]) {
     }
     return (entries, notes)
 }
+
+#if !WIDGET
+/// Uploads new `FileLog` lines every 15 minutes while a developer has turned
+/// log collection on for this install. Off unless the backend says otherwise.
+actor AutomatedLogUploader {
+    static let shared = AutomatedLogUploader()
+
+    private static let interval: Duration = .seconds(15 * 60)
+    /// How far back the first upload after enabling reaches.
+    private static let initialLookback: TimeInterval = 24 * 60 * 60
+    /// Matches the backend's per-request ceiling on stored lines.
+    private static let batchLimit = 5_000
+    private static let maxBatchesPerPass = 4
+
+    private var loop: Task<Void, Never>?
+
+    /// Applies the flag from a `/updates` or `/v3/messages` response.
+    func apply(enabled: Bool) {
+        let defaults = UserDefaults.standard
+        let wasEnabled = defaults.bool(forKey: UserDefaultKeys.automatedLogCollectionEnabled)
+        if enabled != wasEnabled {
+            Log.backend.notice("Automated log collection \(enabled ? "enabled" : "disabled", privacy: .public)")
+            defaults.set(enabled, forKey: UserDefaultKeys.automatedLogCollectionEnabled)
+        }
+        if enabled {
+            startIfNeeded()
+        } else {
+            loop?.cancel()
+            loop = nil
+            defaults.removeObject(forKey: UserDefaultKeys.automatedLogUploadCursor)
+        }
+    }
+
+    /// Restarts the timer at launch when the last word from the backend was on.
+    func resumeIfEnabled() {
+        if UserDefaults.standard.bool(forKey: UserDefaultKeys.automatedLogCollectionEnabled) {
+            startIfNeeded()
+        }
+    }
+
+    private func startIfNeeded() {
+        guard loop == nil else { return }
+        loop = Task(priority: .utility) {
+            while !Task.isCancelled {
+                await self.uploadPending()
+                try? await Task.sleep(for: Self.interval)
+            }
+        }
+    }
+
+    private func uploadPending() async {
+        let defaults = UserDefaults.standard
+        for _ in 0..<Self.maxBatchesPerPass {
+            guard defaults.bool(forKey: UserDefaultKeys.automatedLogCollectionEnabled) else { return }
+            let cursor =
+                defaults.object(forKey: UserDefaultKeys.automatedLogUploadCursor) as? Double
+                ?? Date.now.timeIntervalSince1970 - Self.initialLookback
+            let entries = FileLog.collect(after: cursor, limit: Self.batchLimit)
+            guard let newest = entries.last else { return }
+
+            do {
+                let stillEnabled = try await uploadAutomatedLogs(
+                    entries.map { LogEntry(fileEntry: $0, source: "file-log") })
+                defaults.set(newest.t, forKey: UserDefaultKeys.automatedLogUploadCursor)
+                if !stillEnabled {
+                    apply(enabled: false)
+                    return
+                }
+            } catch {
+                Log.backend.warning("Automated log upload failed: \(error, privacy: .public)")
+                return
+            }
+            if entries.count < Self.batchLimit { return }
+        }
+    }
+}
+#endif

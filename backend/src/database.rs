@@ -84,7 +84,8 @@ impl DatabaseClient {
                 unlocked_at_ms,
                 unlocked_by,
                 messages_synced_at_ms,
-                history_exhausted as "history_exhausted!: bool"
+                history_exhausted as "history_exhausted!: bool",
+                log_collection_enabled as "log_collection_enabled!: bool"
             FROM users WHERE device_id = ?
             "#,
             device_id
@@ -119,7 +120,8 @@ impl DatabaseClient {
                 unlocked_at_ms,
                 unlocked_by,
                 messages_synced_at_ms,
-                history_exhausted as "history_exhausted!: bool"
+                history_exhausted as "history_exhausted!: bool",
+                log_collection_enabled as "log_collection_enabled!: bool"
             FROM users WHERE thread_id = ?
             "#,
             thread_id
@@ -207,7 +209,8 @@ impl DatabaseClient {
                 unlocked_at_ms,
                 unlocked_by,
                 messages_synced_at_ms,
-                history_exhausted as "history_exhausted!: bool"
+                history_exhausted as "history_exhausted!: bool",
+                log_collection_enabled as "log_collection_enabled!: bool"
             "#,
             user.thread_id,
             user.apns_token,
@@ -340,7 +343,8 @@ impl DatabaseClient {
                 unlocked_at_ms,
                 unlocked_by,
                 messages_synced_at_ms,
-                history_exhausted as "history_exhausted!: bool"
+                history_exhausted as "history_exhausted!: bool",
+                log_collection_enabled as "log_collection_enabled!: bool"
             "#,
             user.device_id,
             user.thread_id,
@@ -1370,6 +1374,7 @@ pub struct User {
     pub messages_synced_at_ms: Option<i64>,
     #[serde(skip_serializing)]
     pub history_exhausted: bool,
+    pub log_collection_enabled: bool,
 }
 
 #[derive(Default)]
