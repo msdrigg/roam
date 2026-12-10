@@ -16,7 +16,7 @@ import os
 /// tvOS-shaped tile, or a drawn tile.
 enum AppleTVAppIcons {
     /// Icons stored before this date came from an older lookup and are fetched again.
-    static let currentSince = Date(timeIntervalSince1970: 1_796_774_400)
+    static let currentSince = Date(timeIntervalSince1970: 1_796_876_634)
 
     static let tileSize = CGSize(width: 400, height: 240)
 
