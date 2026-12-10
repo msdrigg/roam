@@ -120,7 +120,7 @@ struct AppleTVPairingSheet: View {
     @State private var automaticRetries = 0
     @FocusState private var codeFocused: Bool
 
-    private static let beginTimeout: TimeInterval = 20
+    private static let beginTimeout: TimeInterval = 45
     private static let finishTimeout: TimeInterval = 30
     private static let maxAutomaticRetries = 4
     private static let maxAutomaticWait = 90
@@ -224,7 +224,7 @@ struct AppleTVPairingSheet: View {
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
             }
-        } else if let message {
+        } else if let message, phase == .enterCode || phase == .failed {
             Text(message)
                 .font(.footnote)
                 .foregroundStyle(phase == .failed ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
@@ -286,7 +286,7 @@ struct AppleTVPairingSheet: View {
             } catch {
                 guard !Task.isCancelled else { return }
                 if !retryAfterWaiting(error) {
-                    fail(error)
+                    fail(error, stage: .start)
                 }
             }
         }
@@ -326,6 +326,7 @@ struct AppleTVPairingSheet: View {
                 }
                 try await AppleTVDevices.savePaired(service, credentials: credentials)
                 guard !Task.isCancelled else { return }
+                message = nil
                 withAnimation { phase = .paired }
                 try? await Task.sleep(for: .milliseconds(800))
                 onFinish(true)
@@ -341,15 +342,20 @@ struct AppleTVPairingSheet: View {
             } catch {
                 guard !Task.isCancelled else { return }
                 if !retryAfterWaiting(error) {
-                    fail(error)
+                    fail(error, stage: .code)
                 }
             }
         }
     }
 
-    private func fail(_ error: any Error) {
-        Log.connection.error("Apple TV pairing failed: \(error, privacy: .public)")
-        message = Self.describe(error)
+    private enum Stage: String {
+        case start, code
+    }
+
+    private func fail(_ error: any Error, stage: Stage) {
+        Log.connection.error(
+            "Apple TV pairing failed at \(stage.rawValue, privacy: .public): \(error, privacy: .public)")
+        message = Self.describe(error, stage: stage)
         withAnimation { phase = .failed }
     }
 
@@ -361,12 +367,18 @@ struct AppleTVPairingSheet: View {
         }
     }
 
-    private static func describe(_ error: any Error) -> String {
-        switch error {
-        case is TimeoutError, AppleTVError.timeout:
+    private static func describe(_ error: any Error, stage: Stage) -> String {
+        let timedOut = error is TimeoutError || (error as? AppleTVError) == .timeout
+        return switch error {
+        case _ where timedOut && stage == .start:
             String(
-                localized: "Your Apple TV didn't respond. Make sure it's on and connected to the same Wi-Fi network.",
-                comment: "Apple TV pairing error when the TV does not answer in time"
+                localized: "Your Apple TV took too long to show a code. Make sure it's on, then try again.",
+                comment: "Apple TV pairing error when the TV does not show a pairing code in time"
+            )
+        case _ where timedOut:
+            String(
+                localized: "Your Apple TV didn't confirm the code in time. Try again with the new code it shows.",
+                comment: "Apple TV pairing error when the TV does not answer after the code is entered"
             )
         case AppleTVError.backOff, AppleTVError.busy:
             String(

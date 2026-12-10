@@ -81,6 +81,9 @@ final class CompanionConnection: Sendable {
         var buffer = Data()
         var ready: CheckedContinuation<Void, Error>?
         var auth: CheckedContinuation<OPACKValue, Error>?
+        // Identifies the exchange `auth` belongs to, so an earlier exchange's
+        // timer cannot fail a later one on the same connection.
+        var authExchange = 0
         var pending: [Int64: CheckedContinuation<OPACKValue, Error>] = [:]
         var xid = Int64.random(in: 0..<0x10000)
         var closed = false
@@ -184,12 +187,13 @@ final class CompanionConnection: Sendable {
         let pairs = (fields.pairs ?? []) + [OPACKPair("_x", .int(nextXID()))]
         let message = OPACKValue.dictionary(pairs)
         return try await withCheckedThrowingContinuation { cont in
-            let registered: Bool = state.withLock { s in
-                guard !s.closed else { return false }
+            let exchange: Int? = state.withLock { s in
+                guard !s.closed else { return nil }
                 s.auth = cont
-                return true
+                s.authExchange += 1
+                return s.authExchange
             }
-            guard registered else {
+            guard let exchange else {
                 cont.resume(throwing: AppleTVError.connectionFailed("Not connected"))
                 return
             }
@@ -207,6 +211,7 @@ final class CompanionConnection: Sendable {
             queue.asyncAfter(deadline: .now() + timeout) { [weak self] in
                 guard let self else { return }
                 let c = self.state.withLock { s -> CheckedContinuation<OPACKValue, Error>? in
+                    guard s.authExchange == exchange else { return nil }
                     defer { s.auth = nil }
                     return s.auth
                 }

@@ -25,7 +25,9 @@ actor PairingSession {
             let (connection, _) = try await openConnection(to: service)
             self.connection = connection
             var setup = PairSetup(clientName: clientName)
-            let m2 = try await connection.exchangeAuth(.pairSetupStart, ["_pd": .data(PairSetup.m1()), "_pwTy": 1])
+            // A sleeping TV turns its display on before it answers with M2.
+            let m2 = try await connection.exchangeAuth(
+                .pairSetupStart, ["_pd": .data(PairSetup.m1()), "_pwTy": 1], timeout: 30)
             try setup.handleM2(try Self.pairingData(m2))
             self.setup = setup
         } catch {
