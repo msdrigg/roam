@@ -805,6 +805,9 @@ private extension RoamDatabase {
         migrator.registerMigration("v6") { db in
             try db.execute(sql: "ALTER TABLE devices ADD COLUMN seen_networks TEXT")
         }
+        migrator.registerMigration("v7") { db in
+            try db.execute(sql: "ALTER TABLE devices ADD COLUMN kind TEXT NOT NULL DEFAULT 'roku'")
+        }
         return migrator
     }
 
@@ -819,9 +822,9 @@ private extension RoamDatabase {
                     is_tv, is_stick, is_powered_by_tv, ui_resolution, software_version,
                     build_number, supports_audio_settings, supports_private_listening,
                     supports_find_remote, supports_suspend, supports_airplay, supports_ethernet,
-                    supports_wake_on_wlan, headphones_connected, country, time_zone, seen_networks
+                    supports_wake_on_wlan, headphones_connected, country, time_zone, seen_networks, kind
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-                          ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                          ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(udn) DO UPDATE SET
                     name = excluded.name,
                     location = excluded.location,
@@ -860,7 +863,8 @@ private extension RoamDatabase {
                     headphones_connected = excluded.headphones_connected,
                     country = excluded.country,
                     time_zone = excluded.time_zone,
-                    seen_networks = excluded.seen_networks
+                    seen_networks = excluded.seen_networks,
+                    kind = excluded.kind
                 """,
             arguments: [
                 device.udn,
@@ -902,6 +906,7 @@ private extension RoamDatabase {
                 device.country,
                 device.timeZone,
                 encodeSeenNetworks(device.seenNetworks),
+                device.kind.rawValue,
             ])
     }
 
@@ -934,10 +939,12 @@ private extension RoamDatabase {
 
     static func decodeDevice(_ row: Row) -> Device {
         let rtcpPortInt: Int? = row["rtcp_port"]
+        let kind: String? = row["kind"]
         var device = Device(
             name: row["name"],
             location: row["location"],
             udn: row["udn"],
+            kind: kind.flatMap(DeviceKind.init(rawValue:)) ?? .roku,
             serial: row["serial"],
             lastSentToWatch: row["last_sent_to_watch"],
             lastSelectedAt: row["last_selected_at"],

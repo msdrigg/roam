@@ -7,6 +7,17 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		AAE7700000000000000000B1 /* AppleTVCredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAE7700000000000000000A1 /* AppleTVCredentialStore.swift */; };
+		AAE7700000000000000001B1 /* AppleTVButtonMapping.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAE7700000000000000001A1 /* AppleTVButtonMapping.swift */; };
+		AAE7700000000000000002B1 /* AppleTVSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAE7700000000000000002A1 /* AppleTVSession.swift */; };
+		AAE7700000000000000003B1 /* AppleTVDevices.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAE7700000000000000003A1 /* AppleTVDevices.swift */; };
+		AAE7700000000000000004B1 /* AppleTVAppIcons.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAE7700000000000000004A1 /* AppleTVAppIcons.swift */; };
+		AAE7700000000000000005B1 /* AppleTVCandidates.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAE7700000000000000005A1 /* AppleTVCandidates.swift */; };
+		AAE7700000000000000006B1 /* DeviceRemote.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAE7700000000000000006A1 /* DeviceRemote.swift */; };
+		AAE7700000000000000007B1 /* AppleTVPairingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAE7700000000000000007A1 /* AppleTVPairingView.swift */; };
+		AAE7700000000000000020B1 /* CLIAppleTV.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAE7700000000000000020A1 /* CLIAppleTV.swift */; };
+		AAE7700000000000000030B1 /* AppleTVTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAE7700000000000000030A1 /* AppleTVTests.swift */; };
+		AAE7700000000000000040C1 /* RoamAppleTV in Frameworks */ = {isa = PBXBuildFile; productRef = AAE7700000000000000041C1 /* RoamAppleTV */; };
 		AAD7C0E000000000000000B1 /* TouchPadUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAD7C0E000000000000000A1 /* TouchPadUITests.swift */; };
 		AAD7C00000000000000000B1 /* TouchPadEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAD7C00000000000000000A1 /* TouchPadEngine.swift */; };
 		AAD7C00100000000000000B1 /* TouchPadLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAD7C00100000000000000A1 /* TouchPadLayout.swift */; };
@@ -521,6 +532,16 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		AAE7700000000000000000A1 /* AppleTVCredentialStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleTVCredentialStore.swift; sourceTree = "<group>"; };
+		AAE7700000000000000001A1 /* AppleTVButtonMapping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleTVButtonMapping.swift; sourceTree = "<group>"; };
+		AAE7700000000000000002A1 /* AppleTVSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleTVSession.swift; sourceTree = "<group>"; };
+		AAE7700000000000000003A1 /* AppleTVDevices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleTVDevices.swift; sourceTree = "<group>"; };
+		AAE7700000000000000004A1 /* AppleTVAppIcons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleTVAppIcons.swift; sourceTree = "<group>"; };
+		AAE7700000000000000005A1 /* AppleTVCandidates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleTVCandidates.swift; sourceTree = "<group>"; };
+		AAE7700000000000000006A1 /* DeviceRemote.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceRemote.swift; sourceTree = "<group>"; };
+		AAE7700000000000000007A1 /* AppleTVPairingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleTVPairingView.swift; sourceTree = "<group>"; };
+		AAE7700000000000000020A1 /* CLIAppleTV.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CLIAppleTV.swift; sourceTree = "<group>"; };
+		AAE7700000000000000030A1 /* AppleTVTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleTVTests.swift; sourceTree = "<group>"; };
 		AAD7C0E000000000000000A1 /* TouchPadUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchPadUITests.swift; sourceTree = "<group>"; };
 		AAD7C00000000000000000A1 /* TouchPadEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchPadEngine.swift; sourceTree = "<group>"; };
 		AAD7C00100000000000000A1 /* TouchPadLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TouchPadLayout.swift; sourceTree = "<group>"; };
@@ -796,6 +817,7 @@
 				AFD100322F00000100000001 /* GRDB in Frameworks */,
 				AFECDE1D2AE18511003F6676 /* Opus in Frameworks */,
 				AFD600042F00000100000001 /* RokuSAS in Frameworks */,
+				AAE7700000000000000040C1 /* RoamAppleTV in Frameworks */,
 			);
 		};
 		AFEDCDF12CD1331E0001D959 /* Frameworks */ = {
@@ -806,6 +828,21 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		AAE7700000000000000043C1 /* AppleTV */ = {
+			isa = PBXGroup;
+			children = (
+				AAE7700000000000000000A1 /* AppleTVCredentialStore.swift */,
+				AAE7700000000000000001A1 /* AppleTVButtonMapping.swift */,
+				AAE7700000000000000002A1 /* AppleTVSession.swift */,
+				AAE7700000000000000003A1 /* AppleTVDevices.swift */,
+				AAE7700000000000000004A1 /* AppleTVAppIcons.swift */,
+				AAE7700000000000000005A1 /* AppleTVCandidates.swift */,
+				AAE7700000000000000006A1 /* DeviceRemote.swift */,
+				AAE7700000000000000007A1 /* AppleTVPairingView.swift */,
+			);
+			path = AppleTV;
+			sourceTree = "<group>";
+		};
 		AAD7C0FF00000000000000C1 /* TouchPad */ = {
 			isa = PBXGroup;
 			children = (
@@ -826,6 +863,7 @@
 				00AFC11C0000000000000007 /* CLICommands.swift */,
 				00AFC11C0000000000000009 /* CLIOutput.swift */,
 				00AFC11C00000000000000D1 /* CLIStreams.swift */,
+				AAE7700000000000000020A1 /* CLIAppleTV.swift */,
 			);
 			path = CLI;
 			sourceTree = "<group>";
@@ -891,6 +929,7 @@
 				AF6D56122DCE50DD00B00780 /* LinkedListTests.swift */,
 				AF6D56A02DCE50DD00B00781 /* ProcessConcurrentlyTests.swift */,
 				AFD100402F00000100000001 /* RoamDatabaseTests.swift */,
+				AAE7700000000000000030A1 /* AppleTVTests.swift */,
 				AFF2F1AA3A09906B54A4FC33 /* TimedMuteControllerTests.swift */,
 				AAD7C00500000000000000A1 /* TouchPadEngineTests.swift */,
 				FB5F8EF10ACC86177C726222 /* ECPAuthKeyTests.swift */,
@@ -1220,6 +1259,7 @@
 				AF95B74D2ADF43A4005FC338 /* AudioPlayer */,
 				A0C1CE0000000000000000A0 /* Voice */,
 				00AFC11C0000000000000064 /* CLI */,
+				AAE7700000000000000043C1 /* AppleTV */,
 			);
 			path = Roam;
 			sourceTree = "<group>";
@@ -1408,6 +1448,7 @@
 				AFD100312F00000100000001 /* GRDB */,
 				AFECDE1C2AE18511003F6676 /* Opus */,
 				AFD600022F00000100000001 /* RokuSAS */,
+				AAE7700000000000000041C1 /* RoamAppleTV */,
 			);
 			productName = BetterRemote;
 			productReference = AFC24EFB2AD0E5A1002AB66C /* Roam.app */;
@@ -1489,6 +1530,7 @@
 				AFECDE1B2AE18511003F6676 /* XCRemoteSwiftPackageReference "swift-opus" */,
 				AF0042812AEAA3ED0051BB1E /* XCRemoteSwiftPackageReference "libwebp-Xcode" */,
 				AFD300102F00000100000001 /* XCLocalSwiftPackageReference "LocalPackages/RoamGRDB" */,
+				AAE7700000000000000042C1 /* XCLocalSwiftPackageReference "LocalPackages/RoamAppleTV" */,
 				AFD600012F00000100000001 /* XCRemoteSwiftPackageReference "swift-roku-sas" */,
 			);
 			preferredProjectObjectVersion = 90;
@@ -1826,6 +1868,15 @@
 		AFC24EF72AD0E5A1002AB66C /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			files = (
+				AAE7700000000000000000B1 /* AppleTVCredentialStore.swift in Sources */,
+				AAE7700000000000000001B1 /* AppleTVButtonMapping.swift in Sources */,
+				AAE7700000000000000002B1 /* AppleTVSession.swift in Sources */,
+				AAE7700000000000000003B1 /* AppleTVDevices.swift in Sources */,
+				AAE7700000000000000004B1 /* AppleTVAppIcons.swift in Sources */,
+				AAE7700000000000000005B1 /* AppleTVCandidates.swift in Sources */,
+				AAE7700000000000000006B1 /* DeviceRemote.swift in Sources */,
+				AAE7700000000000000007B1 /* AppleTVPairingView.swift in Sources */,
+				AAE7700000000000000020B1 /* CLIAppleTV.swift in Sources */,
 				00AFC11C0000000000000002 /* RoamMain.swift in Sources */,
 				00AFC11C0000000000000004 /* RoamCLI.swift in Sources */,
 				00AFC11C0000000000000006 /* CLIRemote.swift in Sources */,
@@ -1996,6 +2047,7 @@
 		AFEDCDF02CD1331E0001D959 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			files = (
+				AAE7700000000000000030B1 /* AppleTVTests.swift in Sources */,
 				A0C1CE8D2929EE2EB3012AFA /* VoiceCommandSnapshotTests.swift in Sources */,
 				A0C1CEFC198408A96DFEC3AD /* VoiceLiveTVTests.swift in Sources */,
 				A0C1CE53E606FD031178255B /* VoiceCommandTests.swift in Sources */,
@@ -2710,6 +2762,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = LocalPackages/RoamGRDB;
 		};
+		AAE7700000000000000042C1 /* XCLocalSwiftPackageReference "LocalPackages/RoamAppleTV" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = LocalPackages/RoamAppleTV;
+		};
 		AFD100302F00000100000001 /* XCRemoteSwiftPackageReference "GRDB.swift (unused, kept for reference)" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/groue/GRDB.swift.git";
@@ -2737,6 +2793,10 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		AAE7700000000000000041C1 /* RoamAppleTV */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = RoamAppleTV;
+		};
 		AF0042822AEAA3ED0051BB1E /* libwebp */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = AF0042812AEAA3ED0051BB1E /* XCRemoteSwiftPackageReference "libwebp-Xcode" */;

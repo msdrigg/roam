@@ -212,6 +212,9 @@ final class CLIRunner {
             break
         }
 
+        if let device = try await resolveTarget(options.device).device, device.isAppleTV {
+            return try await CLIAppleTV(device: device, options: options).execute(verb, args)
+        }
         let remote = try await remote(options)
         let commands = CLICommands(remote: remote, options: options)
         switch verb {
@@ -328,6 +331,7 @@ final class CLIRunner {
             "host": .string(CLITarget(device: device).host),
             "default": .bool(device.udn == primaryId),
             "hidden": .bool(device.hiddenAt != nil),
+            "kind": .string(device.kind.rawValue),
             "model": .opt(device.friendlyModelName ?? device.modelName),
             "is_tv": .opt(device.isTV),
             "power_mode": .opt(device.powerMode),
@@ -356,7 +360,12 @@ final class CLIRunner {
         await loadDevices()
         await performManualDeviceScan(ipv4Actor: DeviceDiscoveryActor(), ssdpActor: DeviceDiscoveryActor())
         devicesLoaded = false
-        return try await listDevices(all: false)
+        var result = try await listDevices(all: false)
+        let appleTVs = AppleTVCandidates.shared.unpaired(excluding: savedDevices.map(\.udn))
+        guard !appleTVs.isEmpty else { return result }
+        let lines = appleTVs.map { "  \($0.name)  \($0.host)  (pair it in Roam's Add Device screen)" }
+        result.text += "\nApple TVs found, not paired:\n" + lines.joined(separator: "\n")
+        return result
     }
 
     private func add(_ host: String) async throws -> CLIResult {

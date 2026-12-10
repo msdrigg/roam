@@ -40,6 +40,22 @@ final class ECPMonitor {
     var ecpClient: ECPWebsocketClient?
     /// The selected TV refused sign-in and no longer offers `client-id`.
     var authMethodUnsupported = false
+    /// What the selected device is, so views can hide Roku-only controls.
+    private(set) var deviceKind: DeviceKind?
+    #if !WIDGET
+        private(set) var appleTVSession: AppleTVSession?
+
+        var remote: DeviceRemote? {
+            if let appleTVSession {
+                return .appleTV(appleTVSession)
+            }
+            return ecpClient.map { .roku($0) }
+        }
+    #endif
+
+    var isAppleTV: Bool {
+        deviceKind == .appleTV
+    }
 
     // Incremented on every client switch. Callbacks capture the value they
     // were created under and no-op once it moves on.
@@ -54,6 +70,11 @@ final class ECPMonitor {
         if let device, let current = ecpClient, current.location.absoluteString == device.location {
             return
         }
+        #if !WIDGET
+            if let device, let current = appleTVSession, current.deviceID == device.id {
+                return
+            }
+        #endif
 
         // `@Observable` invalidates readers on every assignment, equal or not,
         // and the remote page reads `textEditStatus` from its body. Clearing an
@@ -61,7 +82,7 @@ final class ECPMonitor {
         // split view's first layout, which held a cold iPad launch in a layout
         // loop for tens of seconds.
         if device == nil, ecpClient == nil, reconnectTask == nil, case .disconnected = status,
-            textEditStatus == .off
+            textEditStatus == .off, deviceKind == nil
         {
             return
         }
@@ -72,6 +93,18 @@ final class ECPMonitor {
         reconnectTask = nil
         let oldEcpClient = self.ecpClient
         self.ecpClient = nil
+        if deviceKind != device?.kind { deviceKind = device?.kind }
+        #if !WIDGET
+            let oldAppleTVSession = appleTVSession
+            appleTVSession = nil
+            if let oldAppleTVSession {
+                Task { await oldAppleTVSession.shutdown() }
+            }
+            if let device, device.isAppleTV {
+                startAppleTVSession(device, replacing: oldEcpClient)
+                return
+            }
+        #endif
 
         guard let device, let url = URL(string: device.location) else {
             if device != nil {
@@ -124,6 +157,38 @@ final class ECPMonitor {
         }
     }
 
+    #if !WIDGET
+        private func startAppleTVSession(_ device: Device, replacing oldEcpClient: ECPWebsocketClient?) {
+            let generation = self.generation
+            let session = AppleTVSession(device: device)
+            session.onStateChange = { [weak self] state in
+                guard let self, generation == self.generation else { return }
+                switch state {
+                case .connected: self.status = .connected
+                case .connecting: self.status = .connecting(.now)
+                case .disconnected: self.status = .disconnected(.now)
+                }
+            }
+            session.onTextFocusChange = { [weak self] text in
+                guard let self, generation == self.generation else { return }
+                self.textEditStatus = text.map { .editing(Self.appleTVTextEdit($0)) } ?? .off
+            }
+            appleTVSession = session
+            status = .connecting(.now)
+            if textEditStatus != .off { textEditStatus = .off }
+            session.start()
+            Task {
+                await oldEcpClient?.shutdown()
+            }
+        }
+
+        private static func appleTVTextEdit(_ text: String) -> TextEditState {
+            TextEditState(
+                masked: nil, maxLength: nil, texteditId: AppleTVSession.texteditID,
+                selectionEnd: nil, selectionStart: nil, textEditType: nil, text: text)
+        }
+    #endif
+
     private func handleStateChange(_ state: ECPWebsocketState, generation: Int) {
         guard generation == self.generation else {
             Log.connection.notice("Ignoring ws state \(state.debugDescription, privacy: .public) from retired client")
@@ -158,6 +223,9 @@ final class ECPMonitor {
     /// or link-quality change keeps the same interface, so the backoff would
     /// otherwise sleep up to a minute past the moment the TV became reachable.
     func networkPathChanged() {
+        #if !WIDGET
+            appleTVSession?.reconnectNow()
+        #endif
         guard reconnectTask != nil, case .disconnected = status else { return }
         if let lastPathKick, Date.now.timeIntervalSince(lastPathKick) < Self.minPathKickInterval {
             return

@@ -1,5 +1,8 @@
 import os
 import SwiftUI
+#if !os(watchOS)
+import RoamAppleTV
+#endif
 #if os(iOS)
 import UIKit
 #elseif os(macOS)
@@ -25,6 +28,9 @@ struct SettingsView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     @State private var deviceListLoader = DeviceListLoader(dataHandler: .shared)
+#if !os(watchOS)
+    @State private var appleTVPairing: AppleTVService?
+#endif
     @State private var hiddenDeviceListLoader = HiddenDeviceListLoader(dataHandler: .shared)
     @State private var messageLoader = MessageListLoader(dataHandler: .shared)
     @State private var allDevices: [Device]?
@@ -177,6 +183,12 @@ struct SettingsView: View {
                 // own `lastOnlineAt` only moves for the connected device.
                 .probingDeviceLiveness(allDeviceIds, isActive: scenePhase == .active)
 #if !os(watchOS)
+                .task(id: scenePhase == .active) {
+                    guard scenePhase == .active else { return }
+                    await AppleTVCandidates.shared.browse()
+                }
+#endif
+#if !os(watchOS)
                 .task(id: "\(scanIpAutomatically)-\(discoveryPaused(for: scenePhase))", priority: .background) {
                     Log.scanning.notice(
                         "SettingsView automatic SSDP task fired actorReady=\(ssdpActor != nil, privacy: .public) scanIpAutomatically=\(scanIpAutomatically, privacy: .public)"
@@ -308,6 +320,10 @@ struct SettingsView: View {
                 EmptyView()
 #endif
             }
+
+#if !os(watchOS)
+            AppleTVDiscoveredSection(pairing: $appleTVPairing)
+#endif
 
 #if os(watchOS)
             Section {
@@ -564,6 +580,9 @@ struct SettingsView: View {
                 NavigationLink(String(localized: "About", comment: "Text on a navigation link to the about page"), value: NavigationDestination.aboutDestination)
             }
         }
+#if !os(watchOS)
+        .appleTVPairingSheet(item: $appleTVPairing)
+#endif
 #if os(watchOS)
         .sheet(isPresented: $showingAddDeviceSheet) {
             NavigationStack {

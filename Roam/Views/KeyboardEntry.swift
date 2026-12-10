@@ -33,8 +33,8 @@
             appDelegate.ecpMonitor.textEditStatus.text
         }
 
-        var ecpSession: ECPWebsocketClient? {
-            appDelegate.ecpMonitor.ecpClient
+        var remote: DeviceRemote? {
+            appDelegate.ecpMonitor.remote
         }
 
         let onKeyPress: @Sendable (_ press: KeyEquivalent) async -> Void
@@ -87,7 +87,7 @@
             if let texteditId {
                 Task {
                     do {
-                        try await ecpSession?.setTextEdit(str, texteditId: texteditId)
+                        try await remote?.setTextEdit(str, texteditId: texteditId)
                     } catch {
                         Log.connection.error("Error setting textedit text \(error, privacy: .public)")
                     }

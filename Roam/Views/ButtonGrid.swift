@@ -11,6 +11,8 @@ struct ButtonGrid: View {
     /// Worth a one-time hint, but never a reason to withhold the keypress.
     var volumeRoutedOverHDMI = false
     var headphonesModeUnsupported = false
+    /// Leaves the headphones slot empty, for a device without the mode.
+    var hidesHeadphonesMode = false
     /// Enables hold-and-slide on the mute button to mute for a set number of seconds.
     var onTimedMute: ((Int) -> Void)?
 
@@ -160,18 +162,24 @@ struct ButtonGrid: View {
             ForEach(buttonRows, id: \.first?.0) { row in
                 GridRow {
                     ForEach(row, id: \.0) { button in
-                        let view = maybeTipButton(button)
-                            .disabled(disabled.contains(button.2))
-                            .breatheEffect(enabled.contains(button.2))
-                            .symbolEffect(.bounce, value: pressCounter(button.2))
+                        if hidesHeadphonesMode && button.2 == .headphonesMode {
+                            Color.clear
+                                .frame(width: buttonWidth, height: buttonHeight)
+                                .accessibilityHidden(true)
+                        } else {
+                            let view = maybeTipButton(button)
+                                .disabled(disabled.contains(button.2))
+                                .breatheEffect(enabled.contains(button.2))
+                                .symbolEffect(.bounce, value: pressCounter(button.2))
 #if !os(visionOS)
-                            .sensoryFeedback(.impact, trigger: pressCounter(button.2))
+                                .sensoryFeedback(.impact, trigger: pressCounter(button.2))
 
 #endif
-                            view
+                                view
 #if !os(watchOS)
-                            .customKeyboardShortcut(button.3)
+                                .customKeyboardShortcut(button.3)
 #endif
+                        }
                     }
                 }
             }

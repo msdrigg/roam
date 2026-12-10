@@ -26,7 +26,7 @@ struct SimpleRemoteControlProvider: AppIntentTimelineProvider {
 
         var targetDevice = configuration.selectedDevice
         if targetDevice == nil {
-            targetDevice = await dataHandler?.requestPrimaryDevice()
+            targetDevice = await dataHandler?.requestControllablePrimaryDevice()
         }
 
         let apps: [ AppLink] = if let udn = targetDevice?.udn {
@@ -44,7 +44,7 @@ struct SimpleRemoteControlProvider: AppIntentTimelineProvider {
 
         var targetDevice = configuration.selectedDevice
         if targetDevice == nil {
-            targetDevice = await dataHandler?.requestPrimaryDevice()
+            targetDevice = await dataHandler?.requestControllablePrimaryDevice()
         }
 
         let apps: [ AppLink] = if let udn = targetDevice?.udn {
@@ -78,7 +78,7 @@ struct AppChoiceRemoteControlProvider: AppIntentTimelineProvider {
 
         var targetDevice = configuration.selectedDevice
         if targetDevice == nil {
-            targetDevice = await dataHandler?.requestPrimaryDevice()
+            targetDevice = await dataHandler?.requestControllablePrimaryDevice()
         }
 
         var apps: [ AppLink] = []
@@ -135,7 +135,7 @@ struct AppChoiceRemoteControlProvider: AppIntentTimelineProvider {
 
         var targetDevice = configuration.selectedDevice
         if targetDevice == nil {
-            targetDevice = await dataHandler?.requestPrimaryDevice()
+            targetDevice = await dataHandler?.requestControllablePrimaryDevice()
         }
 
         var apps: [ AppLink] = []

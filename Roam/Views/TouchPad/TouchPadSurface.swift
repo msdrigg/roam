@@ -1,6 +1,7 @@
 #if os(iOS)
 import Observation
 import QuartzCore
+import RoamAppleTV
 import SwiftUI
 import UIKit
 
@@ -29,9 +30,13 @@ final class TouchPadModel {
     private(set) var ripple: Ripple?
 
     @ObservationIgnored var onPress: (RemoteButton) -> Void = { _ in }
+    /// Set for an Apple TV, which takes the finger's path itself. Points run
+    /// 0...1000 across the field.
+    @ObservationIgnored var onRawTouch: ((AppleTVTouchPhase, CGPoint) -> Void)?
     @ObservationIgnored var onTimedMute: (Int) -> Void = { _ in }
     @ObservationIgnored var onSwipe: () -> Void = {}
 
+    @ObservationIgnored private var rawTouch: (id: Int, start: CGPoint, time: TimeInterval, last: CGPoint)?
     @ObservationIgnored private var engine: TouchPadEngine
     @ObservationIgnored private var knurlBase: CGFloat = 0
     @ObservationIgnored private var serial = 0
@@ -71,10 +76,62 @@ final class TouchPadModel {
             heavy.prepare()
             selection.prepare()
         }
+        if let onRawTouch, forwardRaw(touch, to: onRawTouch) {
+            return
+        }
         apply(engine.handle(touch))
     }
 
+    /// One finger in the field goes to the TV as raw touches, and a short
+    /// still tap also clicks. Zones and the volume rail keep the engine.
+    private func forwardRaw(_ touch: TouchPadTouch, to send: (AppleTVTouchPhase, CGPoint) -> Void) -> Bool {
+        let field = engine.layout.field
+        guard field.width > 0, field.height > 0 else { return false }
+        let scaled = CGPoint(
+            x: min(max((touch.point.x - field.minX) / field.width, 0), 1) * 1000,
+            y: min(max((touch.point.y - field.minY) / field.height, 0), 1) * 1000)
+
+        guard let active = rawTouch else {
+            guard touch.phase == .began, !engine.isTracking, engine.layout.region(at: touch.point) == .field else {
+                return false
+            }
+            rawTouch = (touch.id, touch.point, touch.time, scaled)
+            glowPoints[touch.id] = touch.point
+            isTouching = true
+            send(.began, scaled)
+            return true
+        }
+        guard active.id == touch.id else { return true }
+        switch touch.phase {
+        case .began, .moved:
+            rawTouch?.last = scaled
+            glowPoints[touch.id] = touch.point
+            send(.moved, scaled)
+        case .ended, .cancelled:
+            rawTouch = nil
+            glowPoints[touch.id] = nil
+            isTouching = false
+            send(.ended, scaled)
+            let travel = hypot(touch.point.x - active.start.x, touch.point.y - active.start.y)
+            if touch.phase == .ended, travel < TouchPadTuning.tapSlop, touch.time - active.time < TouchPadTuning.holdDelay {
+                light.impactOccurred()
+                serial += 1
+                ripple = Ripple(point: touch.point, serial: serial)
+                onPress(.select)
+            } else if travel >= TouchPadTuning.tapSlop {
+                onSwipe()
+            }
+        }
+        return true
+    }
+
     func reset() {
+        if let rawTouch {
+            self.rawTouch = nil
+            glowPoints[rawTouch.id] = nil
+            isTouching = false
+            onRawTouch?(.ended, rawTouch.last)
+        }
         apply(engine.reset())
     }
 
@@ -269,10 +326,12 @@ struct TouchPadTouchSurface: UIViewRepresentable {
     let onPress: (RemoteButton) -> Void
     let onTimedMute: (Int) -> Void
     let onSwipe: () -> Void
+    var onRawTouch: ((AppleTVTouchPhase, CGPoint) -> Void)?
 
     private func configure() {
         model.setMediaActive(mediaActive)
         model.onPress = onPress
+        model.onRawTouch = onRawTouch
         model.onTimedMute = onTimedMute
         model.onSwipe = onSwipe
     }

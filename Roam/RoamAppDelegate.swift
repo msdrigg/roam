@@ -64,7 +64,7 @@ final class RoamAppDelegate: NSObject, NSApplicationDelegate, UNUserNotification
             do {
                 let selectedDevice = await RoamDataHandler.shared.requestPrimaryDevice()
 
-                if let selectedDevice, ecpMonitor.ecpClient == nil {
+                if let selectedDevice, ecpMonitor.ecpClient == nil, ecpMonitor.appleTVSession == nil {
                     ecpMonitor.setDevice(selectedDevice)
                 }
             }
@@ -475,7 +475,7 @@ private enum ActivationPolicyCoalescer {
             Task {
                 let selectedDevice = await RoamDataHandler.shared.requestPrimaryDevice()
 
-                if let selectedDevice, ecpMonitor.ecpClient == nil {
+                if let selectedDevice, ecpMonitor.ecpClient == nil, ecpMonitor.appleTVSession == nil {
                     ecpMonitor.setDevice(selectedDevice)
                 }
             }

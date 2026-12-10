@@ -109,7 +109,9 @@ final class VoiceCommandController {
 
     var isListening: Bool { phase == .listening || phase == .preparing }
 
-    func setDevice(_ device: Device?) {
+    func setDevice(_ selected: Device?) {
+        // Voice commands go out over ECP, which an Apple TV does not speak.
+        let device = selected?.isAppleTV == true ? nil : selected
         guard device?.id != self.device?.id else { return }
         if phase.isActive { cancel() }
         self.device = device

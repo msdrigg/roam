@@ -43,6 +43,7 @@
 	<key>NSBonjourServices</key>
 	<array>
 		<string>_preflight_check._tcp</string>
+		<string>_companion-link._tcp</string>
 	</array>
 	<key>NSUserActivityTypes</key>
 	<array>

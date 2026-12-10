@@ -258,6 +258,8 @@ func performManualDeviceScan(ipv4Actor: DeviceDiscoveryActor, ssdpActor: DeviceD
     await withDiscardingTaskGroup { taskGroup in
         taskGroup.addTask { await ipv4Actor.scanIPV4Once() }
         taskGroup.addTask { await ssdpActor.scanSSDPOnce() }
+        // Apple TVs found here are offered for pairing, never saved.
+        taskGroup.addTask { await AppleTVCandidates.shared.scanOnce() }
     }
     Log.scanning.notice("Manual device scan completed IPV4 and one-shot SSDP")
 }

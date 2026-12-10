@@ -207,6 +207,11 @@ public func clickButton(button: RemoteButton, device: Device?, count: Int = 1) a
 
     let targetDevice = try await resolvedIntentDevice(device)
 
+    if targetDevice.isAppleTV {
+        try await pressOnAppleTV(button, count: pressCount, device: targetDevice)
+        return
+    }
+
     #if os(watchOS)
     if let deviceKey = button.apiValue {
         for _ in 0..<pressCount {
@@ -239,6 +244,9 @@ public func clickButton(button: RemoteButton, device: Device?, count: Int = 1) a
 
 public func setMuted(_ muted: Bool, device: Device?) async throws {
     let targetDevice = try await resolvedIntentDevice(device)
+    if targetDevice.isAppleTV {
+        throw IntentError.unsupportedOnAppleTV
+    }
     let currentlyMuted = try await fetchMutedState(device: targetDevice)
     guard currentlyMuted != muted else {
         return
@@ -252,7 +260,7 @@ private func resolvedIntentDevice(_ device: Device?) async throws -> Device {
 
     var targetDevice = device
     if targetDevice == nil {
-        targetDevice = await dataHandler.requestPrimaryDevice()
+        targetDevice = await dataHandler.requestControllablePrimaryDevice()
     }
 
     guard let targetDevice else {
@@ -261,6 +269,42 @@ private func resolvedIntentDevice(_ device: Device?) async throws -> Device {
     }
 
     return targetDevice
+}
+
+private func pressOnAppleTV(_ button: RemoteButton, count: Int, device: Device) async throws {
+    #if WIDGET || os(watchOS)
+        throw IntentError.unsupportedOnAppleTV
+    #else
+        do {
+            try await withTimeout(delay: 10) {
+                try await AppleTVRemote.perform(on: device) { session in
+                    for _ in 0..<count {
+                        try await session.press(button)
+                    }
+                }
+            }
+        } catch {
+            Log.userInteraction.error("Error pressing \(button.description, privacy: .public) on Apple TV: \(error, privacy: .public)")
+            throw IntentError.deviceNotConnectable
+        }
+    #endif
+}
+
+private func launchOnAppleTV(_ app: AppLink, device: Device) async throws {
+    #if WIDGET || os(watchOS)
+        throw IntentError.unsupportedOnAppleTV
+    #else
+        do {
+            try await withTimeout(delay: 10) {
+                try await AppleTVRemote.perform(on: device) { session in
+                    try await session.launchApp(app.id)
+                }
+            }
+        } catch {
+            Log.userInteraction.error("Error launching \(app.id, privacy: .public) on Apple TV: \(error, privacy: .public)")
+            throw IntentError.deviceNotConnectable
+        }
+    #endif
 }
 
 private func fetchMutedState(device: Device) async throws -> Bool {
@@ -293,10 +337,12 @@ public func launchApp(app: AppLink, device: Device?) async throws {
 
     var targetDevice = device
     if targetDevice == nil {
-        targetDevice = await dataHandler.requestPrimaryDevice()
+        targetDevice = await dataHandler.requestControllablePrimaryDevice()
     }
 
-    if let targetDevice {
+    if let targetDevice, targetDevice.isAppleTV {
+        try await launchOnAppleTV(app, device: targetDevice)
+    } else if let targetDevice {
         #if os(watchOS)
         try await performOnWatch(.launch(app.id), on: targetDevice)
         #else
@@ -356,7 +402,7 @@ public func userVisibleRemoteErrorMessage(_ error: any Error) -> String? {
     switch error {
     case .relayPhoneUnreachable, .relayPhoneFailed, .deviceControlBlocked:
         return String(localized: error.localizedStringResource)
-    case .noSavedDevices, .deviceNotConnectable:
+    case .noSavedDevices, .deviceNotConnectable, .unsupportedOnAppleTV:
         return nil
     }
 }
@@ -376,9 +422,14 @@ private enum IntentError: Swift.Error, CustomLocalizedStringResourceConvertible 
     case deviceControlBlocked
     case relayPhoneUnreachable
     case relayPhoneFailed
+    case unsupportedOnAppleTV
 
     var localizedStringResource: LocalizedStringResource {
         switch self {
+        case .unsupportedOnAppleTV: LocalizedStringResource(
+                "Open Roam to control this Apple TV",
+                comment: "Error when a widget or the watch is asked to control an Apple TV, which only the app can do"
+            )
         case .noSavedDevices: LocalizedStringResource("No saved devices", comment: "Error message description")
         case .deviceNotConnectable: LocalizedStringResource("Couldn't connect to the device", comment: "Error message description")
         case .deviceControlBlocked: LocalizedStringResource(

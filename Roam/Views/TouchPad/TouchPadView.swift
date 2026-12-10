@@ -1,4 +1,5 @@
 #if os(iOS)
+import RoamAppleTV
 import SwiftUI
 
 /// The remote's buttons as one touch surface: a header row with the device
@@ -24,8 +25,12 @@ struct TouchPadView<Title: View>: View {
     let headphonesModeEnabled: Bool
     let headphonesModeUnsupported: Bool
     let volumeRoutedOverHDMI: Bool
+    /// False for a device without headphones mode, such as an Apple TV.
+    var showsHeadphones = true
     let action: (RemoteButton) -> Void
     let onTimedMute: (Int) -> Void
+    /// Sends the field's touches as they happen instead of as arrow presses.
+    var onRawTouch: ((AppleTVTouchPhase, CGPoint) -> Void)?
     @ViewBuilder let title: () -> Title
 
     @Environment(\.isEnabled) private var isEnabled
@@ -51,7 +56,7 @@ struct TouchPadView<Title: View>: View {
         GeometryReader { proxy in
             let layout = TouchPadLayout(
                 size: proxy.size, isRightToLeft: layoutDirection == .rightToLeft, showsBackZone: showsBackZone,
-                showsHeadphonesZone: !headphonesInBar, showsHeader: showsHeader)
+                showsHeadphonesZone: !headphonesInBar && showsHeadphones, showsHeader: showsHeader)
             // UIKit reports touches in unmirrored coordinates, so everything
             // here is placed left to right and `TouchPadLayout` does the mirroring.
             ZStack(alignment: .topLeading) {
@@ -77,7 +82,8 @@ struct TouchPadView<Title: View>: View {
                     mediaActive: mediaActive,
                     onPress: handlePress,
                     onTimedMute: onTimedMute,
-                    onSwipe: recordSwipe
+                    onSwipe: recordSwipe,
+                    onRawTouch: onRawTouch
                 )
                 popoverAnchors(layout)
                 timedMuteMenu(layout)
@@ -659,9 +665,11 @@ struct TouchPadPadRemote<Title: View, KeyboardButton: View, VoiceButton: View>: 
     let headphonesModeUnsupported: Bool
     let volumeRoutedOverHDMI: Bool
     let showsVoiceButton: Bool
+    var showsHeadphones = true
     let pressCounter: (RemoteButton) -> Int
     let action: (RemoteButton) -> Void
     let onTimedMute: (Int) -> Void
+    var onRawTouch: ((AppleTVTouchPhase, CGPoint) -> Void)?
     @ViewBuilder let title: () -> Title
     @ViewBuilder let keyboardButton: () -> KeyboardButton
     @ViewBuilder let voiceButton: () -> VoiceButton
@@ -684,8 +692,10 @@ struct TouchPadPadRemote<Title: View, KeyboardButton: View, VoiceButton: View>: 
                 headphonesModeEnabled: headphonesModeEnabled,
                 headphonesModeUnsupported: headphonesModeUnsupported,
                 volumeRoutedOverHDMI: volumeRoutedOverHDMI,
+                showsHeadphones: showsHeadphones,
                 action: action,
-                onTimedMute: onTimedMute
+                onTimedMute: onTimedMute,
+                onRawTouch: onRawTouch
             ) {
                 EmptyView()
             }
@@ -706,7 +716,11 @@ struct TouchPadPadRemote<Title: View, KeyboardButton: View, VoiceButton: View>: 
 
     private var headerBar: some View {
         HStack(spacing: 8) {
-            headphonesButton
+            if showsHeadphones {
+                headphonesButton
+            } else {
+                Color.clear.frame(width: 44, height: 44)
+            }
             ZStack {
                 title()
             }

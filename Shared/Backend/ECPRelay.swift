@@ -242,9 +242,10 @@ enum WatchDeviceSync {
         return entry
     }
 
+    /// Apple TVs stay on the phone: the watch only speaks ECP.
     static func map(_ devices: [Device], apps: [String: [AppLink]] = [:]) -> [String: [String: String]] {
         Dictionary(
-            devices.map { ($0.id, entry($0, apps: apps[$0.id] ?? [])) },
+            devices.filter { !$0.isAppleTV }.map { ($0.id, entry($0, apps: apps[$0.id] ?? [])) },
             uniquingKeysWith: { first, _ in first }
         )
     }

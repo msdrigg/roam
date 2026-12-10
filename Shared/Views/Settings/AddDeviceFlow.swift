@@ -1,4 +1,7 @@
 import SwiftUI
+#if !os(watchOS)
+    import RoamAppleTV
+#endif
 #if !os(macOS)
 import UIKit
 #endif
@@ -13,6 +16,9 @@ struct AddDeviceFlow: View {
     @State private var selfIpGuess: String = "192.168.1.1"
     @State private var connectTask: Task<Void, Never>?
     @FocusState private var isIpAddressFocused: Bool
+    #if !os(watchOS)
+        @State private var appleTVPairing: AppleTVService?
+    #endif
     @State private var prefilledPrefix: String?
 
     enum ConnectionStatus {
@@ -171,6 +177,9 @@ struct AddDeviceFlow: View {
             #endif
 
             Form {
+                #if !os(watchOS)
+                    AppleTVDiscoveredSection(pairing: $appleTVPairing)
+                #endif
                 Section {
                     TextField("IP Address", text: $ipAddress)
                         .disabled(connectionStatus.isSuccess)
@@ -204,9 +213,14 @@ struct AddDeviceFlow: View {
             .formStyle(.grouped)
             .presentationBackground(.thickMaterial)
             .presentationDetents([.medium, .large])
-            .scrollDisabled(true)
         }
         .defaultFocus($isIpAddressFocused, true, priority: .userInitiated)
+        #if !os(watchOS)
+            .appleTVPairingSheet(item: $appleTVPairing, onPaired: { dismiss() })
+            .task {
+                await AppleTVCandidates.shared.browse()
+            }
+        #endif
     }
 
     @ViewBuilder

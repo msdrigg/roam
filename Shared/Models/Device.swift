@@ -1,11 +1,18 @@
 import AppIntents
 import Foundation
 
+public enum DeviceKind: String, Codable, Sendable, CaseIterable {
+    case roku
+    case appleTV = "apple-tv"
+}
+
 @available(iOS 16.0, macOS 13.0, watchOS 9.0, *)
 public struct Device: AppEntity, Equatable, Identifiable, Hashable, Codable {
     public var name: String
     public var location: String
     public var udn: String
+    /// Optional so device JSON written before Apple TV support still decodes.
+    private var storedKind: DeviceKind?
     public var serial: String?
     public var lastSentToWatch: Date?
 
@@ -52,8 +59,58 @@ public struct Device: AppEntity, Equatable, Identifiable, Hashable, Codable {
     public var id: String {
         udn
     }
+
+    public var kind: DeviceKind {
+        get { storedKind ?? .roku }
+        set { storedKind = newValue }
+    }
+
+    var isAppleTV: Bool {
+        kind == .appleTV
+    }
+
+    var fallbackSystemImage: String {
+        isAppleTV ? "appletv" : "tv"
+    }
+
+    /// Roku UDNs start with `uuid:`, so this prefix keeps the two id spaces apart.
+    static let appleTVUDNPrefix = "apple-tv:"
+    static let companionScheme = "companion"
+
+    static func appleTVUDN(serviceID: String) -> String {
+        appleTVUDNPrefix + serviceID
+    }
+
+    var appleTVServiceID: String? {
+        guard isAppleTV, udn.hasPrefix(Self.appleTVUDNPrefix) else { return nil }
+        return String(udn.dropFirst(Self.appleTVUDNPrefix.count))
+    }
+
+    /// `companion://host:port`, with an IPv6 host in brackets.
+    static func companionLocation(host: String, port: UInt16) -> String {
+        let formattedHost = host.contains(":") ? "[\(host)]" : host
+        return "\(companionScheme)://\(formattedHost):\(port)"
+    }
+
+    /// Parsed by hand because a scoped IPv6 host such as `fe80::1%en0` is not a valid URL.
+    var companionEndpoint: (host: String, port: UInt16)? {
+        let prefix = "\(Self.companionScheme)://"
+        guard location.hasPrefix(prefix) else { return nil }
+        let rest = location.dropFirst(prefix.count)
+        guard let colon = rest.lastIndex(of: ":"), let port = UInt16(rest[rest.index(after: colon)...]) else {
+            return nil
+        }
+        var host = String(rest[..<colon])
+        if host.hasPrefix("["), host.hasSuffix("]") {
+            host = String(host.dropFirst().dropLast())
+        }
+        guard !host.isEmpty else { return nil }
+        return (host, port)
+    }
+
     init(
         name: String, location: String, udn: String,
+        kind: DeviceKind = .roku,
         serial: String? = nil, lastSentToWatch: Date? = nil,
         lastSelectedAt: Date? = nil, lastOnlineAt: Date? = nil,
         lastScannedAt: Date? = nil, hiddenAt: Date? = nil,
@@ -79,6 +136,7 @@ public struct Device: AppEntity, Equatable, Identifiable, Hashable, Codable {
         self.name = name
         self.location = location
         self.udn = udn
+        self.storedKind = kind
         self.lastSentToWatch = lastSentToWatch
         self.lastSelectedAt = lastSelectedAt
         self.lastOnlineAt = lastOnlineAt
@@ -157,6 +215,15 @@ public struct Device: AppEntity, Equatable, Identifiable, Hashable, Codable {
 
     public static let typeDisplayRepresentation = TypeDisplayRepresentation(name: LocalizedStringResource("Device", comment: "TV Device Selection Option"))
 
+    /// Widgets and the watch reach a TV over ECP only, so they never offer an Apple TV.
+    static var controllableInThisProcess: (Device) -> Bool {
+        #if WIDGET || os(watchOS)
+            { !$0.isAppleTV }
+        #else
+            { _ in true }
+        #endif
+    }
+
     public struct DeviceQuery: EntityQuery {
         public init() {}
 
@@ -165,7 +232,7 @@ public struct Device: AppEntity, Equatable, Identifiable, Hashable, Codable {
             let deviceIds = await dataHandler.requestDeviceList().filter { id in
                 identifiers.contains(id)
             }
-            return await dataHandler.requestAllDevices(deviceIds)
+            return await dataHandler.requestAllDevices(deviceIds).filter(Device.controllableInThisProcess)
         }
 
         public func entities(matching string: String) async throws -> [Device] {
@@ -173,14 +240,14 @@ public struct Device: AppEntity, Equatable, Identifiable, Hashable, Codable {
             let deviceIds = await dataHandler.requestDeviceList()
             let devices = await dataHandler.requestAllDevices(deviceIds)
             return devices.filter { d in
-                d.name ~= string
+                d.name ~= string && Device.controllableInThisProcess(d)
             }
         }
 
         public func suggestedEntities() async throws -> [Device] {
             let dataHandler = try await RoamDataHandler.sharedChecked()
             let deviceIds = await dataHandler.requestDeviceList()
-            let devices = await dataHandler.requestAllDevices(deviceIds)
+            let devices = await dataHandler.requestAllDevices(deviceIds).filter(Device.controllableInThisProcess)
             return devices.sorted { a, b in
                 a.lastSelectedAt ?? Date.distantPast < b.lastSelectedAt ?? Date.distantPast
             }
@@ -192,6 +259,8 @@ public struct Device: AppEntity, Equatable, Identifiable, Hashable, Codable {
     public var displayRepresentation: DisplayRepresentation {
         if let iconURL {
             DisplayRepresentation(title: "\(name)", image: DisplayRepresentation.Image(url: iconURL))
+        } else if isAppleTV {
+            DisplayRepresentation(title: "\(name)", image: DisplayRepresentation.Image(systemName: "appletv"))
         } else {
             DisplayRepresentation(title: "\(name)", image: DisplayRepresentation.Image(systemName: "app.dashed"))
         }
@@ -216,6 +285,7 @@ public struct Device: AppEntity, Equatable, Identifiable, Hashable, Codable {
         guard lhs.name == rhs.name else { return false }
         guard lhs.location == rhs.location else { return false }
         guard lhs.udn == rhs.udn else { return false }
+        guard lhs.storedKind == rhs.storedKind else { return false }
         guard lhs.serial == rhs.serial else { return false }
         guard lhs.lastSentToWatch == rhs.lastSentToWatch else { return false }
         guard lhs.lastSelectedAt == rhs.lastSelectedAt else { return false }

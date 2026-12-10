@@ -508,7 +508,7 @@ struct PhoneDeviceDetailPager: View {
         }
         if usesTouchPad {
             // With headphones mode on its own, the mic shares the keyboard's capsule.
-            if appDelegate.voiceCommands.isSupported {
+            if showsVoiceButton {
                 ToolbarItem(placement: .bottomBar) {
                     VoiceCommandButton(controller: appDelegate.voiceCommands, diameter: 36)
                 }
@@ -516,7 +516,7 @@ struct PhoneDeviceDetailPager: View {
             ToolbarSpacer(.flexible, placement: .bottomBar)
         } else {
             ToolbarSpacer(.flexible, placement: .bottomBar)
-            if appDelegate.voiceCommands.isSupported {
+            if showsVoiceButton {
                 ToolbarItem(placement: .bottomBar) {
                     VoiceCommandButton(controller: appDelegate.voiceCommands)
                 }
@@ -681,7 +681,11 @@ struct PhoneDeviceDetailPager: View {
 
     /// Beside the sidebar the pad is an inset card with headphones in its own header.
     private var barCarriesHeadphones: Bool {
-        usesTouchPad && layout != .sidebar
+        usesTouchPad && layout != .sidebar && !appDelegate.ecpMonitor.isAppleTV
+    }
+
+    private var showsVoiceButton: Bool {
+        appDelegate.voiceCommands.isSupported && !appDelegate.ecpMonitor.isAppleTV
     }
 
     private func headphonesButton(_ style: TouchPadHeadphonesButton.Style) -> some View {

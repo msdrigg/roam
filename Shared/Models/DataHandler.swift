@@ -528,6 +528,19 @@ actor RoamDataHandler {
         }
     }
 
+    /// The primary device when this process can control it, else the most
+    /// recently used one it can. Widgets and the watch skip Apple TVs.
+    func requestControllablePrimaryDevice() -> Device? {
+        if let primary = requestPrimaryDevice(), Device.controllableInThisProcess(primary) {
+            return primary
+        }
+        let candidates = requestDeviceList().filter { id in
+            deviceRecord(id: id).map(Device.controllableInThisProcess) ?? false
+        }
+        guard let id = mostRecentlySelected(among: candidates) ?? candidates.first else { return nil }
+        return deviceRecord(id: id)
+    }
+
     private func requestPrimaryApps() -> [AppLink] {
         if let cachedPrimaryApps { return cachedPrimaryApps }
 
@@ -744,6 +757,11 @@ actor RoamDataHandler {
 
         try await deleteDeviceOnDisk(id)
         cachedDeviceData[id] = nil  // Remove from cache since it's deleted
+        #if !WIDGET && !os(watchOS)
+            if device.isAppleTV {
+                AppleTVCredentialStore.delete(deviceID: id)
+            }
+        #endif
 
         // Deleting the primary device with nothing left to promote clears the
         // stored primary, which no other path republishes.
@@ -2338,6 +2356,74 @@ protocol RefreshClient: Sendable {
             }
 
             Log.data.notice("Device refresh completed for \(deviceId)")
+        }
+
+        /// Saves an app list that did not come from ECP, keeping known icons,
+        /// and fills in missing icons with `icon`. A missing or provisional icon
+        /// is asked for again on the next refresh, and any icon stored before
+        /// `iconsCurrentSince` is replaced.
+        func refreshApps(
+            deviceId: String, fetched: [AppLink], iconsCurrentSince: Date = .distantPast,
+            icon: @escaping @Sendable (AppLink) async -> (data: Data, provisional: Bool)?
+        ) async {
+            let existing = Dictionary(
+                requestDeviceApps(deviceId: deviceId).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            var apps = fetched.map { fetchedApp -> AppLink in
+                var app = fetchedApp
+                app.deviceId = deviceId
+                if let known = existing[app.id] {
+                    app.lastSyncAt = known.lastSyncAt
+                    app.iconHash = Self.hasIconOnDisk(known) ? known.iconHash : nil
+                }
+                return app
+            }
+            let now = Date.now
+            let needingIcons = apps.filter { app in
+                guard app.iconHash != nil, let lastSyncAt = app.lastSyncAt, lastSyncAt >= iconsCurrentSince else {
+                    return true
+                }
+                return lastSyncAt.addingTimeInterval(7 * 24 * 3600) < now
+            }
+            let pending = Set(needingIcons.map(\.id))
+            for index in apps.indices {
+                apps[index].iconFetchFailed = apps[index].iconHash == nil && !pending.contains(apps[index].id)
+            }
+            await saveRefreshedApps(deviceId: deviceId, apps: apps)
+            guard !needingIcons.isEmpty else { return }
+
+            await withTaskGroup(of: (String, (data: Data, provisional: Bool)?).self) { group in
+                var queue = needingIcons[...]
+                func addNext() {
+                    guard let app = queue.popFirst() else { return }
+                    group.addTask { (app.id, await icon(app)) }
+                }
+                for _ in 0..<min(Self.maxConcurrentIconFetches, needingIcons.count) {
+                    addNext()
+                }
+                while let (appId, fetchedIcon) = await group.next() {
+                    addNext()
+                    guard let index = apps.firstIndex(where: { $0.id == appId }) else { continue }
+                    if fetchedIcon?.provisional == false {
+                        apps[index].lastSyncAt = .now
+                    }
+                    var storedHash: String?
+                    if let data = fetchedIcon?.data {
+                        let hash = fastHashData(data: data)
+                        do {
+                            try storeIconToDisk(iconData: data, hash: hash)
+                            apps[index].iconHash = hash
+                            storedHash = hash
+                        } catch {
+                            Log.data.error("Error storing app icon for \(appId, privacy: .public): \(error, privacy: .public)")
+                        }
+                    }
+                    apps[index].iconFetchFailed = apps[index].iconHash == nil
+                    await saveRefreshedApps(deviceId: deviceId, apps: apps)
+                    if let storedHash {
+                        notifyAppIconUpdated(deviceId: deviceId, appId: appId, iconDataHash: storedHash)
+                    }
+                }
+            }
         }
     }
 #endif

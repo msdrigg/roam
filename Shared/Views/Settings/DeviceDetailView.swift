@@ -43,8 +43,12 @@ struct DeviceDetailView: View {
             nil
         }
     }
+    var isAppleTV: Bool {
+        device?.isAppleTV ?? false
+    }
+
     var addressValidation: String? {
-        if deviceIP == "" {
+        if !isAppleTV && deviceIP == "" {
             "Please enter your device's IP. You can find this in your TV's Network settings"
         } else {
             nil
@@ -125,143 +129,91 @@ struct DeviceDetailView: View {
                             .font(.caption)
                     }
                 }
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        TextField(
-                            String(
-                                localized: "IP Address",
-                                comment: "Settings field label for the device's IP address"),
-                            text: $deviceIP
-                        )
-                        .frame(maxWidth: .infinity)
-                        #if os(watchOS)
-                            .textContentType(.URL)
-                        #elseif !os(macOS)
-                            .keyboardType(.numbersAndPunctuation)
-                        #endif
-                        #if !os(watchOS)
-                            Spacer()
-                                .frame(maxWidth: 10)
+                if let device, device.isAppleTV {
+                    appleTVInfoRows(device)
+                } else {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack {
+                            TextField(
+                                String(
+                                    localized: "IP Address",
+                                    comment: "Settings field label for the device's IP address"),
+                                text: $deviceIP
+                            )
+                            .frame(maxWidth: .infinity)
+                            #if os(watchOS)
+                                .textContentType(.URL)
+                            #elseif !os(macOS)
+                                .keyboardType(.numbersAndPunctuation)
+                            #endif
+                            #if !os(watchOS)
+                                Spacer()
+                                    .frame(maxWidth: 10)
 
-                            Link(
-                                destination: URL(
-                                    string: String(
-                                        localized: "https://roam.msd3.io/manually-add-tv"))!
-                            ) {
-                                Label("Info", systemImage: "info.circle")
-                                    .labelStyle(.iconOnly)
-                            }
-                            .foregroundStyle(Color.secondary)
-                        #endif
-                    }
+                                Link(
+                                    destination: URL(
+                                        string: String(
+                                            localized: "https://roam.msd3.io/manually-add-tv"))!
+                                ) {
+                                    Label("Info", systemImage: "info.circle")
+                                        .labelStyle(.iconOnly)
+                                }
+                                .foregroundStyle(Color.secondary)
+                            #endif
+                        }
 
-                    if let addressValidation {
-                        Text(addressValidation)
-                            .foregroundStyle(.red)
-                            .font(.caption)
+                        if let addressValidation {
+                            Text(addressValidation)
+                                .foregroundStyle(.red)
+                                .font(.caption)
+                        }
                     }
                 }
             }
 
             #if !os(watchOS)
-                Section(
-                    String(localized: "Capabilities", comment: "Settings section label for device ")
-                ) {
-                    Button(
-                        action: {
-                            withAnimation {
-                                showHeadphonesModeDescription = !showHeadphonesModeDescription
-                            }
-                        },
-                        label: {
-                            LabeledContent(
-                                String(
-                                    localized: "Headphones mode",
-                                    comment: "Settings label for headphones mode support")
-                            ) {
-                                HStack(spacing: 8) {
-                                    if device?.supportsDatagram == true {
-                                        Label(
-                                            String(
-                                                localized: "Supported",
-                                                comment:
-                                                    "Label indicating headphones mode is supported"),
-                                            systemImage: "headphones"
-                                        ).labelStyle(.badge(.green))
-                                    } else if device?.supportsDatagram == false {
-                                        Label(
-                                            String(
-                                                localized: "No headphones mode",
-                                                comment:
-                                                    "Label indicating headphones mode is not supported"
-                                            ), systemImage: "headphones.slash"
-                                        ).labelStyle(.badge(.red))
-                                    } else {
-                                        Label(
-                                            String(
-                                                localized: "Support Unknown",
-                                                comment:
-                                                    "Label indicating headphones mode support is possible but not indicated"
-                                            ), systemImage: "headphones"
-                                        ).labelStyle(.badge(.yellow))
-                                    }
-
-                                    Image(systemName: "info.circle")
-                                }
-                            }
-                            .contentShape(Rectangle())
-                        }
-                    )
-                    .buttonStyle(.plain)
-
-                    if showHeadphonesModeDescription {
-                        if device?.supportsDatagram == true {
-                            Text(
-                                "Your Roku device supports streaming audio directly to Roam. Click the headphones button in the main view to see it in action!",
-                                comment: "Descriptive caption in a device settings page"
-                            )
-                            .foregroundStyle(.secondary)
-                            .font(.caption)
-                        } else if device?.supportsDatagram == false {
-                            Text(
-                                // swiftlint:disable:next line_length
-                                "Some Roku devices support streaming audio directly to Roam. Unfortunately yours does not support this. To see which devices support this check out https://www.roku.com/products/compare",
-                                comment: "Descriptive caption in a device settings page"
-                            )
-                            .foregroundStyle(.secondary)
-                            .font(.caption)
-                        } else {
-                            Text(
-                                // swiftlint:disable:next line_length
-                                "Some Roku devices support streaming audio directly to Roam. Roam hasn't been able to check for support on this device. Click the headphones button in the main view to see if it works for you or visit https://www.roku.com/products/compare to see which devices do support this feature.",
-                                comment: "Descriptive caption in a device settings page"
-                            )
-                            .foregroundStyle(.secondary)
-                            .font(.caption)
-                        }
-                    }
-
-                    if device?.supportsAudioSettings == false {
+                if !isAppleTV {
+                    Section(
+                        String(localized: "Capabilities", comment: "Settings section label for device ")
+                    ) {
                         Button(
                             action: {
                                 withAnimation {
-                                    showNoVolumeControlsDescription = !showNoVolumeControlsDescription
+                                    showHeadphonesModeDescription = !showHeadphonesModeDescription
                                 }
                             },
                             label: {
                                 LabeledContent(
                                     String(
-                                        localized: "Volume controls",
-                                        comment: "Settings label indicating whether the Roku device accepts volume commands")
+                                        localized: "Headphones mode",
+                                        comment: "Settings label for headphones mode support")
                                 ) {
                                     HStack(spacing: 8) {
-                                        Label(
-                                            String(
-                                                localized: "No volume controls",
-                                                comment: "Badge shown when a Roku device cannot accept volume commands from Roam"
-                                            ),
-                                            systemImage: "speaker.slash"
-                                        ).labelStyle(.badge(.red))
+                                        if device?.supportsDatagram == true {
+                                            Label(
+                                                String(
+                                                    localized: "Supported",
+                                                    comment:
+                                                        "Label indicating headphones mode is supported"),
+                                                systemImage: "headphones"
+                                            ).labelStyle(.badge(.green))
+                                        } else if device?.supportsDatagram == false {
+                                            Label(
+                                                String(
+                                                    localized: "No headphones mode",
+                                                    comment:
+                                                        "Label indicating headphones mode is not supported"
+                                                ), systemImage: "headphones.slash"
+                                            ).labelStyle(.badge(.red))
+                                        } else {
+                                            Label(
+                                                String(
+                                                    localized: "Support Unknown",
+                                                    comment:
+                                                        "Label indicating headphones mode support is possible but not indicated"
+                                                ), systemImage: "headphones"
+                                            ).labelStyle(.badge(.yellow))
+                                        }
 
                                         Image(systemName: "info.circle")
                                     }
@@ -271,19 +223,77 @@ struct DeviceDetailView: View {
                         )
                         .buttonStyle(.plain)
 
-                        if showNoVolumeControlsDescription {
-                            Text(
-                                // swiftlint:disable:next line_length
-                                "Roku sticks, Roku Express, and other HDMI-connected players route audio through your TV or receiver over HDMI, so Roam can't change their volume. Use your TV or receiver remote to adjust volume instead.",
-                                comment: "Descriptive caption explaining why volume controls are unavailable on HDMI-connected Roku devices"
-                            )
-                            .foregroundStyle(.secondary)
-                            .font(.caption)
+                        if showHeadphonesModeDescription {
+                            if device?.supportsDatagram == true {
+                                Text(
+                                    "Your Roku device supports streaming audio directly to Roam. Click the headphones button in the main view to see it in action!",
+                                    comment: "Descriptive caption in a device settings page"
+                                )
+                                .foregroundStyle(.secondary)
+                                .font(.caption)
+                            } else if device?.supportsDatagram == false {
+                                Text(
+                                    // swiftlint:disable:next line_length
+                                    "Some Roku devices support streaming audio directly to Roam. Unfortunately yours does not support this. To see which devices support this check out https://www.roku.com/products/compare",
+                                    comment: "Descriptive caption in a device settings page"
+                                )
+                                .foregroundStyle(.secondary)
+                                .font(.caption)
+                            } else {
+                                Text(
+                                    // swiftlint:disable:next line_length
+                                    "Some Roku devices support streaming audio directly to Roam. Roam hasn't been able to check for support on this device. Click the headphones button in the main view to see if it works for you or visit https://www.roku.com/products/compare to see which devices do support this feature.",
+                                    comment: "Descriptive caption in a device settings page"
+                                )
+                                .foregroundStyle(.secondary)
+                                .font(.caption)
+                            }
                         }
-                    }
 
-                    if let device, showTVVoiceRows {
-                        TVVoiceSettingsRows(location: device.location)
+                        if device?.supportsAudioSettings == false {
+                            Button(
+                                action: {
+                                    withAnimation {
+                                        showNoVolumeControlsDescription = !showNoVolumeControlsDescription
+                                    }
+                                },
+                                label: {
+                                    LabeledContent(
+                                        String(
+                                            localized: "Volume controls",
+                                            comment: "Settings label indicating whether the Roku device accepts volume commands")
+                                    ) {
+                                        HStack(spacing: 8) {
+                                            Label(
+                                                String(
+                                                    localized: "No volume controls",
+                                                    comment: "Badge shown when a Roku device cannot accept volume commands from Roam"
+                                                ),
+                                                systemImage: "speaker.slash"
+                                            ).labelStyle(.badge(.red))
+
+                                            Image(systemName: "info.circle")
+                                        }
+                                    }
+                                    .contentShape(Rectangle())
+                                }
+                            )
+                            .buttonStyle(.plain)
+
+                            if showNoVolumeControlsDescription {
+                                Text(
+                                    // swiftlint:disable:next line_length
+                                    "Roku sticks, Roku Express, and other HDMI-connected players route audio through your TV or receiver over HDMI, so Roam can't change their volume. Use your TV or receiver remote to adjust volume instead.",
+                                    comment: "Descriptive caption explaining why volume controls are unavailable on HDMI-connected Roku devices"
+                                )
+                                .foregroundStyle(.secondary)
+                                .font(.caption)
+                            }
+                        }
+
+                        if let device, showTVVoiceRows {
+                            TVVoiceSettingsRows(location: device.location)
+                        }
                     }
                 }
             #endif
@@ -298,7 +308,11 @@ struct DeviceDetailView: View {
                 role: .destructive,
                 action: { showDeleteConfirmation = true },
                 label: {
-                    Text("Delete Device", comment: "Text on a button to delete the device")
+                    if isAppleTV {
+                        Text("Unpair Apple TV", comment: "Text on a button that deletes an Apple TV and its pairing keys")
+                    } else {
+                        Text("Delete Device", comment: "Text on a button to delete the device")
+                    }
                 }
             )
             .frame(maxWidth: .infinity)
@@ -316,10 +330,17 @@ struct DeviceDetailView: View {
                 role: .cancel
             ) {}
         } message: {
-            Text(
-                "This will remove the device from Roam. You can always add it back later.",
-                comment: "Body text of the device delete confirmation dialog"
-            )
+            if isAppleTV {
+                Text(
+                    "Roam will forget this Apple TV and its pairing. To use it again, add it and enter a new code.",
+                    comment: "Body text of the confirmation dialog for unpairing an Apple TV"
+                )
+            } else {
+                Text(
+                    "This will remove the device from Roam. You can always add it back later.",
+                    comment: "Body text of the device delete confirmation dialog"
+                )
+            }
         }
         .onSubmit {
             if nameValidation != nil || addressValidation != nil {
@@ -341,7 +362,7 @@ struct DeviceDetailView: View {
         .formStyle(.grouped)
         #if !os(watchOS)
             .task(id: device?.location) {
-                guard let location = device?.location else { return }
+                guard let location = device?.location, device?.isAppleTV == false else { return }
                 showTVVoiceRows = await TVVoiceSettingsRows.applies(to: location)
             }
         #endif
@@ -390,7 +411,7 @@ struct DeviceDetailView: View {
     private var deviceHeader: some View {
         #if os(macOS)
             VStack(alignment: .center, spacing: 6) {
-                FallibleImage(from: device?.iconURL, fallback: "tv", maxSize: 120)
+                FallibleImage(from: device?.iconURL, fallback: device?.fallbackSystemImage ?? "tv", maxSize: 120)
                     .frame(maxWidth: 120, maxHeight: 36, alignment: .center)
 
                 Text(device?.name ?? getGlobalNewDeviceName())
@@ -405,7 +426,7 @@ struct DeviceDetailView: View {
         #else
             VStack {
                 HStack(alignment: .center) {
-                    FallibleImage(from: device?.iconURL, fallback: "tv", maxSize: 120)
+                    FallibleImage(from: device?.iconURL, fallback: device?.fallbackSystemImage ?? "tv", maxSize: 120)
                         #if os(watchOS)
                         .frame(maxWidth: 60, maxHeight: 36)
                         #else
@@ -423,6 +444,20 @@ struct DeviceDetailView: View {
         #endif
     }
 
+    @ViewBuilder
+    private func appleTVInfoRows(_ device: Device) -> some View {
+        LabeledContent(
+            String(localized: "Address", comment: "Settings label for an Apple TV's network address"),
+            value: device.companionEndpoint?.host ?? device.location
+        )
+        if let model = device.friendlyModelName ?? device.modelName {
+            LabeledContent(
+                String(localized: "Model", comment: "Settings label for an Apple TV's model name"),
+                value: model
+            )
+        }
+    }
+
     func formSignature(deviceName: String, deviceIP: String, hidden: Bool) -> String {
         "\(deviceIP)-\(hidden)-\(deviceName)"
     }
@@ -435,7 +470,9 @@ struct DeviceDetailView: View {
             Log.data.notice("Getting device url \(deviceUrl, privacy: .public)")
 
             device.name = deviceName
-            device.location = deviceUrl
+            if !device.isAppleTV {
+                device.location = deviceUrl
+            }
             device.hiddenAt = hidden ? (device.hiddenAt ?? Date.now) : nil
 
             let dh = RoamDataHandler.shared

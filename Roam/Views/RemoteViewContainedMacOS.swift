@@ -86,6 +86,14 @@
             appDelegate.ecpMonitor.ecpClient
         }
 
+        private var remote: DeviceRemote? {
+            appDelegate.ecpMonitor.remote
+        }
+
+        private var isAppleTV: Bool {
+            selectedDevice?.isAppleTV ?? false
+        }
+
         private var ecpSessionState: ECPMonitor {
             appDelegate.ecpMonitor
         }
@@ -125,7 +133,7 @@
         }
 
         private var showsVoiceCommands: Bool {
-            selectedDevice != nil && voiceCommands.isSupported
+            selectedDevice != nil && !isAppleTV && voiceCommands.isSupported
         }
 
         private var networkMonitor: NetworkMonitor {
@@ -214,7 +222,7 @@
                     while !Task.isCancelled {
                         try? await Task.sleep(duration: 1)
 
-                        if focusKeyboardMonitor == nil {
+                        if focusKeyboardMonitor == nil, !sheetIsOpen {
                             focusKeyboardMonitor = .monitor
                         }
                     }
@@ -223,10 +231,17 @@
                 .onChange(of: focusKeyboardMonitor) {
                     if focusKeyboardMonitor == nil {
                         DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-                            focusKeyboardMonitor = .monitor
+                            if !sheetIsOpen {
+                                focusKeyboardMonitor = .monitor
+                            }
                         }
                     }
                 }
+        }
+
+        /// Reclaiming focus while a sheet is up steals the keyboard from the sheet's fields.
+        private var sheetIsOpen: Bool {
+            NSApp.windows.contains { $0.isVisible && $0.sheetParent != nil }
         }
 
         private var dataLoadingContent: some View {
@@ -328,7 +343,11 @@
             discoveryContent
                 .task(id: selectedDevice?.id, priority: .medium) {
                     for await _ in exponentialBackoff(min: 30, max: 3600) {
-                        if let selectedDevice, let ecpSession {
+                        if let selectedDevice, selectedDevice.isAppleTV {
+                            if let session = ecpSessionState.appleTVSession, session.deviceID == selectedDevice.id {
+                                await session.refreshApps()
+                            }
+                        } else if let selectedDevice, let ecpSession {
                             Log.connection
                                 .info(
                                     "Refreshing device \(selectedDevice.location, privacy: .public) after backoff"
@@ -691,7 +710,8 @@
                         disabled: Set([]),
                         usesNativeGlassButtons: isInMenuBar,
                         volumeRoutedOverHDMI: volumeRoutedOverHDMI,
-                        headphonesModeUnsupported: headphonesModeDisabled
+                        headphonesModeUnsupported: headphonesModeDisabled,
+                        hidesHeadphonesMode: isAppleTV
                     )
                     .transition(.scale.combined(with: .opacity))
                     .matchedGeometryEffect(id: "buttonGrid", in: animation)
@@ -820,9 +840,9 @@
             donateAppLaunchIntent(app)
             incrementButtonPressCount(.inputAV1)
             Task {
-                guard let ecpSession else { return }
+                guard let remote else { return }
                 do {
-                    try await ecpSession.launchApp(app.id)
+                    try await remote.launchApp(app.id)
                     recordReviewAction()
                 } catch {
                     Log.connection.error(
@@ -836,15 +856,17 @@
             KeyboardShortcutsRemoteTip.usedRemote.sendDonation()
             donateButtonIntent(button)
             if button == .headphonesMode {
-                headphonesModeEnabled.toggle()
+                if !isAppleTV {
+                    headphonesModeEnabled.toggle()
+                }
                 return
             }
 
             let isMajor = globalMajorActions.contains(button)
             Task {
-                guard let ecpSession else { return }
+                guard let remote else { return }
                 do {
-                    try await ecpSession.pressButton(button)
+                    try await remote.pressButton(button)
                     if isMajor {
                         recordReviewAction()
                     }
@@ -882,10 +904,9 @@
                 donateButtonIntent(button)
             }
 
-            if let ecpSession {
-                Log.connection.notice("Getting ecp session to send data to: \(true)")
+            if let remote {
                 do {
-                    try await ecpSession.pressCharacter(
+                    try await remote.pressCharacter(
                         getModifiedCharacter(key, modifiers: modifiers))
                     if isMajor {
                         recordReviewAction()

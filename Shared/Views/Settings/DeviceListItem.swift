@@ -17,7 +17,7 @@ struct DeviceListItem: View {
             HStack(alignment: .center) {
                 #if !os(watchOS)
                 VStack(alignment: .center) {
-                    FallibleImage(from: device.iconURL, fallback: "tv", maxSize: 120)
+                    FallibleImage(from: device.iconURL, fallback: device.fallbackSystemImage, maxSize: 120)
                         .frame(maxWidth: 120, maxHeight: 60)
                         .padding(.trailing, 12)
                 }

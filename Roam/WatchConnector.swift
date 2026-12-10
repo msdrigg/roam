@@ -197,7 +197,7 @@
     extension RoamDataHandler {
         func watchSyncApps(for devices: [Device]) -> [String: [AppLink]] {
             Dictionary(
-                devices.map { ($0.id, requestDeviceApps(deviceId: $0.id)) },
+                devices.filter { !$0.isAppleTV }.map { ($0.id, requestDeviceApps(deviceId: $0.id)) },
                 uniquingKeysWith: { first, _ in first }
             )
         }

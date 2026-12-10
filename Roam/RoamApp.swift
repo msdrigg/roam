@@ -262,22 +262,18 @@ struct RoamApp: App {
                                     Log.lifecycle.notice(
                                         "Failed to paste because no textedit id")
 
-                                    if let (app, params) = parsePastedUrl(first) {
-                                        do {
-                                            try await appDelegate.ecpMonitor.ecpClient?
-                                                .launchApp(app, params: params)
-                                        } catch {
-                                            Log.lifecycle.error(
-                                                "Error opening app from url app=\(app, privacy: .public) params=\(params, privacy: .public): \(error, privacy: .public)"
-                                            )
-                                        }
+                                    do {
+                                        _ = try await appDelegate.ecpMonitor.remote?.openLink(first)
+                                    } catch {
+                                        Log.lifecycle.error(
+                                            "Error opening a pasted link: \(error, privacy: .public)")
                                     }
 
                                     return
                                 }
 
                                 do {
-                                    try await appDelegate.ecpMonitor.ecpClient?.setTextEdit(
+                                    try await appDelegate.ecpMonitor.remote?.setTextEdit(
                                         first, texteditId: texteditId)
                                 } catch {
                                     Log.lifecycle.error(
@@ -311,7 +307,7 @@ struct RoamApp: App {
                                 }
 
                                 do {
-                                    try await appDelegate.ecpMonitor.ecpClient?.setTextEdit(
+                                    try await appDelegate.ecpMonitor.remote?.setTextEdit(
                                         "", texteditId: texteditId)
                                 } catch {
                                     Log.lifecycle.error(
@@ -361,7 +357,9 @@ struct RoamApp: App {
 
         @CommandsBuilder
         private var voiceCommand: some Commands {
-            if appDelegate.navigationPath.focusedWindow == .remote, appDelegate.voiceCommands.isSupported {
+            if appDelegate.navigationPath.focusedWindow == .remote, appDelegate.voiceCommands.isSupported,
+                !appDelegate.ecpMonitor.isAppleTV
+            {
                 CommandGroup(after: .pasteboard) {
                     Divider()
                     Button("Voice Command", systemImage: "mic") {

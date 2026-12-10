@@ -3,6 +3,7 @@
     import AVFoundation
     import Intents
     import os
+    import RoamAppleTV
     import StoreKit
     import SwiftUI
     import TipKit
@@ -81,6 +82,28 @@
             appDelegate.ecpMonitor.ecpClient
         }
 
+        private var remote: DeviceRemote? {
+            appDelegate.ecpMonitor.remote
+        }
+
+        private var isAppleTV: Bool {
+            selectedDevice?.isAppleTV ?? false
+        }
+
+        private var timedMuteAction: ((Int) -> Void)? {
+            if isAppleTV {
+                return nil
+            }
+            return { startTimedMute($0) }
+        }
+
+        private var appleTVTouch: ((AppleTVTouchPhase, CGPoint) -> Void)? {
+            guard isAppleTV, let session = appDelegate.ecpMonitor.appleTVSession else { return nil }
+            return { phase, point in
+                session.touch(phase, x: point.x, y: point.y)
+            }
+        }
+
         private var headphonesMode: HeadphonesModeController {
             appDelegate.headphonesMode
         }
@@ -98,7 +121,7 @@
         }
 
         private var showsVoiceCommands: Bool {
-            isActive && selectedDevice != nil && voiceCommands.isSupported
+            isActive && selectedDevice != nil && !isAppleTV && voiceCommands.isSupported
         }
 
         private var showsHeaderMic: Bool {
@@ -332,6 +355,12 @@
                     Log.connection
                         .info("No selected device to refresh")
                     return
+                }
+                if selectedDevice.isAppleTV {
+                    if let session = appDelegate.ecpMonitor.appleTVSession, session.deviceID == selectedDevice.id {
+                        await session.refreshApps()
+                    }
+                    continue
                 }
                 // At launch this tick can beat `ecpSessionLocationTask`, and
                 // skipping it would leave new icons loading until the next
@@ -649,7 +678,7 @@
                 Log.userInteraction.notice("Trying to paste \(text, privacy: .public)")
                 Task {
                     do {
-                        try await ecpSession?.setTextEdit(text, texteditId: id)
+                        try await remote?.setTextEdit(text, texteditId: id)
                     } catch {
                         Log.userInteraction.error("Error cutting text: \(error, privacy: .public)")
                     }
@@ -663,7 +692,7 @@
                 if let id = ecpSessionState.textEditStatus.texteditId {
                     Task {
                         do {
-                            try await ecpSession?.setTextEdit("", texteditId: id)
+                            try await remote?.setTextEdit("", texteditId: id)
                         } catch {
                             Log.userInteraction.error(
                                 "Error cutting text: \(error, privacy: .public)")
@@ -757,7 +786,7 @@
                 {
                     Task {
                         do {
-                            try await ecpSession?.setTextEdit(text, texteditId: texteditId)
+                            try await remote?.setTextEdit(text, texteditId: texteditId)
                         } catch {
                             Log.userInteraction.error("Error pasting into text field: \(error, privacy: .public)")
                         }
@@ -768,7 +797,7 @@
             }
 
             private func openVideoLink(_ link: String?) {
-                guard let link, let (appId, params) = parsePastedUrl(link) else {
+                guard let link, let remote, isAppleTV || parsePastedUrl(link) != nil else {
                     Log.userInteraction.notice(
                         "Video link did not parse to a launchable app")
                     errorTrigger += 1
@@ -777,11 +806,11 @@
                 incrementButtonPressCount(.inputAV1)
                 Task {
                     do {
-                        try await ecpSession?.launchApp(appId, params: params)
+                        if try await !remote.openLink(link) {
+                            errorTrigger += 1
+                        }
                     } catch {
-                        Log.connection.error(
-                            "Error opening pasted url app=\(appId, privacy: .public) params=\(params, privacy: .public): \(error, privacy: .public)"
-                        )
+                        Log.connection.error("Error opening pasted url: \(error, privacy: .public)")
                     }
                 }
             }
@@ -1221,7 +1250,8 @@
                         disabled: Set([]),
                         volumeRoutedOverHDMI: volumeRoutedOverHDMI,
                         headphonesModeUnsupported: headphonesModeDisabled,
-                        onTimedMute: startTimedMute
+                        hidesHeadphonesMode: isAppleTV,
+                        onTimedMute: timedMuteAction
                     )
                     .transition(.scale.combined(with: .opacity))
                     .matchedGeometryEffect(id: "buttonGrid", in: animation)
@@ -1282,7 +1312,8 @@
                         enabled: headphonesModeEnabled ? Set([.headphonesMode]) : Set([]),
                         disabled: Set([]),
                         volumeRoutedOverHDMI: volumeRoutedOverHDMI,
-                        headphonesModeUnsupported: headphonesModeDisabled
+                        headphonesModeUnsupported: headphonesModeDisabled,
+                        hidesHeadphonesMode: isAppleTV
                     )
                     .transition(.scale.combined(with: .opacity))
                     .matchedGeometryEffect(id: "buttonGrid", in: animation)
@@ -1376,7 +1407,8 @@
                     disabled: Set([]),
                     volumeRoutedOverHDMI: volumeRoutedOverHDMI,
                     headphonesModeUnsupported: headphonesModeDisabled,
-                    onTimedMute: startTimedMute
+                    hidesHeadphonesMode: isAppleTV,
+                    onTimedMute: timedMuteAction
                 )
                 .transition(.scale.combined(with: .opacity))
                 .matchedGeometryEffect(id: "buttonGrid", in: animation)
@@ -1433,9 +1465,11 @@
                         headphonesModeUnsupported: headphonesModeDisabled,
                         volumeRoutedOverHDMI: volumeRoutedOverHDMI,
                         showsVoiceButton: showsHeaderMic,
+                        showsHeadphones: !isAppleTV,
                         pressCounter: buttonPressCount,
                         action: pressButton,
                         onTimedMute: startTimedMute,
+                        onRawTouch: appleTVTouch,
                         title: { deviceTitleHeader },
                         keyboardButton: { padConsoleKeyboardButton },
                         voiceButton: {
@@ -1473,8 +1507,10 @@
                     headphonesModeEnabled: headphonesModeEnabled,
                     headphonesModeUnsupported: headphonesModeDisabled,
                     volumeRoutedOverHDMI: volumeRoutedOverHDMI,
+                    showsHeadphones: !isAppleTV,
                     action: pressButton,
-                    onTimedMute: startTimedMute
+                    onTimedMute: startTimedMute,
+                    onRawTouch: appleTVTouch
                 ) {
                     // Where the header carries the mic, the host header stays
                     // in place and the pad leaves its title slot empty.
@@ -1561,9 +1597,9 @@
             donateAppLaunchIntent(app)
             incrementButtonPressCount(.inputAV1)
             Task {
-                guard let ecpSession else { return }
+                guard let remote else { return }
                 do {
-                    try await ecpSession.launchApp(app.id)
+                    try await remote.launchApp(app.id)
                     recordReviewAction()
                 } catch {
                     Log.connection.error(
@@ -1576,6 +1612,7 @@
             incrementButtonPressCount(button)
             donateButtonIntent(button)
             if button == .headphonesMode {
+                guard !isAppleTV else { return }
                 headphonesMode.toggle(device: selectedDevice, ecpSession: ecpSession)
                 return
             }
@@ -1590,9 +1627,9 @@
 
             let isMajor = globalMajorActions.contains(button)
             Task {
-                guard let ecpSession else { return }
+                guard let remote else { return }
                 do {
-                    try await ecpSession.pressButton(button)
+                    try await remote.pressButton(button)
                     if isMajor {
                         recordReviewAction()
                     }
@@ -1615,6 +1652,10 @@
 
         func startTimedMute(_ seconds: Int) {
             guard let selectedDevice else { return }
+            guard !isAppleTV else {
+                pressButton(.mute)
+                return
+            }
             incrementButtonPressCount(.mute)
             if ecpSession != nil {
                 recordReviewAction()
@@ -1632,10 +1673,9 @@
                 donateButtonIntent(button)
             }
 
-            if let ecpSession {
-                Log.connection.notice("Getting ecp session to send data to: \(true)")
+            if let remote {
                 do {
-                    try await ecpSession.pressCharacter(
+                    try await remote.pressCharacter(
                         getModifiedCharacter(key, modifiers: modifiers))
                     if isMajor {
                         recordReviewAction()

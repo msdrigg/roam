@@ -194,14 +194,17 @@ final class DeviceLivenessMonitor {
 
         let devices = await RoamDataHandler.shared.requestAllDevices(due)
         let knownNetworks = Dictionary(devices.map { ($0.id, $0.seenNetworks?.first) }, uniquingKeysWith: { first, _ in first })
-        let targets = devices.map { (id: $0.id, location: $0.location) }
+        let targets = devices.map { (id: $0.id, location: $0.location, companion: $0.companionEndpoint) }
         guard !targets.isEmpty else { return }
 
         let timeout = Self.probeTimeout
         let stream = processConcurrently(
             items: targets, maxConcurrent: Self.maxConcurrentProbes
         ) { target in
-            (target.id, await probeDeviceECP(location: target.location, timeout: timeout))
+            if let companion = target.companion {
+                return (target.id, await probeCompanion(host: companion.host, port: companion.port, timeout: timeout))
+            }
+            return (target.id, await probeDeviceECP(location: target.location, timeout: timeout))
         }
 
         for await (id, outcome) in stream {
@@ -211,6 +214,15 @@ final class DeviceLivenessMonitor {
             }
         }
     }
+}
+
+/// An Apple TV has no HTTP endpoint to ask, so reachability is a TCP connect.
+func probeCompanion(host: String, port: UInt16, timeout: TimeInterval) async -> (isOnline: Bool, networkName: String?) {
+    #if os(watchOS)
+        return (false, nil)
+    #else
+        return (await tryConnectTCP(host: host, port: port, timeout: timeout) != nil, nil)
+    #endif
 }
 
 /// A single cheap request to a device's ECP port, used only to decide whether

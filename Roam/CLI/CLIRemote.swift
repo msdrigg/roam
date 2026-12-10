@@ -10,8 +10,10 @@ struct CLITarget {
     var model: String?
     var rtcpPort: UInt16?
     var saved: Bool
+    var device: Device?
 
     init(device: Device) {
+        self.device = device
         name = device.name
         id = device.udn
         location = Self.normalized(device.location)
