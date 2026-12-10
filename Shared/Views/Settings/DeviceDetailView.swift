@@ -411,7 +411,7 @@ struct DeviceDetailView: View {
     private var deviceHeader: some View {
         #if os(macOS)
             VStack(alignment: .center, spacing: 6) {
-                FallibleImage(from: device?.iconURL, fallback: device?.fallbackSystemImage ?? "tv", maxSize: 120)
+                DeviceIconImage(device: device, maxSize: 120)
                     .frame(maxWidth: 120, maxHeight: 36, alignment: .center)
 
                 Text(device?.name ?? getGlobalNewDeviceName())
@@ -426,7 +426,7 @@ struct DeviceDetailView: View {
         #else
             VStack {
                 HStack(alignment: .center) {
-                    FallibleImage(from: device?.iconURL, fallback: device?.fallbackSystemImage ?? "tv", maxSize: 120)
+                    DeviceIconImage(device: device, maxSize: 120)
                         #if os(watchOS)
                         .frame(maxWidth: 60, maxHeight: 36)
                         #else

@@ -50,7 +50,7 @@ struct DeviceSidebarCard: View {
     @ViewBuilder
     private var iconView: some View {
         if let device {
-            FallibleImage(from: device.iconURL, fallback: device.fallbackSystemImage, maxSize: 120)
+            DeviceIconImage(device: device, maxSize: 120)
         } else {
             Image(systemName: "tv")
                 .font(.system(size: 28, weight: .regular))

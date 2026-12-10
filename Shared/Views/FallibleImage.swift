@@ -41,3 +41,22 @@ struct FallibleImage: View {
         }
     }
 }
+
+/// A device's own icon, or a bundled picture for Apple TVs, which serve none.
+struct DeviceIconImage: View {
+    @Environment(\.colorScheme) private var colorScheme
+    let device: Device?
+    let maxSize: CGFloat
+
+    var body: some View {
+        if let device, device.isAppleTV, device.iconURL == nil {
+            // A rim keeps the black box from vanishing into dark list rows.
+            Image("AppleTVDevice")
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .shadow(color: colorScheme == .dark ? .white.opacity(0.35) : .clear, radius: 2)
+        } else {
+            FallibleImage(from: device?.iconURL, fallback: device?.fallbackSystemImage ?? "tv", maxSize: maxSize)
+        }
+    }
+}
