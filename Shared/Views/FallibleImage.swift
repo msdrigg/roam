@@ -55,6 +55,8 @@ struct DeviceIconImage: View {
                 .resizable()
                 .aspectRatio(contentMode: .fit)
                 .shadow(color: colorScheme == .dark ? .white.opacity(0.35) : .clear, radius: 2)
+                // The wide render fills the icon slot edge to edge, where Roku icons leave margins.
+                .scaleEffect(0.7)
         } else {
             FallibleImage(from: device?.iconURL, fallback: device?.fallbackSystemImage ?? "tv", maxSize: maxSize)
         }
