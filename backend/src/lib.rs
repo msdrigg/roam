@@ -16,6 +16,7 @@ use crate::symbolicate::{DsymUploadMetadata, StoredDsymArchive, SymbolicationCli
 pub mod activity;
 pub mod ai_responder;
 pub mod apns;
+pub mod appletv_icons;
 pub mod attest;
 pub mod auth;
 pub mod cli;
@@ -633,6 +634,30 @@ impl AppContext {
             .await
             .map_err(ApiError::DatabaseError)?;
 
+        // The thread already exists and is attached, so a failed post must not
+        // fail the caller: a retry would find the thread and never repost.
+        if let Some(message) = device_info_message(&user)
+            && let Err(err) = self
+                .discord_client()
+                .send_message(
+                    thread_id,
+                    &message,
+                    None,
+                    Some(&DiscordMessageOptions {
+                        notify: false,
+                        ..Default::default()
+                    }),
+                )
+                .await
+        {
+            tracing::warn!(
+                user_id = %device_id,
+                thread_id,
+                error = ?err,
+                "Failed to post device info to new thread"
+            );
+        }
+
         Ok((user, thread_id))
     }
 
@@ -823,4 +848,46 @@ impl AppContext {
 
         Ok(user)
     }
+}
+
+/// The support-only block posted once when a user's thread is created, so
+/// the platform and versions sit at the top of every thread.
+/// `ai_responder::device_platform_from_content` parses the `OS platform` line.
+fn device_info_message(user: &User) -> Option<String> {
+    let stored = user.device_info.as_ref().map(|info| &info.0);
+    let field = |from_info: Option<&Option<String>>, column: &Option<String>| {
+        from_info
+            .and_then(|value| value.clone())
+            .or_else(|| column.clone())
+    };
+    let build_version = field(stored.map(|d| &d.build_version), &user.build_version);
+    let release_version = field(stored.map(|d| &d.release_version), &user.release_version);
+    let os_platform = field(stored.map(|d| &d.os_platform), &user.os_platform);
+    let os_version = field(stored.map(|d| &d.os_version), &user.os_version);
+    let user_locale = field(stored.map(|d| &d.user_locale), &user.user_locale);
+    if [
+        &build_version,
+        &release_version,
+        &os_platform,
+        &os_version,
+        &user_locale,
+    ]
+    .iter()
+    .all(|value| value.is_none())
+    {
+        return None;
+    }
+    let user_id = stored
+        .and_then(|d| d.user_id.clone())
+        .unwrap_or_else(|| user.device_id.clone());
+    Some(format!(
+        "{SUPPORT_ONLY_PREFIX}\n\n### Device info\n\n- **User ID**: {}\n- **Build version**: {}\n- **Release version**: {}\n- **OS platform**: {}\n- **OS version**: {}\n- **User Locale**: {}\n- **APNS Token**: {}",
+        user_id,
+        build_version.as_deref().unwrap_or("--"),
+        release_version.as_deref().unwrap_or("--"),
+        os_platform.as_deref().unwrap_or("--"),
+        os_version.as_deref().unwrap_or("--"),
+        user_locale.as_deref().unwrap_or("--"),
+        user.apns_token.as_deref().unwrap_or("--"),
+    ))
 }

@@ -22,6 +22,7 @@ pub struct DiscordClient {
     token: String,
     channel_id: i64,
     guild_id: i64,
+    base_url: String,
     retry_at: Arc<Mutex<Option<DateTime<Utc>>>>,
     client: reqwest::Client,
     semaphore: Arc<tokio::sync::Semaphore>,
@@ -261,12 +262,19 @@ impl DiscordClient {
             token,
             channel_id,
             guild_id,
+            base_url: Self::DISCORD_API_BASE_URL.to_string(),
             retry_at: Arc::new(Mutex::new(None)),
             semaphore: Arc::new(tokio::sync::Semaphore::new(
                 Self::DISCORD_CONCURRENT_REQUESTS,
             )),
             client: reqwest::Client::new(),
         }
+    }
+
+    #[cfg(test)]
+    pub fn with_base_url(mut self, base_url: &str) -> Self {
+        self.base_url = base_url.to_string();
+        self
     }
 
     /// Atomically replaces this application's guild slash commands via Discord's
@@ -281,9 +289,7 @@ impl DiscordClient {
 
         let command_url = format!(
             "{}/applications/{}/guilds/{}/commands",
-            Self::DISCORD_API_BASE_URL,
-            application_id,
-            self.guild_id
+            self.base_url, application_id, self.guild_id
         );
 
         let response = self
@@ -338,7 +344,7 @@ impl DiscordClient {
         let _permit = self.acquire().await.expect("Semaphore should never close");
         self.error_on_locked()?;
 
-        let application_url = format!("{}/oauth2/applications/@me", Self::DISCORD_API_BASE_URL);
+        let application_url = format!("{}/oauth2/applications/@me", self.base_url);
         let response = self
             .client
             .get(&application_url)
@@ -405,11 +411,7 @@ impl DiscordClient {
         let _permit = self.acquire().await.expect("Semaphore should never close");
         self.error_on_locked()?;
 
-        let mut url = format!(
-            "{}/channels/{}/messages",
-            Self::DISCORD_API_BASE_URL,
-            thread_id
-        );
+        let mut url = format!("{}/channels/{}/messages", self.base_url, thread_id);
 
         let mut query = Vec::new();
         if let Some(after) = after {
@@ -465,11 +467,7 @@ impl DiscordClient {
         let _permit = self.acquire().await.expect("Semaphore should never close");
         self.error_on_locked()?;
 
-        let url = format!(
-            "{}/channels/{}/messages",
-            Self::DISCORD_API_BASE_URL,
-            thread_id
-        );
+        let url = format!("{}/channels/{}/messages", self.base_url, thread_id);
 
         let mut body = serde_json::json!({
             "content": Self::clamp_content(content, thread_id),
@@ -518,9 +516,7 @@ impl DiscordClient {
 
         let url = format!(
             "{}/channels/{}/messages/{}",
-            Self::DISCORD_API_BASE_URL,
-            thread_id,
-            message_id
+            self.base_url, thread_id, message_id
         );
 
         let response = self
@@ -587,8 +583,7 @@ impl DiscordClient {
 
         let mut url = reqwest::Url::parse(&format!(
             "{}/channels/{}/threads/archived/public",
-            Self::DISCORD_API_BASE_URL,
-            self.channel_id
+            self.base_url, self.channel_id
         ))
         .map_err(|e| DiscordError::ConnectionError(e.into()))?;
         {
@@ -679,11 +674,7 @@ impl DiscordClient {
     ) -> Result<Vec<Thread>, DiscordError> {
         let _permit = self.acquire().await.expect("Semaphore should never close");
         self.error_on_locked()?;
-        let url = format!(
-            "{}/guilds/{}/threads/active",
-            Self::DISCORD_API_BASE_URL,
-            self.guild_id
-        );
+        let url = format!("{}/guilds/{}/threads/active", self.base_url, self.guild_id);
         tracing::info!(
             "Fetching active threads for guild-channel {}-{}",
             self.guild_id,
@@ -730,11 +721,7 @@ impl DiscordClient {
         let nonce = options.and_then(|o| o.nonce.as_deref());
         let _permit = self.acquire().await.expect("Semaphore should never close");
         self.error_on_locked()?;
-        let url = format!(
-            "{}/channels/{}/messages",
-            Self::DISCORD_API_BASE_URL,
-            thread_id
-        );
+        let url = format!("{}/channels/{}/messages", self.base_url, thread_id);
         tracing::info!("Sending message \"{}\" to thread {}", content, thread_id);
         let content = Self::clamp_content(content, thread_id);
         let body = serde_json::json!({
@@ -766,11 +753,7 @@ impl DiscordClient {
         let nonce = options.and_then(|o| o.nonce.as_deref());
         let _permit = self.acquire().await.expect("Semaphore should never close");
         self.error_on_locked()?;
-        let url = format!(
-            "{}/channels/{}/messages",
-            Self::DISCORD_API_BASE_URL,
-            thread_id
-        );
+        let url = format!("{}/channels/{}/messages", self.base_url, thread_id);
         tracing::info!(
             "Sending attachments {:?} to thread: {}",
             attachments,
@@ -813,11 +796,7 @@ impl DiscordClient {
         let _permit = self.acquire().await.expect("Semaphore should never close");
         self.error_on_locked()?;
 
-        let url = format!(
-            "{}/channels/{}/typing",
-            Self::DISCORD_API_BASE_URL,
-            thread_id
-        );
+        let url = format!("{}/channels/{}/typing", self.base_url, thread_id);
         tracing::info!("Sending typing indicator to thread {}", thread_id);
 
         let response = self
@@ -844,8 +823,7 @@ impl DiscordClient {
 
         let url = format!(
             "{}/channels/{}/thread-members/@me",
-            Self::DISCORD_API_BASE_URL,
-            thread_id
+            self.base_url, thread_id
         );
         tracing::info!("Joining thread {}", thread_id);
 
@@ -870,7 +848,7 @@ impl DiscordClient {
         let _permit = self.acquire().await.expect("Semaphore should never close");
         self.error_on_locked()?;
 
-        let url = format!("{}/channels/{}", Self::DISCORD_API_BASE_URL, thread_id);
+        let url = format!("{}/channels/{}", self.base_url, thread_id);
         tracing::info!(thread_id, name, "Updating Discord thread name");
         let body = serde_json::json!({ "name": name });
 
@@ -1062,11 +1040,7 @@ impl DiscordClient {
         let _permit = self.acquire().await.expect("Semaphore should never close");
         self.error_on_locked()?;
 
-        let url = format!(
-            "{}/channels/{}/threads",
-            Self::DISCORD_API_BASE_URL,
-            self.channel_id
-        );
+        let url = format!("{}/channels/{}/threads", self.base_url, self.channel_id);
         tracing::info!(
             "Creating thread in channel {} with message {}",
             self.channel_id,

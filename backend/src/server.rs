@@ -155,6 +155,10 @@ fn router(app_context: AppContext) -> Router {
     let public = Router::new()
         .route("/health", get(|| async { "Healthy!" }))
         .route("/", get(|| async { "Hello, world!" }))
+        .route(
+            "/v3/appletv-icons/{bundle_id}",
+            get(crate::appletv_icons::get_appletv_icon),
+        )
         .route("/v3/attest/challenge", post(attest_challenge))
         .route("/v3/attest/register", post(attest_register))
         .route("/v3/attest/session", post(attest_session))
@@ -4427,6 +4431,15 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn appletv_icons_need_no_credential() {
+        let (app, _dir) = test_app().await;
+        let icon = "/v3/appletv-icons/com.apple.TVSettings";
+        assert_eq!(status(&app, "GET", icon, None).await, 200);
+        let missing = "/v3/appletv-icons/com.example.nothing";
+        assert_eq!(status(&app, "GET", missing, None).await, 404);
+    }
+
+    #[tokio::test]
     async fn the_crash_zone_takes_only_the_crash_key() {
         let (app, _dir) = test_app().await;
         for path in [
@@ -5629,5 +5642,111 @@ Thread 0 (attributed - this is the thread that crashed):
         let retention: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
         assert_eq!(retention[0]["cohort_day"], day);
         assert_eq!(retention[0]["cohort_size"], 1);
+    }
+
+    /// Records every request a `DiscordClient` makes and answers thread and
+    /// message creation the way Discord does.
+    async fn fake_discord() -> (
+        String,
+        std::sync::Arc<std::sync::Mutex<Vec<(String, serde_json::Value)>>>,
+    ) {
+        use axum::{extract::OriginalUri, routing::any};
+        let requests = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let recorded = requests.clone();
+        let router =
+            Router::new().fallback(any(move |uri: OriginalUri, body: axum::body::Bytes| {
+                let recorded = recorded.clone();
+                async move {
+                    let path = uri.0.path().to_string();
+                    let body: serde_json::Value =
+                        serde_json::from_slice(&body).unwrap_or(serde_json::Value::Null);
+                    let mut requests = recorded.lock().unwrap();
+                    requests.push((path.clone(), body.clone()));
+                    if path.ends_with("/threads") {
+                        return axum::Json(serde_json::json!({ "id": "777000" }));
+                    }
+                    axum::Json(serde_json::json!({
+                        "id": (900_000 + requests.len()).to_string(),
+                        "content": body["content"],
+                        "nonce": body["nonce"],
+                        "author": { "id": "1" },
+                        "type": 0,
+                        "attachments": [],
+                    }))
+                }
+            }));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind");
+        let addr = listener.local_addr().expect("addr");
+        tokio::spawn(async move { axum::serve(listener, router).await });
+        (format!("http://{addr}"), requests)
+    }
+
+    #[tokio::test]
+    async fn first_message_in_new_thread_posts_device_info_once() {
+        let (_, mut app_context, _dir) = test_app_with_context().await;
+        let (discord_url, requests) = fake_discord().await;
+        app_context.discord_client = crate::discord::DiscordClient::new("token".to_string(), 1, 2)
+            .with_base_url(&discord_url);
+        let app = build_app(app_context.clone());
+        let (token, session_id) = attested_session(&app_context).await;
+        let body = |content: &str| {
+            serde_json::json!({
+                "userId": "aaa-bbb-ccc",
+                "content": content,
+                "installationInfo": {
+                    "userId": "aaa-bbb-ccc",
+                    "releaseVersion": "1.69",
+                    "buildVersion": "1.69.123",
+                    "osPlatform": "iOS",
+                    "osVersion": "26.1",
+                    "userLocale": "en_US"
+                }
+            })
+        };
+
+        let headers = signed_post_headers(&token, &session_id, "/v2/new-message", 1);
+        let (code, _) = send_req(
+            &app,
+            "POST",
+            "/v2/new-message",
+            &headers,
+            Some(body("hello")),
+        )
+        .await;
+        assert_eq!(code, 200);
+        {
+            let requests = requests.lock().unwrap();
+            let paths: Vec<&str> = requests.iter().map(|(p, _)| p.as_str()).collect();
+            assert_eq!(
+                paths,
+                vec![
+                    "/channels/1/threads",
+                    "/channels/777000/messages",
+                    "/channels/777000/messages",
+                ]
+            );
+            assert_eq!(
+                requests[1].1["content"],
+                ":ninja:\n\n### Device info\n\n- **User ID**: aaa-bbb-ccc\n- **Build version**: 1.69.123\n- **Release version**: 1.69\n- **OS platform**: iOS\n- **OS version**: 26.1\n- **User Locale**: en_US\n- **APNS Token**: --"
+            );
+            assert_eq!(requests[2].1["content"], "hello");
+        }
+
+        let headers = signed_post_headers(&token, &session_id, "/v2/new-message", 2);
+        let (code, _) = send_req(
+            &app,
+            "POST",
+            "/v2/new-message",
+            &headers,
+            Some(body("again")),
+        )
+        .await;
+        assert_eq!(code, 200);
+        let requests = requests.lock().unwrap();
+        assert_eq!(requests.len(), 4);
+        assert_eq!(requests[3].0, "/channels/777000/messages");
+        assert_eq!(requests[3].1["content"], "again");
     }
 }
