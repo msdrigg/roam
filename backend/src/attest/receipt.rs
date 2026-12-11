@@ -20,7 +20,7 @@ use chrono::{DateTime, Utc};
 use cms::content_info::ContentInfo;
 use cms::signed_data::{SignedData, SignerInfo};
 use der::{Decode, Encode, Tag};
-use sha2_digest10::{Digest, Sha256};
+use sha2::{Digest, Sha256};
 use x509_cert::Certificate;
 
 /// Apple Root CA, from <https://www.apple.com/appleca/AppleIncRootCertificate.cer>.
@@ -282,7 +282,7 @@ fn verify_rsa(
         _ => return Err(()),
     };
 
-    let key = rsa::RsaPublicKey::from_public_key_der(spki_der).map_err(|_| ())?;
+    let key = rsa::PublicKey::from_public_key_der(spki_der).map_err(|_| ())?;
     let signature = Signature::try_from(signature).map_err(|_| ())?;
 
     match hash {

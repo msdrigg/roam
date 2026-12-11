@@ -13,8 +13,8 @@ use serenity::{
     Client,
     all::{
         CommandDataOptionValue, CommandInteraction, Context, CreateInteractionResponse,
-        CreateInteractionResponseMessage, EditInteractionResponse, EventHandler, GatewayIntents,
-        Interaction, Message, Nonce, Ready, ResumedEvent,
+        CreateInteractionResponseMessage, EditInteractionResponse, EventHandler, FullEvent,
+        GatewayIntents, Interaction, Message, Nonce, Token,
     },
     async_trait,
 };
@@ -83,8 +83,10 @@ pub async fn start_client(ctx: AppContext) -> anyhow::Result<JoinHandle<anyhow::
         ctx,
         pending_messages: Arc::new(Mutex::new(HashMap::new())),
     };
+    let token =
+        Token::try_from(token).context("AI_RESPONDER_DISCORD_TOKEN is not a valid token")?;
     let mut client = Client::builder(token, intents)
-        .event_handler(handler)
+        .event_handler(Arc::new(handler))
         .await
         .context("Error creating AI responder gateway client")?;
 
@@ -293,7 +295,24 @@ struct Handler {
 
 #[async_trait]
 impl EventHandler for Handler {
-    async fn message(&self, _ctx: Context, msg: Message) {
+    async fn dispatch(&self, ctx: &Context, event: &FullEvent) {
+        match event {
+            FullEvent::Message { new_message, .. } => self.on_message(new_message.clone()).await,
+            FullEvent::InteractionCreate { interaction, .. } => {
+                self.on_interaction_create(ctx.clone(), interaction.clone())
+                    .await
+            }
+            FullEvent::Ready { data_about_bot, .. } => {
+                tracing::info!("AI responder {} is connected!", data_about_bot.user.name);
+            }
+            FullEvent::Resume { .. } => tracing::info!("AI responder handler resumed"),
+            _ => {}
+        }
+    }
+}
+
+impl Handler {
+    async fn on_message(&self, msg: Message) {
         let Some(ai_bot_id) = self.ctx.ai_responder_discord_bot_id() else {
             return;
         };
@@ -498,7 +517,7 @@ impl EventHandler for Handler {
         });
     }
 
-    async fn interaction_create(&self, ctx: Context, interaction: Interaction) {
+    async fn on_interaction_create(&self, ctx: Context, interaction: Interaction) {
         let Interaction::Command(command) = interaction else {
             return;
         };
@@ -525,14 +544,6 @@ impl EventHandler for Handler {
             Some(self.pending_messages.clone()),
         )
         .await;
-    }
-
-    async fn ready(&self, _: Context, ready: Ready) {
-        tracing::info!("AI responder {} is connected!", ready.user.name);
-    }
-
-    async fn resume(&self, _: Context, _: ResumedEvent) {
-        tracing::info!("AI responder handler resumed");
     }
 }
 
@@ -802,21 +813,21 @@ async fn respond_to_user_message(
 fn discord_message_from_gateway(msg: &Message) -> DiscordMessage {
     DiscordMessage::new(
         u64::from(msg.id) as i64,
-        msg.content.clone(),
+        msg.content.to_string(),
         u64::from(msg.author.id) as i64,
-        u8::from(msg.kind),
+        msg.kind.0,
         msg.attachments
             .iter()
             .map(|attachment| MessageAttachment {
                 id: u64::from(attachment.id) as i64,
-                filename: attachment.filename.clone(),
-                content_type: attachment.content_type.clone(),
-                url: attachment.url.clone(),
+                filename: attachment.filename.to_string(),
+                content_type: attachment.content_type.as_ref().map(|c| c.to_string()),
+                url: attachment.url.to_string(),
             })
             .collect(),
         msg.nonce.clone().map(|nonce| match nonce {
             Nonce::Number(n) => n.to_string(),
-            Nonce::String(s) => s,
+            Nonce::String(s) => s.to_string(),
         }),
     )
 }

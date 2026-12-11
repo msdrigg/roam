@@ -48,12 +48,8 @@ rand = "^0.10"
 # blob signed by Apple with RSA.
 cms = "^0.2"
 x509-cert = "^0.2"
-rsa = { version = "^0.9", features = ["sha2"] }
-# `rsa` 0.9 is built on digest 0.10 while the App Attest path uses sha2 0.11.
-# The two coexist under distinct names rather than dragging the whole graph back
-# to the older digest.
-sha1 = { version = "^0.10", features = ["oid"] }
-sha2_digest10 = { package = "sha2", version = "^0.10", features = ["oid"] }
+rsa = { version = "^0.10", default-features = false, features = ["std", "encoding", "pkcs1v15"] }
+sha1 = "^0.11"
 der = "^0.7"
 
 clap = { version = "^4.5", features = ["derive", "env"] }
@@ -69,14 +65,14 @@ a2 = { package = "apns-h2", git = "https://github.com/threema-ch/apns-h2", tag =
 reqwest = { version = "^0.12", default-features = false, features = [
     "json",
     "multipart",
+    "stream",
     "rustls-tls",
 ] }
-# serenity 0.12 still pins tungstenite 0.21 (rustls 0.22) and reqwest 0.11 (rustls 0.21),
-# which transitively pull the vulnerable rustls-webpki 0.101/0.102. There is no fix until
-# serenity bumps tungstenite upstream - tracked at:
-# https://github.com/serenity-rs/serenity/issues/3557
-serenity = { version = "^0.12", default-features = false, features = [
-    "client",
+# Pinned to the unreleased `next` branch: serenity 0.12.5 is the latest release and still
+# pins tungstenite 0.21, whose rustls 0.22 carries open advisories
+# (https://github.com/serenity-rs/serenity/issues/3557). Move back to crates.io once a
+# release containing `next` ships.
+serenity = { git = "https://github.com/serenity-rs/serenity", rev = "ff9c0da61af054a8c0eb08f98f1e5d433fec1f35", default-features = false, features = [
     "gateway",
     "rustls_backend",
     "model",
