@@ -179,7 +179,9 @@ Playback timing is based on local host time and RTP sequence numbers, not RTP ti
 1. The client estimates the current packet number from the synchronization packet's receive time, local render time, and expected packet rate.
 2. The jitter buffer target is `400 ms`.
 3. Packets are scheduled every `10 ms`.
-4. Missing packets are replaced with Opus packet loss concealment for the expected sample count.
+4. Opus packet loss concealment covers up to one second of consecutive missing packets. After that the decoder waits for fresh RTP and synchronizes again, even if the TV restarts its sequence numbers.
+
+The jitter buffer holds at most 100 packets. If more arrive before playback catches up, Roam discards the backlog and synchronizes to the new stream. Scheduling pauses when audio is 500 ms ahead of the render clock. If the player still accumulates 100 unconsumed buffers, Roam ends the session with an audio streaming timeout.
 
 The scheduling delay is derived from:
 

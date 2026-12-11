@@ -270,34 +270,53 @@ struct RTPPlaybackTests {
         await decoder.addPacket(packet: first)
         #expect(await decoder.syncAudio(time: renderTime(first, tick: 0), additionalAudioDelay: 0.2))
         var scheduled = 0
-        for _ in 0 ..< 1000 {
-            if await decoder.nextPacket(atTime: renderTime(first, tick: 0)) != nil {
-                scheduled += 1
-            }
+        for _ in 0 ..< 1000 where await decoder.nextPacket(atTime: renderTime(first, tick: 0)) != nil {
+            scheduled += 1
         }
         #expect(scheduled == 30)
         let resumed = await decoder.nextPacket(atTime: renderTime(first, tick: 1))
         #expect(resumed != nil)
     }
 
-    @Test func undrainedPlayerBoundsOutstandingBuffers() throws {
+    @Test func playerBoundsOutstandingBuffersAndReusesCapacity() async throws {
         let engine = AVAudioEngine()
         let node = AVAudioPlayerNode()
         let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 2))
         engine.attach(node)
         engine.connect(node, to: engine.mainMixerNode, format: format)
         try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 480)
-        defer { node.stop() }
+        try engine.start()
+        defer {
+            node.stop()
+            engine.stop()
+        }
+        node.play()
         let queue = AudioBufferQueue()
         let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 480))
         buffer.frameLength = 480
         for tick in 0 ..< 100 {
             try queue.schedule(buffer, at: AVAudioTime(sampleTime: Int64(tick) * 480, atRate: 48000), on: node)
         }
+        let nextTime = AVAudioTime(sampleTime: 48000, atRate: 48000)
         do {
-            try queue.schedule(buffer, at: AVAudioTime(sampleTime: 48000, atRate: 48000), on: node)
-            Issue.record("The stopped player accepted more than one second of audio")
+            try queue.schedule(buffer, at: nextTime, on: node)
+            Issue.record("The undrained player accepted more than one second of audio")
         } catch HeadphonesModeError.audioStreamingTimeout {}
+
+        let output = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 480))
+        for _ in 0 ..< 10 {
+            #expect(try engine.renderOffline(480, to: output) == .success)
+        }
+        // AVAudioPlayerNode delivers consumption callbacks on a separate queue.
+        for _ in 0 ..< 100 {
+            do {
+                try queue.schedule(buffer, at: nextTime, on: node)
+                return
+            } catch HeadphonesModeError.audioStreamingTimeout {
+                try await Task.sleep(for: .milliseconds(5))
+            }
+        }
+        Issue.record("Rendered audio did not free any queue capacity")
     }
 
     @Test func longGapStopsConcealmentAndFreshAudioResumes() async throws {
