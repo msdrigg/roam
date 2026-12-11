@@ -18,6 +18,7 @@ struct AddDeviceFlow: View {
     @FocusState private var isIpAddressFocused: Bool
     #if !os(watchOS)
         @State private var appleTVPairing: AppleTVService?
+        @State private var unpairedAppleTVs = UnpairedAppleTVList()
     #endif
     @State private var prefilledPrefix: String?
 
@@ -178,7 +179,27 @@ struct AddDeviceFlow: View {
 
             Form {
                 #if !os(watchOS)
-                    AppleTVDiscoveredSection(pairing: $appleTVPairing)
+                    Section {
+                        if unpairedAppleTVs.services.isEmpty {
+                            HStack(spacing: 10) {
+                                ProgressView()
+                                    .controlSize(.small)
+                                Text("Looking for devices…", comment: "Row in the Add Device sheet while Roam searches the network")
+                                    .foregroundStyle(.secondary)
+                            }
+                        } else {
+                            ForEach(unpairedAppleTVs.services) { service in
+                                UnpairedAppleTVSettingsRow(service: service) { appleTVPairing = service }
+                            }
+                        }
+                    } header: {
+                        Text("Found on your network", comment: "Header in the Add Device sheet above devices Roam discovered by itself")
+                    } footer: {
+                        Text(
+                            "Roku devices are added as soon as Roam finds them. An Apple TV shows here until you pair it.",
+                            comment: "Footer in the Add Device sheet under the discovered devices"
+                        )
+                    }
                 #endif
                 Section {
                     TextField("IP Address", text: $ipAddress)
@@ -191,6 +212,8 @@ struct AddDeviceFlow: View {
                             validateAndConnect()
                         }
                         .autocorrectionDisabled()
+                } header: {
+                    Text("Add by IP address", comment: "Header in the Add Device sheet above the field for typing a device's IP address")
                 }
                 Section {
                     if !connectionStatus.isIdle {

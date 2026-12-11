@@ -1,6 +1,7 @@
 @preconcurrency import AVFoundation
 import Foundation
 import Observation
+import RoamAppleTV
 
 /// What the HUD shows after a command ran.
 struct VoiceCommandSummary: Equatable {
@@ -104,14 +105,23 @@ final class VoiceCommandController {
         return false
     }()
 
+    /// Apple TV commands go to Siri on the TV, so they need no on-device transcriber.
+    let supportsAppleTV: Bool = {
+        if #available(iOS 27.0, macOS 27.0, visionOS 27.0, *) { return true }
+        return false
+    }()
+
+    func isAvailable(appleTV: Bool) -> Bool {
+        appleTV ? supportsAppleTV : isSupported
+    }
+
     /// True while the first command downloads the speech model.
     private(set) var downloadingModel = false
 
     var isListening: Bool { phase == .listening || phase == .preparing }
 
     func setDevice(_ selected: Device?) {
-        // Voice commands go out over ECP, which an Apple TV does not speak.
-        let device = selected?.isAppleTV == true ? nil : selected
+        let device = selected
         guard device?.id != self.device?.id else { return }
         if phase.isActive { cancel() }
         self.device = device
@@ -201,7 +211,15 @@ final class VoiceCommandController {
         levels = Array(repeating: 0, count: Self.levelHistory)
         level = 0
 
-        guard let device, let client = monitor.ecpClient,
+        guard let device else {
+            fail(.notConnected)
+            return
+        }
+        if device.isAppleTV {
+            startOnAppleTV(device, generation: generation)
+            return
+        }
+        guard let client = monitor.ecpClient,
             client.location.absoluteString == device.location
         else {
             fail(.notConnected)
@@ -228,14 +246,39 @@ final class VoiceCommandController {
             guard generation == self.generation else { return }
             self.apps = apps
             await begin(
-                context: VoiceSessionContext(
+                .roku(VoiceSessionContext(
                     client: ECPVoiceClient(session: client, monitor: monitor),
                     apps: apps.map { VoiceApp(id: $0.id, name: $0.name) },
                     tvHost: client.location.host()
-                ),
+                )),
                 generation: generation
             )
         }
+    }
+
+    /// Uses the remote screen's Companion connection; Siri on the TV does the rest.
+    private func startOnAppleTV(_ device: Device, generation: Int) {
+        guard let client = try? AppleTVSessionRegistry.session(for: device.id)?.connectedClient() else {
+            fail(.notConnected)
+            return
+        }
+        phase = .preparing
+        startCount += 1
+        Task {
+            guard await VoiceMicrophonePermission.request() else {
+                guard generation == self.generation else { return }
+                fail(.microphonePermissionDenied)
+                return
+            }
+            guard generation == self.generation else { return }
+            apps = []
+            await begin(.appleTV(client), generation: generation)
+        }
+    }
+
+    private enum Target {
+        case roku(VoiceSessionContext)
+        case appleTV(AppleTVClient)
     }
 
     private static func blocksCapture(privateListening: Bool) -> Bool {
@@ -246,12 +289,15 @@ final class VoiceCommandController {
         #endif
     }
 
-    private func begin(context: VoiceSessionContext, generation: Int) async {
+    private func begin(_ target: Target, generation: Int) async {
         guard #available(iOS 27.0, macOS 27.0, visionOS 27.0, *) else {
             fail(.recognizerUnavailable)
             return
         }
-        let run = VoiceCommandRun(backend: VoiceCommandBackends.makeDefault(), context: context)
+        let run = switch target {
+        case .roku(let context): VoiceCommandRun(backend: VoiceCommandBackends.makeDefault(), context: context)
+        case .appleTV(let client): VoiceCommandRun(session: AppleTVSiriVoiceSession(client: client))
+        }
         self.run = run
         do {
             try await run.start(
@@ -516,6 +562,14 @@ extension VoiceCommandController {
         let plan = outcome.plan
         let spoken = String(
             localized: "“\(plan.transcript)”", comment: "The words the user said, shown under a voice command result")
+        if plan.recipeId == VoiceCommandOutcome.appleTVSiriRecipeId {
+            return VoiceCommandSummary(
+                title: String(localized: "Sent to Siri", comment: "Voice command result when Siri on the Apple TV took the command"),
+                detail: String(
+                    localized: "Siri on your Apple TV heard it and is handling it.",
+                    comment: "Voice command result detail when Siri on the Apple TV took the command"),
+                glyph: .symbol("appletv.fill"))
+        }
         if outcome.results.last == .handedToTV {
             return VoiceCommandSummary(
                 title: String(localized: "Sent to your TV", comment: "Voice command result when the TV's own voice search took the command"),
@@ -695,6 +749,10 @@ final class VoiceCommandRun: VoiceCommandRunning {
 
     init(backend: any VoiceCommandBackend, context: VoiceSessionContext) {
         session = backend.startSession(context)
+    }
+
+    init(session: any VoiceCommandSession) {
+        self.session = session
     }
 
     func start(

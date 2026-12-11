@@ -22,7 +22,9 @@ extension RemoteButton {
         case .left: AppleTVKeyPress(.left)
         case .right: AppleTVKeyPress(.right)
         case .select, .enter: AppleTVKeyPress(.select)
-        case .home: AppleTVKeyPress(.home)
+        // The TV button opens the Apple TV app unless the TV is set otherwise;
+        // holding Back goes to the Home Screen either way.
+        case .home: AppleTVKeyPress(.menu, .hold)
         case .back, .backspace: AppleTVKeyPress(.menu)
         // A long press on the touch surface opens the context menu, the
         // closest thing tvOS has to Roku's options key.

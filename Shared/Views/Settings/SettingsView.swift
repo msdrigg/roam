@@ -30,6 +30,7 @@ struct SettingsView: View {
     @State private var deviceListLoader = DeviceListLoader(dataHandler: .shared)
 #if !os(watchOS)
     @State private var appleTVPairing: AppleTVService?
+    @State private var unpairedAppleTVs = UnpairedAppleTVList()
 #endif
     @State private var hiddenDeviceListLoader = HiddenDeviceListLoader(dataHandler: .shared)
     @State private var messageLoader = MessageListLoader(dataHandler: .shared)
@@ -225,8 +226,10 @@ struct SettingsView: View {
         Form {
             Section {
                 if devices.isEmpty {
-                    Text("No devices", comment: "Placeholder for a device selector when there aren't any devices")
-                        .foregroundStyle(Color.secondary)
+                    if !hasUnpairedAppleTVs {
+                        Text("No devices", comment: "Placeholder for a device selector when there aren't any devices")
+                            .foregroundStyle(Color.secondary)
+                    }
                 } else {
                     ForEach(Array(devices.enumerated()), id: \.element.id) { idx, device in
                         DeviceListItem(device: device, idx: idx)
@@ -265,6 +268,11 @@ struct SettingsView: View {
                         deletingIds.formIntersection(ids)
                     }
                 }
+#if !os(watchOS)
+                ForEach(unpairedAppleTVs.services) { service in
+                    UnpairedAppleTVSettingsRow(service: service) { appleTVPairing = service }
+                }
+#endif
 #if os(watchOS)
                 addDeviceButton
 #endif
@@ -320,10 +328,6 @@ struct SettingsView: View {
                 EmptyView()
 #endif
             }
-
-#if !os(watchOS)
-            AppleTVDiscoveredSection(pairing: $appleTVPairing)
-#endif
 
 #if os(watchOS)
             Section {
@@ -638,7 +642,20 @@ struct SettingsView: View {
         .customAccentColorTint()
     }
 
+    private var hasUnpairedAppleTVs: Bool {
+#if os(watchOS)
+        false
+#else
+        !unpairedAppleTVs.services.isEmpty
+#endif
+    }
+
 #if os(iOS)
+    private var touchPadLegendKinds: [DeviceKind] {
+        let kinds = [DeviceKind.roku, .appleTV].filter { kind in devices.contains { $0.kind == kind } }
+        return kinds.isEmpty ? [.roku] : kinds
+    }
+
     @ViewBuilder
     private var touchPadRows: some View {
         Toggle(String(localized: "Use touch pad instead of buttons", comment: "Label on a settings toggle that replaces the remote's buttons with a gesture surface"), isOn: $touchPadEnabled)
@@ -647,7 +664,7 @@ struct SettingsView: View {
                 showingTouchPadLegend = true
             }
             .sheet(isPresented: $showingTouchPadLegend) {
-                TouchPadLegendSheet()
+                TouchPadLegendSheet(kinds: touchPadLegendKinds)
             }
         }
     }

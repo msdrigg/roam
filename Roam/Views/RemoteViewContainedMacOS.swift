@@ -133,7 +133,7 @@
         }
 
         private var showsVoiceCommands: Bool {
-            selectedDevice != nil && !isAppleTV && voiceCommands.isSupported
+            selectedDevice != nil && voiceCommands.isAvailable(appleTV: isAppleTV)
         }
 
         private var networkMonitor: NetworkMonitor {

@@ -97,10 +97,10 @@
             return { startTimedMute($0) }
         }
 
-        private var appleTVTouch: ((AppleTVTouchPhase, CGPoint) -> Void)? {
+        private var appleTVTouch: ((AppleTVTouchPhase, CGPoint, TimeInterval) -> Void)? {
             guard isAppleTV, let session = appDelegate.ecpMonitor.appleTVSession else { return nil }
-            return { phase, point in
-                session.touch(phase, x: point.x, y: point.y)
+            return { phase, point, uptime in
+                session.touch(phase, x: point.x, y: point.y, uptime: uptime)
             }
         }
 
@@ -121,7 +121,7 @@
         }
 
         private var showsVoiceCommands: Bool {
-            isActive && selectedDevice != nil && !isAppleTV && voiceCommands.isSupported
+            isActive && selectedDevice != nil && voiceCommands.isAvailable(appleTV: isAppleTV)
         }
 
         private var showsHeaderMic: Bool {

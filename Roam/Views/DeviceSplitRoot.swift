@@ -1,4 +1,5 @@
 #if !os(watchOS)
+import RoamAppleTV
 import SwiftUI
 
 /// Shared `NavigationSplitView` host used on iPad, macOS, and visionOS.
@@ -58,6 +59,8 @@ struct DeviceSplitRoot<Detail: View>: View {
     private var deviceIds: [String] { devicesLoader.devices ?? [] }
     private var selectedDevice: Device? { primaryDeviceLoader.device }
     private var isEmpty: Bool { devicesLoader.devices != nil && deviceIds.isEmpty }
+    @State private var unpairedAppleTVs = UnpairedAppleTVList()
+    @State private var appleTVPairing: AppleTVService?
 
     var body: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
@@ -150,10 +153,11 @@ struct DeviceSplitRoot<Detail: View>: View {
 
     @ViewBuilder
     private var sidebar: some View {
-        if isEmpty {
+        if isEmpty, unpairedAppleTVs.services.isEmpty {
             emptySidebar
         } else {
             deviceList
+                .appleTVPairingSheet(item: $appleTVPairing)
         }
     }
 
@@ -170,6 +174,15 @@ struct DeviceSplitRoot<Detail: View>: View {
                     )
             }
             .onMove(perform: moveDevices)
+            ForEach(unpairedAppleTVs.services) { service in
+                Button {
+                    appleTVPairing = service
+                } label: {
+                    UnpairedAppleTVCard(service: service)
+                }
+                .buttonStyle(.plain)
+                .listRowInsets(EdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8))
+            }
         }
         .refreshable {
             await runManualScan()

@@ -54,7 +54,7 @@ final class AppleTVSession {
     private var client: AppleTVClient?
     private var connectionTask: Task<Void, Never>?
     private var lostConnection: CheckedContinuation<Void, Never>?
-    private var touchQueue: AsyncStream<(AppleTVTouchPhase, Double, Double)>.Continuation?
+    private var touchQueue: AsyncStream<(AppleTVTouchPhase, Double, Double, TimeInterval)>.Continuation?
     private var touchTask: Task<Void, Never>?
     private var foregroundObserver: (any NSObjectProtocol)?
     private var lastAppsRefresh: Date?
@@ -72,14 +72,14 @@ final class AppleTVSession {
     func start() {
         guard !isShutdown, connectionTask == nil else { return }
         AppleTVSessionRegistry.register(self)
-        let (stream, continuation) = AsyncStream<(AppleTVTouchPhase, Double, Double)>.makeStream(
+        let (stream, continuation) = AsyncStream<(AppleTVTouchPhase, Double, Double, TimeInterval)>.makeStream(
             bufferingPolicy: .bufferingNewest(64))
         touchQueue = continuation
         touchTask = Task { [weak self] in
-            for await (phase, x, y) in stream {
+            for await (phase, x, y, uptime) in stream {
                 guard let client = self?.client else { continue }
                 do {
-                    try await client.touch(phase, x: x, y: y)
+                    try await client.touch(phase, x: x, y: y, uptime: uptime)
                 } catch {
                     Log.connection.notice("Apple TV touch failed: \(error, privacy: .public)")
                 }
@@ -149,6 +149,8 @@ final class AppleTVSession {
                     try await client.powerOff()
                 }
             } else if let keyPress = button.appleTVKeyPress {
+                Log.connection.notice(
+                    "Apple TV press \(button.description, privacy: .public) as \(keyPress.button.rawValue, privacy: .public) \(String(describing: keyPress.action), privacy: .public)")
                 try await client.press(keyPress.button, keyPress.action)
             } else {
                 Log.connection.notice("No Apple TV equivalent for \(button.description, privacy: .public)")
@@ -218,9 +220,9 @@ final class AppleTVSession {
 
     /// Sends touches in order without making the caller wait on the network.
     /// `x` and `y` run 0...1000 from the top-left.
-    func touch(_ phase: AppleTVTouchPhase, x: Double, y: Double) {
+    func touch(_ phase: AppleTVTouchPhase, x: Double, y: Double, uptime: TimeInterval) {
         guard state == .connected else { return }
-        touchQueue?.yield((phase, min(max(x, 0), 1000), min(max(y, 0), 1000)))
+        touchQueue?.yield((phase, min(max(x, 0), 1000), min(max(y, 0), 1000), uptime))
     }
 
     func apps() async throws -> [AppleTVApp] {
@@ -258,7 +260,7 @@ final class AppleTVSession {
 
     // MARK: - Connection
 
-    private func connectedClient() throws -> AppleTVClient {
+    func connectedClient() throws -> AppleTVClient {
         guard let client, state == .connected else {
             reconnectNow()
             throw paired ? AppleTVSessionError.notConnected : AppleTVSessionError.notPaired

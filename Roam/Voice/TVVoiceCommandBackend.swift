@@ -1,5 +1,6 @@
 @preconcurrency import AVFoundation
 import Foundation
+import RoamAppleTV
 
 /// Converts microphone buffers to what the TV's voice capture takes: 16 kHz
 /// mono signed 16 bit little-endian PCM in 20 ms frames. Not thread safe.
@@ -255,4 +256,113 @@ extension VoiceCommandOutcome {
     /// transcript and no plan to report.
     static let handedToTV = VoiceCommandOutcome(
         plan: VoiceActionPlan(transcript: "", recipeId: "tv.voice", actions: []), results: [.handedToTV])
+}
+
+/// Streams the microphone to Siri on an Apple TV, which recognises and runs
+/// the command itself, as it does for the iPhone's Apple TV Remote.
+@available(iOS 27.0, macOS 27.0, visionOS 27.0, *)
+final class AppleTVSiriVoiceSession: VoiceCommandSession, @unchecked Sendable {
+    let events: AsyncStream<VoiceCommandEvent>
+    private let continuation: AsyncStream<VoiceCommandEvent>.Continuation
+    private let packets: AsyncStream<[Data]>.Continuation
+    private let lock = NSLock()
+    private var ended = false
+    private var cancelled = false
+    private var loudBuffers = 0
+    /// Encoding happens here so packets leave in capture order.
+    private let audioQueue = DispatchQueue(label: "com.msdrigg.roam.appletv-siri-audio")
+    private let encoder: SiriOpusEncoder?
+    private var task: Task<Void, Never>?
+
+    init(client: AppleTVClient) {
+        (events, continuation) = AsyncStream.makeStream(of: VoiceCommandEvent.self)
+        let (stream, packets) = AsyncStream.makeStream(of: [Data].self)
+        self.packets = packets
+        encoder = try? SiriOpusEncoder()
+        task = Task { [weak self] in
+            await self?.run(client: client, packets: stream)
+        }
+    }
+
+    private func run(client: AppleTVClient, packets: AsyncStream<[Data]>) async {
+        continuation.yield(.preparing(downloadingModel: false))
+        guard encoder != nil else {
+            finish(.failed(.audioFailed("Opus encoder unavailable")))
+            return
+        }
+        do {
+            try await client.beginSiri()
+        } catch {
+            Log.voice.error("Apple TV Siri did not start: \(error, privacy: .public)")
+            try? await client.endSiri()
+            finish(.failed(.commandFailed(error.localizedDescription)))
+            return
+        }
+        continuation.yield(.listening)
+        for await batch in packets {
+            do {
+                try await client.sendSiriAudio(batch)
+            } catch {
+                Log.voice.error("Apple TV Siri audio failed: \(error, privacy: .public)")
+                break
+            }
+        }
+        // Always release the Siri button, or the TV keeps listening.
+        try? await client.endSiri()
+        guard !lock.withLock({ cancelled }) else { return }
+        Log.voice.notice("Voice command handed to Siri on the Apple TV")
+        finish(.finished(.handedToAppleTV))
+    }
+
+    private func finish(_ event: VoiceCommandEvent) {
+        continuation.yield(event)
+        continuation.finish()
+    }
+
+    func append(_ buffer: AVReadOnlyAudioPCMBuffer) {
+        let loud = VoiceAudioCapture.level(of: buffer) >= 0.35
+        let (accept, speechBegan): (Bool, Bool) = lock.withLock {
+            guard !ended else { return (false, false) }
+            if loud { loudBuffers += 1 }
+            return (true, loud && loudBuffers == 4)
+        }
+        guard accept, let encoder else { return }
+        let copy = AVAudioPCMBuffer(copying: buffer)
+        audioQueue.async { [packets] in
+            let encoded = encoder.encode(copy)
+            if !encoded.isEmpty { packets.yield(encoded) }
+        }
+        // Siri sends no transcript back, so this is what tells the controller
+        // that silence from here on means the command is over.
+        if speechBegan { continuation.yield(.speechDetected) }
+    }
+
+    func endOfSpeech() {
+        let first: Bool = lock.withLock {
+            defer { ended = true }
+            return !ended
+        }
+        guard first else { return }
+        audioQueue.async { [packets, encoder] in
+            if let tail = encoder?.flush(), !tail.isEmpty { packets.yield(tail) }
+            packets.finish()
+        }
+    }
+
+    func cancel() {
+        lock.withLock {
+            cancelled = true
+            ended = true
+        }
+        audioQueue.async { [packets] in packets.finish() }
+        continuation.finish()
+    }
+}
+
+extension VoiceCommandOutcome {
+    static let appleTVSiriRecipeId = "appletv.siri"
+
+    /// Siri on the Apple TV recognised and ran the command.
+    static let handedToAppleTV = VoiceCommandOutcome(
+        plan: VoiceActionPlan(transcript: "", recipeId: appleTVSiriRecipeId, actions: []), results: [.handedToTV])
 }

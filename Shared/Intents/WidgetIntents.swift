@@ -455,6 +455,11 @@ private enum IntentError: Swift.Error, CustomLocalizedStringResourceConvertible 
     }
 }
 
+// The in-app error alert reads `LocalizedError`, not the App Intents resource.
+extension IntentError: LocalizedError {
+    var errorDescription: String? { String(localized: localizedStringResource) }
+}
+
 extension  AppLink: AppEntity {
     public static let typeDisplayRepresentation = TypeDisplayRepresentation(name: LocalizedStringResource("TV App", comment: "TV App Selection option"))
     public static let defaultQuery =  AppLinkQuery()

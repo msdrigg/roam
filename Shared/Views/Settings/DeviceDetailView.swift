@@ -291,6 +291,10 @@ struct DeviceDetailView: View {
                             }
                         }
 
+                        if let device, device.canFindRemote {
+                            FindRemoteRow(device: device)
+                        }
+
                         if let device, showTVVoiceRows {
                             TVVoiceSettingsRows(location: device.location)
                         }
@@ -487,6 +491,62 @@ struct DeviceDetailView: View {
                 }
             }
         }
+    }
+}
+
+/// A settings row that asks a Roku to play its remote's lost-remote sound.
+/// The result shows in the row, since the form already owns an error alert.
+struct FindRemoteRow: View {
+    let device: Device
+
+    private enum Status: Equatable {
+        case idle, sending, sent, failed
+    }
+
+    @State private var status = Status.idle
+
+    var body: some View {
+        LabeledContent {
+            HStack(spacing: 8) {
+                switch status {
+                case .idle:
+                    EmptyView()
+                case .sending:
+                    ProgressView().controlSize(.mini)
+                case .sent:
+                    Text("Playing", comment: "Shown after the remote has been asked to play its find-me sound")
+                        .foregroundStyle(.secondary)
+                case .failed:
+                    Text("Couldn't reach TV", comment: "Shown when the Find Remote request fails")
+                        .foregroundStyle(.red)
+                }
+                Button(String(localized: "Play Sound", comment: "Button that makes a Roku remote play a sound")) {
+                    Task { await findRemote() }
+                }
+                .disabled(status == .sending)
+                #if os(macOS)
+                    .controlSize(.small)
+                #endif
+            }
+            .font(.callout)
+        } label: {
+            Text("Find Remote", comment: "Settings label for making a Roku remote play a sound")
+        }
+    }
+
+    private func findRemote() async {
+        status = .sending
+        do {
+            try await clickButton(button: .findRemote, device: device)
+            status = .sent
+            Log.userInteraction.notice("Find Remote sent to \(device.name, privacy: .public)")
+        } catch {
+            Log.userInteraction.error("Find Remote failed: \(error, privacy: .public)")
+            status = .failed
+        }
+        let shown = status
+        try? await Task.sleep(for: .seconds(8))
+        if status == shown { status = .idle }
     }
 }
 

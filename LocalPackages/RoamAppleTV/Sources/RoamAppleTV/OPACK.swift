@@ -99,12 +99,13 @@ enum OPACK {
             withUnsafeBytes(of: u.uuid) { out.append(contentsOf: $0) }
         case .int(let v):
             if v >= 0 && v < 0x28 { return Data([UInt8(v + 8)]) }
+            // Sized integers are signed on the wire: 200 in one byte reads back as -56.
             let bits = UInt64(bitPattern: v)
-            if v >= 0 && v <= 0xFF {
+            if Int8(exactly: v) != nil {
                 out.append(0x30); out.append(littleEndian: bits, count: 1)
-            } else if v >= 0 && v <= 0xFFFF {
+            } else if Int16(exactly: v) != nil {
                 out.append(0x31); out.append(littleEndian: bits, count: 2)
-            } else if v >= 0 && v <= 0xFFFF_FFFF {
+            } else if Int32(exactly: v) != nil {
                 out.append(0x32); out.append(littleEndian: bits, count: 4)
             } else {
                 out.append(0x33); out.append(littleEndian: bits, count: 8)
@@ -193,7 +194,8 @@ enum OPACK {
             case 0x30...0x33:
                 let n = 1 << Int(tag & 0x0F)
                 let raw = try uint(n)
-                value = .int(n == 8 ? Int64(bitPattern: raw) : Int64(raw))
+                let unused = UInt64(64 - 8 * n)
+                value = .int(Int64(bitPattern: raw << unused) >> Int64(unused))
             case 0x35:
                 value = .double(Double(Float(bitPattern: UInt32(try uint(4)))))
             case 0x36:

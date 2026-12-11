@@ -27,8 +27,10 @@ private final class ClientEvents: Sendable {
     let textFocus = Broadcaster<String?>()
     let power = Broadcaster<Bool>()
     let mediaControlFlags = Mutex<Int64?>(nil)
+    let raw = Broadcaster<String>()
 
     func handle(_ name: String, _ content: OPACKValue) {
+        raw.yield("\(name): \(content.debugText())")
         switch name {
         case "_tiStarted":
             textFocus.yield(content["_tiD"]?.dataValue.flatMap { RTI.parseSession($0)?.text } ?? "")
@@ -56,6 +58,9 @@ public actor AppleTVClient {
     private var connecting: Task<CompanionConnection, Error>?
     private var sessionID: UInt64 = 0
     private var touchEpoch = ContinuousClock.now
+    private var lastInput: ContinuousClock.Instant?
+    private var screensaverPossible = true
+    private var touchEpochUptime = ProcessInfo.processInfo.systemUptime
 
     public init(service: AppleTVService, credentials: AppleTVCredentials) {
         self.init(service: service, credentials: credentials, clientName: "Roam")
@@ -74,6 +79,8 @@ public actor AppleTVClient {
 
     /// Power state pushed by the TV: true when awake or showing the screensaver.
     public nonisolated var powerUpdates: AsyncStream<Bool> { events.power.stream() }
+
+    nonisolated var probeEvents: Broadcaster<String> { events.raw }
 
     // MARK: Connection
 
@@ -96,7 +103,7 @@ public actor AppleTVClient {
         events.state.yield(.disconnected)
     }
 
-    private func liveConnection() async throws -> CompanionConnection {
+    func liveConnection() async throws -> CompanionConnection {
         if let connection, !connection.isClosed { return connection }
         if let connecting { return try await connecting.value }
         let task = Task { try await establish() }
@@ -152,7 +159,7 @@ public actor AppleTVClient {
         let digest = Array(HAPCrypto.hkdf(Data(credentials.clientID.utf8), salt: "Roam", info: "rpid").prefix(6))
         let rpID = digest.map { String(format: "%02x", $0) }.joined()
         let pubID = ([(digest[0] & 0xFE) | 0x02] + digest[1...]).map { String(format: "%02X", $0) }.joined(separator: ":")
-        _ = try await connection.request("_systemInfo", [
+        var info: OPACKValue = [
             "_bf": 0,
             "_cf": 512,
             "_clFl": 128,
@@ -163,10 +170,34 @@ public actor AppleTVClient {
             "_sv": "170.18",
             "model": "iPhone10,6",
             "name": .string(clientName),
-        ])
+        ]
+        if ProcessInfo.processInfo.environment["ATV_SYSINFO_NEW"] != nil {  // TEMP
+            info = [
+                "_bf": 0,
+                "_cf": 512,
+                "_clFl": 128,
+                "_i": .string(rpID),
+                "_idsID": .data(Data(credentials.clientID.utf8)),
+                "_pubID": .string(pubID),
+                "_sf": .int(1_099_511_628_032),
+                "_sv": "715.2",
+                "_osV": "27.2.1",
+                "model": "iPhone17,5",
+                "productType": "iPhone17,5",
+                "userInterfaceIdiom": "PHONE",
+                "name": .string(clientName),
+            ]
+        }
+        if ProcessInfo.processInfo.environment["ATV_NO_SYSINFO"] == nil {  // TEMP
+            _ = try await connection.request("_systemInfo", info)
+        }
 
-        touchEpoch = .now
-        _ = try await connection.request("_touchStart", ["_height": 1000.0, "_tFl": 0, "_width": 1000.0])
+        let touchLate = ProcessInfo.processInfo.environment["ATV_TOUCH_LATE"] != nil  // TEMP
+        if !touchLate {
+            touchEpoch = .now
+            touchEpochUptime = ProcessInfo.processInfo.systemUptime
+            _ = try await connection.request("_touchStart", ["_height": 1000.0, "_tFl": 0, "_width": 1000.0])
+        }
 
         let localSID = UInt64(UInt32.random(in: 0...UInt32.max))
         let session = try await connection.request("_sessionStart", ["_srvT": "com.apple.tvremoteservices",
@@ -174,12 +205,27 @@ public actor AppleTVClient {
         let remoteSID = UInt64(bitPattern: session["_c"]?["_sid"]?.intValue ?? 0)
         sessionID = remoteSID << 32 | localSID
 
-        _ = try? await connection.request("TVRCSessionStart", ["ProtocolVersionKey": "1.2"], timeout: 2)
+        let inUse = ProcessInfo.processInfo.environment["ATV_INUSE"] != nil  // TEMP
+        _ = try? await connection.request("TVRCSessionStart", ["ProtocolVersionKey": "1.2"], timeout: 2,
+                                          extra: inUse ? [OPACKPair("_inUseProc", "tvremoted")] : [])
+        if ProcessInfo.processInfo.environment["ATV_FETCH"] != nil {  // TEMP: the iPhone remote's start-up requests.
+            await withTaskGroup(of: Void.self) { group in
+                for name in ["FetchAttentionState", "FetchSiriRemoteInfo", "FetchSupportedActionsEvent",
+                             "FetchCurrentNowPlayingInfoEvent", "FetchCurrentTopShelfItemsEvent", "FetchMediaControlStatus"] {
+                    group.addTask { _ = try? await connection.request(name, [:], timeout: 3) }
+                }
+            }
+        }
+        if touchLate {
+            touchEpoch = .now
+            touchEpochUptime = ProcessInfo.processInfo.systemUptime
+            _ = try await connection.request("_touchStart", ["_height": 1000.0, "_tFl": 0, "_width": 1000.0])
+        }
 
         if let ti = try? await connection.request("_tiStart", [:], timeout: 2) {
             events.textFocus.yield(ti["_c"]?["_tiD"]?.dataValue.flatMap { RTI.parseSession($0)?.text })
         }
-        for name in ["_iMC", "SystemStatus", "TVSystemStatus"] {
+        for name in ProcessInfo.processInfo.environment["ATV_NO_INTEREST"] != nil ? [] : ["_iMC", "SystemStatus", "TVSystemStatus"] {
             try connection.event("_interest", ["_regEvents": [.string(name)]])
         }
         if let state = try? await attentionState(connection) {
@@ -227,7 +273,26 @@ public actor AppleTVClient {
         _ = try await liveConnection().request("_hidC", ["_hBtS": down ? 1 : 2, "_hidC": .int(code)])
     }
 
+    /// The screensaver needs minutes without input to start, and the TV does
+    /// not push a status event when it does, so a pause is what arms the check.
+    private func noteInput() {
+        let now = ContinuousClock.now
+        if let lastInput, now - lastInput > .seconds(60) { screensaverPossible = true }
+        lastInput = now
+    }
+
+    private func screensaverShowing() async -> Bool {
+        guard screensaverPossible, let connection = try? await liveConnection() else { return false }
+        screensaverPossible = false
+        return (try? await attentionState(connection)) == 2
+    }
+
     public func press(_ button: AppleTVButton, _ action: AppleTVPressAction = .tap) async throws {
+        noteInput()
+        // Select does nothing on the screensaver. Menu dismisses it.
+        if button == .select, action == .tap, await screensaverShowing() {
+            return try await press(.menu)
+        }
         if let media = Self.mediaCommand(button) {
             for _ in 0..<(action == .doubleTap ? 2 : 1) {
                 _ = try await liveConnection().request("_mcc", media)
@@ -259,15 +324,50 @@ public actor AppleTVClient {
     }
 
     /// Touchpad coordinates run 0...1000 on both axes, origin top-left.
-    public func touch(_ phase: AppleTVTouchPhase, x: Double, y: Double) async throws {
-        let connection = try await liveConnection()
-        let elapsed = ContinuousClock.now - touchEpoch
-        let ns = elapsed.components.seconds * 1_000_000_000 + elapsed.components.attoseconds / 1_000_000_000
-        let phaseCode: Int64 = switch phase {
-        case .began: 1
-        case .moved: 3
-        case .ended: 4
+    /// `uptime` is when the touch happened on the `systemUptime` clock, as
+    /// `UITouch.timestamp` reports it. The TV derives swipe velocity from these
+    /// stamps, and ignores any older than the last it saw, even across
+    /// connections, so they are absolute like the iPhone remote's.
+    public func touch(_ phase: AppleTVTouchPhase, x: Double, y: Double, uptime: TimeInterval? = nil) async throws {
+        switch phase {
+        case .holdBegan:
+            // Select goes down first, then phase 5 cancels any touch in progress.
+            try await hid(6, down: true)
+        case .holdEnded:
+            try await hid(6, down: false)
+            return
+        case .began, .moved, .ended:
+            break
         }
+        noteInput()
+        let connection = try await liveConnection()
+        let ns: Int64
+        if let uptime {
+            ns = Int64(uptime * 1_000_000_000)
+        } else if ProcessInfo.processInfo.environment["ATV_TOUCH_ABS"] != nil {
+            ns = Int64(ProcessInfo.processInfo.systemUptime * 1_000_000_000)
+        } else {
+            let elapsed = ContinuousClock.now - touchEpoch
+            ns = elapsed.components.seconds * 1_000_000_000 + elapsed.components.attoseconds / 1_000_000_000
+        }
+        // 1 began, 2 moved, 4 ended. pyatv sends 3 for moves, which the TV
+        // treats as a resting finger; 3 on release never ends the touch.
+        var phaseCode: Int64 = switch phase {
+        case .began: 1
+        case .moved: 2
+        case .ended: 4
+        case .holdBegan, .holdEnded: 5
+        }
+        // TEMP: touch experiments from atvctl.
+        if let codes = ProcessInfo.processInfo.environment["ATV_TOUCH_PHASES"]?.split(separator: ",").compactMap({ Int64($0) }), codes.count == 3 {
+            phaseCode = switch phase {
+            case .began: codes[0]
+            case .moved: codes[1]
+            case .ended: codes[2]
+            case .holdBegan, .holdEnded: 5
+            }
+        }
+        let (x, y) = phase == .holdBegan ? (0.0, 0.0) : (x, y)
         try connection.event("_hidT", [
             "_ns": .int(max(0, ns)),
             "_tFg": 1,

@@ -1,4 +1,5 @@
 #if os(iOS)
+import RoamAppleTV
 import SwiftUI
 
 /// Lets the remote's device name list the pager's devices and switch to one.
@@ -40,6 +41,8 @@ struct PhoneDeviceDetailPager: View {
 
     @Binding private var selectedDeviceId: String?
     @State private var sidebarDropTargetId: String?
+    @State private var unpairedAppleTVs = UnpairedAppleTVList()
+    @State private var appleTVPairing: AppleTVService?
     // The page order is frozen at push time. `allDeviceIds` reorders itself
     // underneath us - discovery inserts new devices at the front, and the
     // "recently used" sort moves whatever page the user lands on to the top -
@@ -363,12 +366,23 @@ struct PhoneDeviceDetailPager: View {
                         }
                     }
                 }
+                ForEach(unpairedAppleTVs.services) { service in
+                    Button {
+                        appleTVPairing = service
+                    } label: {
+                        UnpairedAppleTVCard(service: service)
+                            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("UnpairedAppleTV_\(service.id)")
+                }
             }
             .animation(.snappy, value: allDeviceIds)
             .padding(.horizontal, 12)
             .padding(.top, 24)
             .padding(.bottom, 12)
         }
+        .appleTVPairingSheet(item: $appleTVPairing)
         .scrollIndicators(.hidden)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             DeviceSidebarFooter(deviceCount: allDeviceIds.count)
@@ -685,7 +699,7 @@ struct PhoneDeviceDetailPager: View {
     }
 
     private var showsVoiceButton: Bool {
-        appDelegate.voiceCommands.isSupported && !appDelegate.ecpMonitor.isAppleTV
+        appDelegate.voiceCommands.isAvailable(appleTV: appDelegate.ecpMonitor.isAppleTV)
     }
 
     private func headphonesButton(_ style: TouchPadHeadphonesButton.Style) -> some View {

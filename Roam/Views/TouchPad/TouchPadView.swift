@@ -30,7 +30,7 @@ struct TouchPadView<Title: View>: View {
     let action: (RemoteButton) -> Void
     let onTimedMute: (Int) -> Void
     /// Sends the field's touches as they happen instead of as arrow presses.
-    var onRawTouch: ((AppleTVTouchPhase, CGPoint) -> Void)?
+    var onRawTouch: ((AppleTVTouchPhase, CGPoint, TimeInterval) -> Void)?
     @ViewBuilder let title: () -> Title
 
     @Environment(\.isEnabled) private var isEnabled
@@ -215,7 +215,7 @@ struct TouchPadView<Title: View>: View {
                 }
             } label: {
                 VStack(spacing: 10) {
-                    TouchPadLegend(style: .compact)
+                    TouchPadLegend(style: .compact, kind: onRawTouch == nil ? .roku : .appleTV)
                     Text("Tap to start", comment: "Dismisses the touch pad's first-run gesture guide")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(.tint)
@@ -669,7 +669,7 @@ struct TouchPadPadRemote<Title: View, KeyboardButton: View, VoiceButton: View>: 
     let pressCounter: (RemoteButton) -> Int
     let action: (RemoteButton) -> Void
     let onTimedMute: (Int) -> Void
-    var onRawTouch: ((AppleTVTouchPhase, CGPoint) -> Void)?
+    var onRawTouch: ((AppleTVTouchPhase, CGPoint, TimeInterval) -> Void)?
     @ViewBuilder let title: () -> Title
     @ViewBuilder let keyboardButton: () -> KeyboardButton
     @ViewBuilder let voiceButton: () -> VoiceButton

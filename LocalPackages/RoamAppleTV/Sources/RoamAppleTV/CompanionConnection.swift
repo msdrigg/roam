@@ -221,9 +221,15 @@ final class CompanionConnection: Sendable {
     }
 
     /// Sends a request (`_t` 2) and waits for the response with the same `_x`.
-    func request(_ identifier: String, _ content: OPACKValue = [:], timeout: TimeInterval = 5) async throws -> OPACKValue {
+    func request(_ identifier: String, _ content: OPACKValue = [:], timeout: TimeInterval = 5,
+                 extra: [OPACKPair] = []) async throws -> OPACKValue {
         let xid = nextXID()
-        let message: OPACKValue = ["_i": .string(identifier), "_t": 2, "_c": content, "_x": .int(xid)]
+        var message: OPACKValue = ["_i": .string(identifier), "_t": 2, "_c": content, "_x": .int(xid)]
+        if ProcessInfo.processInfo.environment["ATV_BTHP"] != nil || !extra.isEmpty {  // TEMP
+            var pairs = message.pairs ?? []
+            if ProcessInfo.processInfo.environment["ATV_BTHP"] != nil { pairs.append(OPACKPair("_btHP", false)) }
+            message = .dictionary(pairs + extra)
+        }
         let response: OPACKValue = try await withCheckedThrowingContinuation { cont in
             let registered: Bool = state.withLock { s in
                 guard !s.closed else { return false }

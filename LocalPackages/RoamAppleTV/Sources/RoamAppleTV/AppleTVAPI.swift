@@ -97,6 +97,9 @@ public enum AppleTVPressAction: Sendable {
 
 public enum AppleTVTouchPhase: Sendable {
     case began, moved, ended
+    /// A still finger held long enough for a context menu. The iPhone remote
+    /// holds Select until the finger lifts.
+    case holdBegan, holdEnded
 }
 
 public struct AppleTVApp: Sendable, Hashable, Codable, Identifiable {

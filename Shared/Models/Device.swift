@@ -69,6 +69,12 @@ public struct Device: AppEntity, Equatable, Identifiable, Hashable, Codable {
         kind == .appleTV
     }
 
+    /// Only Roku remotes with a speaker can be found, and the TV reports that
+    /// through `supports-find-remote` in device-info.
+    var canFindRemote: Bool {
+        !isAppleTV && supportsFindRemote == true
+    }
+
     var fallbackSystemImage: String {
         isAppleTV ? "appletv" : "tv"
     }

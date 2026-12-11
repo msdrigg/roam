@@ -1,7 +1,8 @@
 #if !os(watchOS)
 import SwiftUI
 
-/// Attaches the standard Edit + Delete actions to a device row or card.
+/// Attaches the standard Edit + Delete actions, plus Find Remote for a Roku
+/// whose remote can play a sound, to a device row or card.
 ///
 /// On touch platforms the actions are exposed via `.swipeActions` so the user
 /// can swipe-from-trailing on a sidebar card to reveal them. On every platform
@@ -15,6 +16,16 @@ struct DeviceActionsModifier: ViewModifier {
 
     @State private var showDeleteConfirmation = false
     @State private var deviceError: Error?
+    @State private var findRemoteError: Error?
+    @State private var findRemoteSent = 0
+    @State private var deviceLoader: DeviceLoader
+
+    init(deviceId: String, deviceName: String?, onEdit: @escaping () -> Void) {
+        self.deviceId = deviceId
+        self.deviceName = deviceName
+        self.onEdit = onEdit
+        _deviceLoader = State(initialValue: DeviceLoader(deviceId: deviceId, dataHandler: .shared))
+    }
 
     func body(content: Content) -> some View {
         content
@@ -45,6 +56,16 @@ struct DeviceActionsModifier: ViewModifier {
             }
         #endif
             .contextMenu {
+                if let device = deviceLoader.device, device.canFindRemote {
+                    Button {
+                        findRemote(device)
+                    } label: {
+                        Label(
+                            String(localized: "Find Remote", comment: "Context-menu action that makes a Roku remote play a sound"),
+                            systemImage: "av.remote"
+                        )
+                    }
+                }
                 Button {
                     onEdit()
                 } label: {
@@ -87,6 +108,26 @@ struct DeviceActionsModifier: ViewModifier {
                 )
             }
             .alertingError(message: String(localized: "Failed to Delete Device", comment: "Alert title when deleting a device fails"), error: $deviceError)
+            .alertingError(
+                message: String(localized: "Couldn't Find Remote", comment: "Alert title when the Find Remote request fails"),
+                error: $findRemoteError
+            )
+        #if !os(visionOS)
+            .sensoryFeedback(.success, trigger: findRemoteSent)
+        #endif
+    }
+
+    private func findRemote(_ device: Device) {
+        Task {
+            do {
+                try await clickButton(button: .findRemote, device: device)
+                findRemoteSent += 1
+                Log.userInteraction.notice("Find Remote sent to \(device.name, privacy: .public) from device menu")
+            } catch {
+                Log.userInteraction.error("Find Remote failed: \(error, privacy: .public)")
+                findRemoteError = error
+            }
+        }
     }
 
     private var deleteConfirmationTitle: String {

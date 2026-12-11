@@ -1,4 +1,5 @@
 #if os(iOS)
+import RoamAppleTV
 import SwiftUI
 import UIKit
 
@@ -27,6 +28,8 @@ struct PhoneHomeView: View {
     @State private var scanIPV4Actor: DeviceDiscoveryActor?
     @State private var scanSSDPActor: DeviceDiscoveryActor?
     @State private var dropTargetId: String?
+    @State private var unpairedAppleTVs = UnpairedAppleTVList()
+    @State private var appleTVPairing: AppleTVService?
 
     // Shared by both navigation modes and the compact grid zoom transition.
     @State private var selectedDeviceId: String?
@@ -166,6 +169,14 @@ struct PhoneHomeView: View {
                     )
                 )
                 .customAccentColorTint()
+                .sheet(item: $appleTVPairing) { service in
+                    AppleTVPairingSheet(service: service) { paired in
+                        appleTVPairing = nil
+                        if paired {
+                            openAfterPairing(Device.appleTVUDN(serviceID: service.id))
+                        }
+                    }
+                }
         }
     }
 
@@ -326,7 +337,7 @@ struct PhoneHomeView: View {
 
     @ViewBuilder
     private var content: some View {
-        if isEmpty {
+        if isEmpty, unpairedAppleTVs.services.isEmpty {
             emptyContent
         } else {
             deviceGrid
@@ -351,13 +362,58 @@ struct PhoneHomeView: View {
                         }
                     }
                 }
+                ForEach(unpairedRows, id: \.self) { row in
+                    HStack(alignment: .top, spacing: 12) {
+                        ForEach(row) { service in
+                            unpairedCard(for: service)
+                                .frame(maxWidth: .infinity)
+                        }
+                        if row.count < cardColumns {
+                            Color.clear
+                                .frame(maxWidth: .infinity, maxHeight: 0)
+                        }
+                    }
+                }
             }
             .animation(.snappy, value: deviceIds)
+            .animation(.snappy, value: unpairedAppleTVs.services)
             .padding(.horizontal, 16)
             .padding(.top, 8)
             .padding(.bottom, 24)
         }
         .refreshable { await runManualScan() }
+    }
+
+    private var unpairedRows: [[AppleTVService]] {
+        let services = unpairedAppleTVs.services
+        return stride(from: 0, to: services.count, by: cardColumns).map {
+            Array(services[$0..<min($0 + cardColumns, services.count)])
+        }
+    }
+
+    private func unpairedCard(for service: AppleTVService) -> some View {
+        Button {
+            appleTVPairing = service
+        } label: {
+            UnpairedAppleTVCard(service: service)
+                .background(cardBackground)
+                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("UnpairedAppleTV_\(service.id)")
+    }
+
+    /// Opens the remote once the newly paired TV has its card to zoom from.
+    private func openAfterPairing(_ deviceId: String) {
+        Task {
+            for _ in 0..<20 where !deviceIds.contains(deviceId) {
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            try? await Task.sleep(for: .milliseconds(400))
+            if deviceIds.contains(deviceId) {
+                openDevice(deviceId)
+            }
+        }
     }
 
     /// Two columns once the width is regular, such as iPhone Duo's inner

@@ -31,12 +31,13 @@ final class TouchPadModel {
 
     @ObservationIgnored var onPress: (RemoteButton) -> Void = { _ in }
     /// Set for an Apple TV, which takes the finger's path itself. Points run
-    /// 0...1000 across the field.
-    @ObservationIgnored var onRawTouch: ((AppleTVTouchPhase, CGPoint) -> Void)?
+    /// 0...1000 across the TV's touch surface.
+    @ObservationIgnored var onRawTouch: ((AppleTVTouchPhase, CGPoint, TimeInterval) -> Void)?
     @ObservationIgnored var onTimedMute: (Int) -> Void = { _ in }
     @ObservationIgnored var onSwipe: () -> Void = {}
 
-    @ObservationIgnored private var rawTouch: (id: Int, start: CGPoint, time: TimeInterval, last: CGPoint)?
+    @ObservationIgnored private var rawTouch: RawTouch?
+    @ObservationIgnored private var holdTimer: Timer?
     @ObservationIgnored private var engine: TouchPadEngine
     @ObservationIgnored private var knurlBase: CGFloat = 0
     @ObservationIgnored private var serial = 0
@@ -82,37 +83,41 @@ final class TouchPadModel {
         apply(engine.handle(touch))
     }
 
-    /// One finger in the field goes to the TV as raw touches, and a short
+    /// One finger in the field drives a virtual touch on the TV, and a short
     /// still tap also clicks. Zones and the volume rail keep the engine.
-    private func forwardRaw(_ touch: TouchPadTouch, to send: (AppleTVTouchPhase, CGPoint) -> Void) -> Bool {
-        let field = engine.layout.field
-        guard field.width > 0, field.height > 0 else { return false }
-        let scaled = CGPoint(
-            x: min(max((touch.point.x - field.minX) / field.width, 0), 1) * 1000,
-            y: min(max((touch.point.y - field.minY) / field.height, 0), 1) * 1000)
-
-        guard let active = rawTouch else {
+    private func forwardRaw(_ touch: TouchPadTouch, to send: @escaping (AppleTVTouchPhase, CGPoint, TimeInterval) -> Void) -> Bool {
+        guard var active = rawTouch else {
             guard touch.phase == .began, !engine.isTracking, engine.layout.region(at: touch.point) == .field else {
                 return false
             }
-            rawTouch = (touch.id, touch.point, touch.time, scaled)
+            rawTouch = RawTouch(id: touch.id, start: touch.point, time: touch.time, virtual: AppleTVVirtualTouch(send: send))
             glowPoints[touch.id] = touch.point
             isTouching = true
-            send(.began, scaled)
+            scheduleRawHold(id: touch.id, at: touch.time + TouchPadTuning.holdDelay)
             return true
         }
         guard active.id == touch.id else { return true }
+        let offset = CGPoint(x: touch.point.x - active.start.x, y: touch.point.y - active.start.y)
         switch touch.phase {
         case .began, .moved:
-            rawTouch?.last = scaled
+            active.maxTravel = max(active.maxTravel, hypot(offset.x, offset.y))
+            if !active.held {
+                active.virtual.move(by: offset, downTime: active.time, time: touch.time)
+            }
+            rawTouch = active
             glowPoints[touch.id] = touch.point
-            send(.moved, scaled)
         case .ended, .cancelled:
             rawTouch = nil
             glowPoints[touch.id] = nil
             isTouching = false
-            send(.ended, scaled)
-            let travel = hypot(touch.point.x - active.start.x, touch.point.y - active.start.y)
+            holdTimer?.invalidate()
+            holdTimer = nil
+            if active.held {
+                send(.holdEnded, .zero, touch.time)
+                return true
+            }
+            active.virtual.end(downTime: active.time, time: touch.time)
+            let travel = hypot(offset.x, offset.y)
             if touch.phase == .ended, travel < TouchPadTuning.tapSlop, touch.time - active.time < TouchPadTuning.holdDelay {
                 light.impactOccurred()
                 serial += 1
@@ -125,12 +130,37 @@ final class TouchPadModel {
         return true
     }
 
+    /// A finger still within tap distance at the hold delay holds Select, which
+    /// opens the TV's context menu, until it lifts.
+    private func scheduleRawHold(id: Int, at deadline: TimeInterval) {
+        holdTimer?.invalidate()
+        let timer = Timer(timeInterval: max(0, deadline - CACurrentMediaTime()), repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, var active = self.rawTouch, active.id == id,
+                      active.maxTravel < TouchPadTuning.tapSlop else { return }
+                active.held = true
+                self.rawTouch = active
+                self.medium.impactOccurred()
+                active.virtual.send(.holdBegan, .zero, CACurrentMediaTime())
+            }
+        }
+        timer.tolerance = 0
+        RunLoop.main.add(timer, forMode: .common)
+        holdTimer = timer
+    }
+
     func reset() {
-        if let rawTouch {
+        holdTimer?.invalidate()
+        holdTimer = nil
+        if var rawTouch {
             self.rawTouch = nil
             glowPoints[rawTouch.id] = nil
             isTouching = false
-            onRawTouch?(.ended, rawTouch.last)
+            if rawTouch.held {
+                rawTouch.virtual.send(.holdEnded, .zero, CACurrentMediaTime())
+            } else {
+                rawTouch.virtual.end(downTime: rawTouch.time, time: CACurrentMediaTime())
+            }
         }
         apply(engine.reset())
     }
@@ -213,6 +243,99 @@ final class TouchPadModel {
         timer.tolerance = 0
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
+    }
+}
+
+private struct RawTouch {
+    let id: Int
+    let start: CGPoint
+    let time: TimeInterval
+    var virtual: AppleTVVirtualTouch
+    var maxTravel: CGFloat = 0
+    var held = false
+}
+
+/// Turns a finger's path into touches on the Apple TV's 1000-unit surface the
+/// way Apple's iPhone remote does: the finger moves a virtual touch like a
+/// mouse, amplified, starting on the side away from the swipe. When the touch
+/// runs off an edge it lifts there and lands again near the centre, so one
+/// flick can span several strokes. An absolute pad mapping makes the TV bounce
+/// focus back after a swipe.
+struct AppleTVVirtualTouch {
+    static let gain: CGFloat = 4
+    /// Finger travel, in points, before the swipe's direction is trusted.
+    static let directionSlop: CGFloat = 4
+
+    let send: (AppleTVTouchPhase, CGPoint, TimeInterval) -> Void
+    private var position: CGPoint?
+    private var applied = CGPoint.zero
+    private var trace: [String] = []
+
+    init(send: @escaping (AppleTVTouchPhase, CGPoint, TimeInterval) -> Void) {
+        self.send = send
+    }
+
+    /// `travel` is the finger's offset from where it went down, in points.
+    mutating func move(by travel: CGPoint, downTime: TimeInterval, time: TimeInterval) {
+        if position == nil {
+            guard hypot(travel.x, travel.y) >= Self.directionSlop else { return }
+            var start = CGPoint(x: 500, y: 500)
+            if abs(travel.x) >= abs(travel.y) {
+                start.x = travel.x < 0 ? 800 : 200
+            } else {
+                start.y = travel.y < 0 ? 800 : 200
+            }
+            emit(.began, start, downTime)
+            position = start
+        }
+        guard var point = position else { return }
+        point.x += (travel.x - applied.x) * Self.gain
+        point.y += (travel.y - applied.y) * Self.gain
+        applied = travel
+        while let edge = Self.crossing(point) {
+            emit(.ended, edge.exit, time)
+            point = edge.reentry
+            emit(.began, point, time)
+        }
+        position = point
+        emit(.moved, point, time)
+    }
+
+    mutating func end(downTime: TimeInterval, time: TimeInterval) {
+        if let position {
+            emit(.ended, position, time)
+        } else {
+            // A tap never chose a direction; the TV still sees the contact.
+            emit(.began, CGPoint(x: 500, y: 500), downTime)
+            emit(.ended, CGPoint(x: 500, y: 500), time)
+        }
+        Log.userInteraction.notice("Apple TV touch \(self.trace.joined(separator: " "), privacy: .public)")
+    }
+
+    private mutating func emit(_ phase: AppleTVTouchPhase, _ point: CGPoint, _ time: TimeInterval) {
+        let code = switch phase {
+        case .began: "b"
+        case .moved: "m"
+        case .ended: "e"
+        case .holdBegan, .holdEnded: "h"
+        }
+        trace.append("\(code)\(Int(point.x)),\(Int(point.y))")
+        send(phase, point, time)
+    }
+
+    /// Where a point past the surface's edge leaves it, and where it lands
+    /// again: back near the centre, carrying the overshoot.
+    private static func crossing(_ point: CGPoint) -> (exit: CGPoint, reentry: CGPoint)? {
+        func overshoot(_ value: CGFloat) -> CGFloat? {
+            if value < 0 { return value }
+            if value > 1000 { return value - 1000 }
+            return nil
+        }
+        let dx = overshoot(point.x), dy = overshoot(point.y)
+        guard dx != nil || dy != nil else { return nil }
+        let exit = CGPoint(x: min(max(point.x, 0), 1000), y: min(max(point.y, 0), 1000))
+        let reentry = CGPoint(x: min(max(500 + (dx ?? 0), 0), 1000), y: min(max(500 + (dy ?? 0), 0), 1000))
+        return (exit, reentry)
     }
 }
 
@@ -326,7 +449,7 @@ struct TouchPadTouchSurface: UIViewRepresentable {
     let onPress: (RemoteButton) -> Void
     let onTimedMute: (Int) -> Void
     let onSwipe: () -> Void
-    var onRawTouch: ((AppleTVTouchPhase, CGPoint) -> Void)?
+    var onRawTouch: ((AppleTVTouchPhase, CGPoint, TimeInterval) -> Void)?
 
     private func configure() {
         model.setMediaActive(mediaActive)

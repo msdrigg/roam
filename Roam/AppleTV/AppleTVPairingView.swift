@@ -2,83 +2,84 @@ import OSLog
 import RoamAppleTV
 import SwiftUI
 
-/// Apple TVs on the network that Roam has not paired with. Tapping one pairs it.
-struct AppleTVDiscoveredSection: View {
-    /// Shows a searching row while nothing has been found, instead of hiding the section.
-    var showsSearching = false
-    /// Owned by a view outside the list: a sheet hosted inside a lazy `Form`
-    /// row is dismissed and re-presented whenever discovery reloads the rows.
-    @Binding var pairing: AppleTVService?
+/// Apple TVs on the network with no saved pairing. Device lists show them
+/// after the saved devices, and choosing one pairs it.
+@MainActor
+@Observable
+final class UnpairedAppleTVList {
+    private let candidates = AppleTVCandidates.shared
+    private let visible = DeviceListLoader(dataHandler: .shared)
+    private let hidden = HiddenDeviceListLoader(dataHandler: .shared)
 
-    @State private var candidates = AppleTVCandidates.shared
-    @State private var deviceListLoader = DeviceListLoader(dataHandler: .shared)
-    @State private var hiddenDeviceListLoader = HiddenDeviceListLoader(dataHandler: .shared)
-
-    private var services: [AppleTVService] {
-        var services = candidates.unpaired(
-            excluding: (deviceListLoader.devices ?? []) + (hiddenDeviceListLoader.devices ?? []))
-        // Kept in the list until its sheet closes, so saving the device does not
-        // pull the sheet's host out from under it.
-        if let pairing, !services.contains(where: { $0.id == pairing.id }) {
-            services.append(pairing)
-        }
-        return services
+    var services: [AppleTVService] {
+        candidates.unpaired(excluding: (visible.devices ?? []) + (hidden.devices ?? []))
     }
+}
+
+/// Matches `DeviceSidebarCard` for an Apple TV that is not paired yet.
+struct UnpairedAppleTVCard: View {
+    let service: AppleTVService
 
     var body: some View {
-        if showsSearching || !services.isEmpty {
-            Section {
-                if services.isEmpty {
-                    HStack(spacing: 10) {
-                        ProgressView()
-                            .controlSize(.small)
-                        Text("Looking for Apple TVs…", comment: "Row shown while Roam searches the network for Apple TVs")
-                            .foregroundStyle(.secondary)
-                    }
-                } else {
-                    ForEach(services) { service in
-                        row(service)
-                    }
-                }
-            } header: {
-                Text("Apple TV", comment: "Header above the list of Apple TVs found on the network")
-            } footer: {
-                if !services.isEmpty {
-                    Text(
-                        "Choose an Apple TV to pair it. It will show a code to enter here.",
-                        comment: "Footer under the list of Apple TVs that can be paired"
-                    )
-                }
+        HStack(spacing: 12) {
+            DeviceIconImage(device: service.placeholderDevice, maxSize: 120)
+                .frame(width: 56, height: 40)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(service.name)
+                    .font(.headline)
+                    .lineLimit(1)
+                Text("Not paired", comment: "Status under an Apple TV in a device list that Roam has not paired with yet")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
+            Spacer(minLength: 0)
+            Text("Pair", comment: "Label on a row that starts pairing with an Apple TV")
+                .font(.callout.weight(.semibold))
+                .foregroundStyle(.tint)
+        }
+        .padding(.vertical, 10)
+        .padding(.horizontal, 12)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
+/// Matches `DeviceListItem` in Settings, with a Pair button where a saved
+/// device has its disclosure arrow.
+struct UnpairedAppleTVSettingsRow: View {
+    let service: AppleTVService
+    let pair: () -> Void
+
+    var body: some View {
+        HStack(alignment: .center) {
+            DeviceIconImage(device: service.placeholderDevice, maxSize: 120)
+                .frame(maxWidth: 120, maxHeight: 60)
+                .padding(.trailing, 12)
+            VStack(alignment: .leading) {
+                Text(service.name)
+                    .lineLimit(1)
+                Text("Not paired", comment: "Status under an Apple TV in a device list that Roam has not paired with yet")
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer()
+            Button(action: pair) {
+                Text("Pair", comment: "Label on a row that starts pairing with an Apple TV")
+            }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("PairAppleTV_\(service.id)")
         }
     }
+}
 
-    private func row(_ service: AppleTVService) -> some View {
-        Button {
-            pairing = service
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "appletv.fill")
-                    .font(.title3)
-                    .foregroundStyle(.tint)
-                    .frame(width: 32)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(service.name)
-                        .foregroundStyle(.primary)
-                    if let model = service.model {
-                        Text(AppleTVDevices.friendlyModelName(model))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                Spacer()
-                Text("Pair", comment: "Label on a row that starts pairing with an Apple TV")
-                    .font(.callout.weight(.semibold))
-                    .foregroundStyle(.tint)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
+extension AppleTVService {
+    /// Never saved. It only gives the shared icon view an Apple TV to draw.
+    fileprivate var placeholderDevice: Device {
+        Device(
+            name: name, location: Device.companionLocation(host: host, port: port),
+            udn: Device.appleTVUDN(serviceID: id), kind: .appleTV)
     }
 }
 
