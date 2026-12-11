@@ -235,6 +235,93 @@ struct RtpPacketTests {
     }
 }
 
+private extension OpusDecoderWithJitterBuffer {
+    var bufferedPacketCount: Int { jitterBuffer.heap.count }
+}
+
+struct RTPPlaybackTests {
+    private func packet(_ sequence: UInt16) throws -> RtpPacket {
+        try RtpPacket(data: Data([
+            0x80, 0x61, UInt8(sequence >> 8), UInt8(truncatingIfNeeded: sequence),
+            0, 0, 0, 0, 0, 0, 0, 0,
+            0xF4, 0xFF, 0xFE, // 10 ms Opus silence
+        ]))
+    }
+
+    private func renderTime(_ packet: RtpPacket, tick: Int64) -> AVAudioTime {
+        AVAudioTime(
+            hostTime: packet.receivedAt + secondsToMachTime(Double(tick) / 100),
+            sampleTime: tick * 480, atRate: 48000
+        )
+    }
+
+    @Test func stalledPlaybackKeepsOnlyRecentPackets() async throws {
+        let decoder = try OpusDecoderWithJitterBuffer(audioBuffer: 0.4)
+        for sequence in 1 ... 10_000 {
+            await decoder.addPacket(packet: try packet(UInt16(sequence)))
+        }
+        #expect(await decoder.bufferedPacketCount <= 100)
+        #expect(await decoder.rollingSequenceNumber == 10_000)
+    }
+
+    @Test func frozenRenderClockLimitsSchedulingLead() async throws {
+        let decoder = try OpusDecoderWithJitterBuffer(audioBuffer: 0.4)
+        let first = try packet(500)
+        await decoder.addPacket(packet: first)
+        #expect(await decoder.syncAudio(time: renderTime(first, tick: 0), additionalAudioDelay: 0.2))
+        var scheduled = 0
+        for _ in 0 ..< 1000 {
+            if await decoder.nextPacket(atTime: renderTime(first, tick: 0)) != nil {
+                scheduled += 1
+            }
+        }
+        #expect(scheduled == 30)
+        let resumed = await decoder.nextPacket(atTime: renderTime(first, tick: 1))
+        #expect(resumed != nil)
+    }
+
+    @Test func undrainedPlayerBoundsOutstandingBuffers() throws {
+        let engine = AVAudioEngine()
+        let node = AVAudioPlayerNode()
+        let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 2))
+        engine.attach(node)
+        engine.connect(node, to: engine.mainMixerNode, format: format)
+        try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 480)
+        defer { node.stop() }
+        let queue = AudioBufferQueue()
+        let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 480))
+        buffer.frameLength = 480
+        for tick in 0 ..< 100 {
+            try queue.schedule(buffer, at: AVAudioTime(sampleTime: Int64(tick) * 480, atRate: 48000), on: node)
+        }
+        do {
+            try queue.schedule(buffer, at: AVAudioTime(sampleTime: 48000, atRate: 48000), on: node)
+            Issue.record("The stopped player accepted more than one second of audio")
+        } catch HeadphonesModeError.audioStreamingTimeout {}
+    }
+
+    @Test func longGapStopsConcealmentAndFreshAudioResumes() async throws {
+        let decoder = try OpusDecoderWithJitterBuffer(audioBuffer: 0.4)
+        let first = try packet(500)
+        await decoder.addPacket(packet: first)
+        #expect(await decoder.syncAudio(time: renderTime(first, tick: 0), additionalAudioDelay: 0.2))
+        for tick in 0 ..< 200 {
+            _ = await decoder.nextPacket(atTime: renderTime(first, tick: Int64(tick)))
+        }
+        #expect(await decoder.decodedRealPackets == 1)
+        #expect(await decoder.concealedPackets > 0)
+        let idle = await decoder.nextPacket(atTime: renderTime(first, tick: 200))
+        #expect(idle == nil)
+
+        let resumed = try packet(12)
+        await decoder.addPacket(packet: resumed)
+        for tick in 0 ..< 40 {
+            _ = await decoder.nextPacket(atTime: renderTime(resumed, tick: Int64(tick)))
+        }
+        #expect(await decoder.decodedRealPackets == 2)
+    }
+}
+
 struct AudioSyncCalibrationTests {
     @Test func lightFlashDetectorTriggersOnRisingEdgeAndRearms() {
         var detector = LightFlashDetector()

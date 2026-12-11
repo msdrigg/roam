@@ -644,17 +644,11 @@ actor RTPSession {
             taskGroup.addTask {
                 try await rtpAudioPlayer.start()
 
-                for await _ in AsyncTimerSequence.repeating(every: .milliseconds(10), tolerance: .microseconds(10)) {
-                    Task {
-                        if let lrt = try? await rtpAudioPlayer.lastRender() {
-                            if let returns = await decoder.nextPacket(atTime: consume lrt) {
-                                let pcmBuffer = returns.0
-                                let audioTime = returns.1
-
-                                await rtpAudioPlayer.scheduleAudioBytes(buffer: pcmBuffer, atTime: audioTime)
-                            }
-                        }
-                    }
+                for await _ in AsyncTimerSequence.repeating(every: .milliseconds(globalPacketSizeMS), tolerance: .microseconds(10)) {
+                    guard let renderTime = try? await rtpAudioPlayer.lastRender(),
+                          let (buffer, time) = await decoder.nextPacket(atTime: renderTime)
+                    else { continue }
+                    try await rtpAudioPlayer.scheduleAudioBytes(buffer: buffer, atTime: time)
                 }
             }
 

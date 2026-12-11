@@ -46,6 +46,9 @@ actor OpusDecoderWithJitterBuffer {
     var lastPacketNumber: Int64 = 0
     var syncPacket: RtpPacket?
     var lastSampleTime: AVAudioTime?
+    private var additionalAudioDelay: TimeInterval?
+    private var consecutiveMissingPackets: Int64 = 0
+    private var fillingBuffer = true
     let audioBufferDuration: TimeInterval
     var rollingSequenceNumber: Int64?
     var decodedRealPackets: Int64 = 0
@@ -70,9 +73,9 @@ actor OpusDecoderWithJitterBuffer {
 
     func syncAudio(time: AVAudioTime, additionalAudioDelay: TimeInterval) -> Bool {
         guard let syncPacket else {
-            Log.headphones.notice("Not synced packet yet. Can't sync audio yet")
             return false
         }
+        self.additionalAudioDelay = additionalAudioDelay
         Log.headphones.notice(
             "Syncing time with additional audio delay \(additionalAudioDelay, privacy: .public) buffer \(self.audioBufferDuration, privacy: .public)"
         )
@@ -99,7 +102,22 @@ actor OpusDecoderWithJitterBuffer {
         return true
     }
 
+    private func resetStream() {
+        jitterBuffer = MaxHeap()
+        syncPacket = nil
+        rollingSequenceNumber = nil
+        lastSampleTime = nil
+        consecutiveMissingPackets = 0
+        fillingBuffer = true
+        try? opusDecoder.reset()
+    }
+
     func addPacket(packet: RtpPacket) {
+        // The normal target is 400 ms. After a second of queued audio the
+        // player has fallen behind, so start again at the live edge.
+        if jitterBuffer.heap.count >= packetsPerSec {
+            resetStream()
+        }
         if syncPacket == nil {
             syncPacket = packet
         }
@@ -113,9 +131,7 @@ actor OpusDecoderWithJitterBuffer {
                 "Error bad packet ssrc (\(packet.ssrc, privacy: .public) or payload type (\(packet.payloadType, privacy: .public))"
             )
         }
-        if lastPacketNumber < packet.sequenceNumber {
-            //            Log.headphones.debug("Adding packet with seqNo \(packet.packet.sequenceNumber) when current seqNo is
-            //            \(self.lastPacketNumber)")
+        if lastSampleTime == nil || lastPacketNumber < packet.sequenceNumber {
             jitterBuffer.insert(packet)
         } else {
             Log.headphones
@@ -125,8 +141,16 @@ actor OpusDecoderWithJitterBuffer {
         }
     }
 
-    func nextPacket(atTime _: sending AVAudioTime) -> sending (AVAudioPCMBuffer, AVAudioTime)? {
+    func nextPacket(atTime time: sending AVAudioTime) -> sending (AVAudioPCMBuffer, AVAudioTime)? {
+        if lastSampleTime == nil, syncPacket != nil, let additionalAudioDelay {
+            _ = syncAudio(time: time, additionalAudioDelay: additionalAudioDelay)
+        }
         guard let lastSampleTime else {
+            return nil
+        }
+        // A playing node can keep reporting the same render time during a
+        // device change. The normal scheduling lead is at most 200 ms.
+        if lastSampleTime.sampleTime - time.sampleTime >= Int64(time.sampleRate * 0.5) {
             return nil
         }
 
@@ -148,17 +172,15 @@ actor OpusDecoderWithJitterBuffer {
             }
         }
 
-        // During the initial buffer-fill window (before any real packet
-        // has been decoded), `nextPacket == nil` is *expected*: lpn is
-        // intentionally seeded negative by `syncAudio` so PLC silence
-        // covers the gap until the buffer reaches its target depth. Only
-        // log/count concealments as real losses once playback has begun.
-        let inBufferFill = decodedRealPackets == 0
-        if nextPacket == nil, !inBufferFill {
-            Log.headphones
-                .error(
-                    "Missing packet \(String(describing: self.jitterBuffer.peek()), privacy: .public), lpn \(self.lastPacketNumber)"
-                )
+        if nextPacket == nil {
+            guard consecutiveMissingPackets < packetsPerSec else {
+                Log.headphones.notice("No playable RTP audio for one second, waiting for a fresh packet")
+                resetStream()
+                return nil
+            }
+            consecutiveMissingPackets += 1
+        } else {
+            consecutiveMissingPackets = 0
         }
 
         // Need to get schedule time for when to schedule the packet
@@ -178,7 +200,8 @@ actor OpusDecoderWithJitterBuffer {
             if let np = nextPacket {
                 nextPcm = try opusDecoder.decode(np.payload)
                 decodedRealPackets += 1
-                if decodedRealPackets == 1 {
+                if fillingBuffer {
+                    fillingBuffer = false
                     Log.headphones
                         .notice(
                             "Buffer fill complete: emitted \(self.bufferFillConcealedPackets, privacy: .public) concealment frames before first real packet at seqNo \(np.sequenceNumber, privacy: .public)"
@@ -193,13 +216,10 @@ actor OpusDecoderWithJitterBuffer {
             } else {
                 nextPcm = try opusDecoder.decode_loss_concealment(
                     sampleCount: Int64(globalClockRate) / packetsPerSec)
-                if inBufferFill {
+                if fillingBuffer {
                     bufferFillConcealedPackets += 1
                 } else {
                     concealedPackets += 1
-                    Log.headphones.error(
-                        "Getting loss concealment packet for sqNo \(self.lastPacketNumber, privacy: .public)"
-                    )
                 }
             }
         } catch {
@@ -267,9 +287,36 @@ private func catchingAVFAudioExceptions(_ body: () -> Void) throws {
     }
 }
 
+struct AudioBufferQueue {
+    private let pending = OSAllocatedUnfairLock(initialState: 0)
+
+    func schedule(_ buffer: AVAudioPCMBuffer, at time: AVAudioTime, on node: AVAudioPlayerNode) throws {
+        // AVAudioPlayerNode retains each buffer until it consumes it. A full
+        // second of outstanding buffers means the output has stopped draining.
+        guard pending.withLock({ count in
+            guard count < 1000 / globalPacketSizeMS else { return false }
+            count += 1
+            return true
+        }) else {
+            throw HeadphonesModeError.audioStreamingTimeout
+        }
+        do {
+            try catchingAVFAudioExceptions {
+                node.scheduleBuffer(buffer, at: time, completionCallbackType: .dataConsumed) { [pending] _ in
+                    pending.withLock { $0 -= 1 }
+                }
+            }
+        } catch {
+            pending.withLock { $0 -= 1 }
+            Log.headphones.error("Dropping audio buffer: \(error, privacy: .public)")
+        }
+    }
+}
+
 actor AudioPlayer {
     private let engine: AVAudioEngine
     private let streamAudioNode: AVAudioPlayerNode
+    private let outputQueue = AudioBufferQueue()
     /// Built against `graphFormat`, and rebuilt with it. Not `let`: on macOS the
     /// default output device can change under a live engine, and a converter
     /// producing the old device's format makes `scheduleBuffer` raise.
@@ -501,7 +548,7 @@ actor AudioPlayer {
     public func scheduleAudioBytes(
         buffer: sending AVAudioPCMBuffer,
         atTime: sending AVAudioTime
-    ) async {
+    ) throws {
         // nil between construction and the first successful `start()`, and again
         // if a graph rebuild failed. Dropping the buffer is right either way:
         // there is no format to render it into.
@@ -546,15 +593,7 @@ actor AudioPlayer {
                     "Scheduling buffer #\(self.scheduledCount, privacy: .public) at sampleTime=\(atTime.sampleTime, privacy: .public) (engine running=\(self.engine.isRunning, privacy: .public), player playing=\(self.streamAudioNode.isPlaying, privacy: .public))"
                 )
         }
-        // `scheduleBuffer` raises if the buffer's format does not match what the
-        // node is connected with. `prepareGraph` keeps those in step, but a
-        // device change landing between the convert above and this call would
-        // still abort the process, so take the same backstop as `play()`.
-        do {
-            try catchingAVFAudioExceptions { streamAudioNode.scheduleBuffer(outputBuffer, at: atTime) }
-        } catch {
-            Log.headphones.error("Dropping audio buffer: \(error, privacy: .public)")
-        }
+        try outputQueue.schedule(outputBuffer, at: atTime, on: streamAudioNode)
     }
 
     /// `playerTime(forNodeTime:)` raises "player did not see an IO cycle" when
