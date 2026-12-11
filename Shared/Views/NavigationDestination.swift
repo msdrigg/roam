@@ -9,6 +9,9 @@ enum NavigationDestination: Hashable {
 #if os(iOS)
     case appIconDestination
 #endif
+#if os(macOS)
+    case commandLineToolDestination
+#endif
 }
 
 enum SettingsDestination {

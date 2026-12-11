@@ -20,6 +20,7 @@ enum UserDefaultKeys {
     static let privateListeningTransport = "privateListeningTransport"
     /// Debug override for voice commands, a `VoiceCommandRoute` raw value.
     static let voiceCommandRoute = "voiceCommandRoute"
+    static let voiceSearchEnabled = "voiceSearchEnabled"
     static let mobileSASGuid = "mobileSASGuid"
     static let watchPrivateListeningEnabled = "watchPrivateListeningEnabled"
 

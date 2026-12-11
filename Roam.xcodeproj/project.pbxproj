@@ -369,6 +369,7 @@
 		AFDB4FF82D53C09F004E27A4 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFDB4FF52D53C09F004E27A4 /* SettingsView.swift */; };
 		AFDB4FF92D53C09F004E27A4 /* DeviceDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFDB4FF42D53C09F004E27A4 /* DeviceDetailView.swift */; };
 		AFDB4FFA2D53C09F004E27A4 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFDB4FF52D53C09F004E27A4 /* SettingsView.swift */; };
+		A0C1CE0000000000000000D2 /* CommandLineToolView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C1CE0000000000000000D1 /* CommandLineToolView.swift */; };
 		AFDB4FFC2D53C0A8004E27A4 /* DeviceListItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFDB4FFB2D53C0A5004E27A4 /* DeviceListItem.swift */; };
 		AFDB4FFD2D53C0A8004E27A4 /* DeviceListItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFDB4FFB2D53C0A5004E27A4 /* DeviceListItem.swift */; };
 		AFDB4FFE2D53C7B7004E27A4 /* Loggers.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFF2B68E2D4FEBBD00A6F3B0 /* Loggers.swift */; };
@@ -754,6 +755,7 @@
 		AFDB4FEE2D53BB57004E27A4 /* WindowFocusMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowFocusMonitor.swift; sourceTree = "<group>"; };
 		AFDB4FF42D53C09F004E27A4 /* DeviceDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceDetailView.swift; sourceTree = "<group>"; };
 		AFDB4FF52D53C09F004E27A4 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		A0C1CE0000000000000000D1 /* CommandLineToolView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommandLineToolView.swift; sourceTree = "<group>"; };
 		AFDB4FFB2D53C0A5004E27A4 /* DeviceListItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceListItem.swift; sourceTree = "<group>"; };
 		AFE6249C2BDCAA5000F4992E /* DataHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataHandler.swift; sourceTree = "<group>"; };
 		AFE699A12D47FD790083A956 /* SignalPipeError.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SignalPipeError.h; sourceTree = "<group>"; };
@@ -1284,6 +1286,7 @@
 				AFDB4FFB2D53C0A5004E27A4 /* DeviceListItem.swift */,
 				AFDB4FF42D53C09F004E27A4 /* DeviceDetailView.swift */,
 				AFDB4FF52D53C09F004E27A4 /* SettingsView.swift */,
+				A0C1CE0000000000000000D1 /* CommandLineToolView.swift */,
 			);
 			path = Settings;
 			sourceTree = "<group>";
@@ -1968,6 +1971,7 @@
 				AF3446A62D5FE5D90037EFC8 /* AttachmentError.swift in Sources */,
 				AFDB4FF92D53C09F004E27A4 /* DeviceDetailView.swift in Sources */,
 				AFDB4FFA2D53C09F004E27A4 /* SettingsView.swift in Sources */,
+				A0C1CE0000000000000000D2 /* CommandLineToolView.swift in Sources */,
 				AF7BD44F2AE1789800F5E087 /* WidgetIntents.swift in Sources */,
 				AF26A22B2AF1A2B90070250F /* SmallAppView.swift in Sources */,
 				AFDB4FEF2D53BB60004E27A4 /* WindowFocusMonitor.swift in Sources */,

@@ -586,6 +586,51 @@ struct VoiceModelPlannerTests {
     }
 }
 
+@Suite(.serialized)
+struct VoiceSearchSettingTests {
+    @MainActor @Test func disablingVoiceSearchHidesAvailabilityAndPersists() {
+        let key = UserDefaultKeys.voiceSearchEnabled
+        let previous = UserDefaults.standard.object(forKey: key)
+        defer {
+            if let previous {
+                UserDefaults.standard.set(previous, forKey: key)
+            } else {
+                UserDefaults.standard.removeObject(forKey: key)
+            }
+        }
+
+        UserDefaults.standard.removeObject(forKey: key)
+        let controller = VoiceCommandController(monitor: ECPMonitor())
+        #expect(controller.isEnabled == true)
+        #expect(controller.isAvailable(appleTV: false) == controller.isSupported)
+        #expect(controller.isAvailable(appleTV: true) == controller.supportsAppleTV)
+
+        controller.isEnabled = false
+        #expect(UserDefaults.standard.object(forKey: key) as? Bool == false)
+        #expect(controller.isAvailable(appleTV: false) == false)
+        #expect(controller.isAvailable(appleTV: true) == false)
+
+        let reloaded = VoiceCommandController(monitor: ECPMonitor())
+        #expect(reloaded.isEnabled == false)
+        #expect(reloaded.isAvailable(appleTV: false) == false)
+        #expect(reloaded.isAvailable(appleTV: true) == false)
+    }
+
+    @Test func voiceRouteCommandBuildsAddAndClearWithoutPlaintextBinaryString() {
+        let withSudo = TVVoiceRouteSetup.command(host: "192.168.1.42", service: "Wi-Fi", includeSudo: true)
+        #expect(withSudo.hasPrefix("sudo "))
+        #expect(withSudo.contains("'Wi-Fi' \(WifiRemoteLink.directAddress) 255.255.255.255 192.168.1.42"))
+
+        let withoutSudo = TVVoiceRouteSetup.command(host: "192.168.1.42", service: "USB 10/100 LAN", includeSudo: false)
+        #expect(!withoutSudo.hasPrefix("sudo "))
+        #expect(withoutSudo.contains("'USB 10/100 LAN' \(WifiRemoteLink.directAddress) 255.255.255.255 192.168.1.42"))
+
+        let cleared = TVVoiceRouteSetup.clearCommand(service: "Wi-Fi", includeSudo: false)
+        #expect(cleared.hasSuffix("'Wi-Fi'"))
+        #expect(!cleared.contains(WifiRemoteLink.directAddress))
+    }
+}
+
 /// Runs the real on-device model. Set TEST_RUNNER_ROAM_VOICE_MODEL=1.
 @Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["ROAM_VOICE_MODEL"] == "1"))
 struct VoiceSystemModelTests {

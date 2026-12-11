@@ -431,8 +431,8 @@ struct TouchPadEngine {
 
     // MARK: - One finger
 
-    /// A force press sends Options and counts as the touch's hold, so the
-    /// timed hold cannot also send Play/Pause.
+    /// A force press sends Options immediately and counts as the touch's hold,
+    /// so the timed hold cannot fire a second Options press.
     private func checkForce(_ touch: TouchPadTouch, single: inout Single, into events: inout [TouchPadEvent]) {
         guard let force = touch.force, force > TouchPadTuning.forceThreshold,
             single.isUndecided, single.origin == .field
@@ -685,7 +685,7 @@ struct TouchPadEngine {
                     events += [.press(.home, echo: true), .haptic(.heavy)]
                 } else {
                     single.holdFired = true
-                    events += [.press(.playPause, echo: true), .haptic(.heavy)]
+                    events += [.press(.options, echo: true), .haptic(.heavy)]
                 }
             } else {
                 emitRepeat(&single, at: time, byForce: single.repeatByForce, into: &events)
@@ -707,7 +707,7 @@ struct TouchPadEngine {
             gesture = .rail(rail)
         case .pair(var pair):
             pair.holdFired = true
-            events += [.press(.options, echo: true), .haptic(.heavy)]
+            events += [.press(.playPause, echo: true), .haptic(.heavy)]
             gesture = .pair(pair)
         case .none, .finished:
             return

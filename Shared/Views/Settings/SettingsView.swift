@@ -67,6 +67,10 @@ struct SettingsView: View {
 
     @AppStorage(UserDefaultKeys.shouldScanIPRangeAutomatically) private var scanIpAutomatically: Bool = true
     @AppStorage(UserDefaultKeys.shouldControlVolumeWithHWButtons) private var controlVolumeWithHWButtons: Bool = true
+#if !os(watchOS)
+    @AppStorage(UserDefaultKeys.voiceSearchEnabled) private var voiceSearchEnabled: Bool = true
+    @State private var showVoiceSearchInfo: Bool = false
+#endif
 #if os(iOS)
     @AppStorage(UserDefaultKeys.touchPadEnabled) private var touchPadEnabled: Bool = false
     @State private var showingTouchPadLegend = false
@@ -158,7 +162,15 @@ struct SettingsView: View {
                 .onAppear {
                     Log.lifecycle.notice("Showing \(#fileID, privacy: .public) view")
                     loadCustomAccentColor()
+#if !os(watchOS)
+                    appDelegate.voiceCommands.isEnabled = voiceSearchEnabled
+#endif
                 }
+#if !os(watchOS)
+                .onChange(of: voiceSearchEnabled) { _, newValue in
+                    appDelegate.voiceCommands.isEnabled = newValue
+                }
+#endif
                 .onDisappear {
                     Log.lifecycle.notice("Closing \(#fileID, privacy: .public) view")
                 }
@@ -384,6 +396,10 @@ struct SettingsView: View {
                 )
                 #endif
 
+                if showsVoiceSearchSetting {
+                    voiceSearchRows
+                }
+
                 Toggle(
                     String(localized: "Scan for devices automatically", comment: "Label on a settings toggle"),
                     isOn: Binding<Bool>(get: {
@@ -475,9 +491,6 @@ struct SettingsView: View {
                 .buttonStyle(.plain)
 #endif
 #endif
-#if os(macOS)
-                CommandLineToolRow()
-#endif
                 if majorActionsCount > 5 {
                     ShareLink(
                         item: URL(string: "https://apps.apple.com/us/app/roam-a-better-remote-for-roku/id6469834197")!
@@ -523,38 +536,13 @@ struct SettingsView: View {
 #if os(macOS)
                 .buttonStyle(.plain)
 #endif
+            }
 
 #if !os(watchOS)
-                if !hiddenDevices.isEmpty {
-                    DisclosureGroup {
-                        List {
-                            ForEach(hiddenDevices, id: \.id) { device in
-                                HiddenDeviceListItem(device: device)
-                            }
-                            .onDelete { indexSet in
-                                let ids = indexSet.compactMap { hiddenDevices[safe: $0]?.id }
-                                deletingIds.formUnion(ids)
-                                Task {
-                                    for id in ids {
-                                        do {
-                                            try await RoamDataHandler.shared.deleteDevice(id: id)
-                                        } catch {
-                                            Log.userInteraction.error("Error deleting device \(error, privacy: .public)")
-                                            deletingIds.subtract(ids)
-                                            deviceError = error
-                                            return
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    } label: {
-                        Label("Hidden Devices", systemImage: "eye.slash")
-                    }
-                    .disclosureGroupStyle(StandardDisclosureGroupStyle())
-                }
-#endif
+            if showsAdvancedSection {
+                advancedSection
             }
+#endif
 
             Section {
 #if !os(watchOS)
@@ -650,6 +638,136 @@ struct SettingsView: View {
 #endif
     }
 
+#if !os(watchOS)
+    private var showsVoiceSearchSetting: Bool {
+        if #available(iOS 27.0, macOS 27.0, visionOS 27.0, *) {
+            #if DEBUG
+            if VoiceCommandController.previewState != nil { return true }
+            #endif
+            return SpeechRecognizer.isSupported || devices.contains(where: \.isAppleTV)
+        }
+        return false
+    }
+
+    private var showsAdvancedSection: Bool {
+        #if os(macOS)
+        true
+        #else
+        !hiddenDevices.isEmpty
+        #endif
+    }
+
+    @ViewBuilder
+    private var voiceSearchRows: some View {
+        HStack(spacing: 8) {
+            Text(
+                "Enable voice search",
+                comment: "Label on a settings toggle that enables or disables voice search"
+            )
+            Spacer(minLength: 8)
+            Button {
+                withAnimation {
+                    showVoiceSearchInfo.toggle()
+                }
+            } label: {
+                Image(systemName: showVoiceSearchInfo ? "info.circle.fill" : "info.circle")
+                    .font(.body)
+                    .foregroundStyle(showVoiceSearchInfo ? Color.accentColor : Color.secondary)
+                    #if os(iOS)
+                    .frame(minWidth: 32, minHeight: 32)
+                    #endif
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(
+                String(
+                    localized: "About voice search",
+                    comment: "Accessibility label for the info button next to Enable voice search"
+                )
+            )
+            Toggle(
+                String(
+                    localized: "Enable voice search",
+                    comment: "Label on a settings toggle that enables or disables voice search"
+                ),
+                isOn: $voiceSearchEnabled
+            )
+            .labelsHidden()
+        }
+
+        if showVoiceSearchInfo {
+            VoiceSearchInfoBox(
+                openCommandLineTool: {
+                    #if os(macOS)
+                    path.append(NavigationDestination.commandLineToolDestination)
+                    #endif
+                }
+            )
+        }
+    }
+
+    @ViewBuilder
+    private var advancedSection: some View {
+        Section(String(localized: "Advanced", comment: "Settings section label for advanced tools and options")) {
+#if os(macOS)
+            NavigationLink(value: NavigationDestination.commandLineToolDestination) {
+                HStack {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(
+                                "Command line tool",
+                                comment: "Label on a settings row that opens command line tool installation and usage instructions"
+                            )
+                            Text(
+                                "Install and use the roam CLI from Terminal",
+                                comment: "Subtitle under the command line tool settings row"
+                            )
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        }
+                    } icon: {
+                        Image(systemName: "terminal")
+                    }
+                    Spacer()
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+            .buttonStyle(.plain)
+#endif
+
+            if !hiddenDevices.isEmpty {
+                DisclosureGroup {
+                    List {
+                        ForEach(hiddenDevices, id: \.id) { device in
+                            HiddenDeviceListItem(device: device)
+                        }
+                        .onDelete { indexSet in
+                            let ids = indexSet.compactMap { hiddenDevices[safe: $0]?.id }
+                            deletingIds.formUnion(ids)
+                            Task {
+                                for id in ids {
+                                    do {
+                                        try await RoamDataHandler.shared.deleteDevice(id: id)
+                                    } catch {
+                                        Log.userInteraction.error("Error deleting device \(error, privacy: .public)")
+                                        deletingIds.subtract(ids)
+                                        deviceError = error
+                                        return
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } label: {
+                    Label("Hidden Devices", systemImage: "eye.slash")
+                }
+                .disclosureGroupStyle(StandardDisclosureGroupStyle())
+            }
+        }
+    }
+#endif
+
 #if os(iOS)
     private var touchPadLegendKinds: [DeviceKind] {
         let kinds = [DeviceKind.roku, .appleTV].filter { kind in devices.contains { $0.kind == kind } }
@@ -658,14 +776,42 @@ struct SettingsView: View {
 
     @ViewBuilder
     private var touchPadRows: some View {
-        Toggle(String(localized: "Use touch pad instead of buttons", comment: "Label on a settings toggle that replaces the remote's buttons with a gesture surface"), isOn: $touchPadEnabled)
-        if touchPadEnabled {
-            Button(String(localized: "Touch pad gestures", comment: "Settings row that shows the touch pad gesture guide")) {
-                showingTouchPadLegend = true
+        HStack(spacing: 8) {
+            Text(
+                "Use touch pad instead of buttons",
+                comment: "Label on a settings toggle that replaces the remote's buttons with a gesture surface"
+            )
+            Spacer(minLength: 8)
+            if touchPadEnabled {
+                Button {
+                    showingTouchPadLegend = true
+                } label: {
+                    Image(systemName: "info.circle")
+                        .font(.body)
+                        .foregroundStyle(.tint)
+                        .frame(minWidth: 32, minHeight: 32)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(
+                    String(
+                        localized: "Touch pad gestures",
+                        comment: "Accessibility label for the info button that opens the touch pad gesture guide"
+                    )
+                )
+                .transition(.opacity.combined(with: .scale(scale: 0.85)))
             }
-            .sheet(isPresented: $showingTouchPadLegend) {
-                TouchPadLegendSheet(kinds: touchPadLegendKinds)
-            }
+            Toggle(
+                String(
+                    localized: "Use touch pad instead of buttons",
+                    comment: "Label on a settings toggle that replaces the remote's buttons with a gesture surface"
+                ),
+                isOn: $touchPadEnabled.animation()
+            )
+            .labelsHidden()
+        }
+        .sheet(isPresented: $showingTouchPadLegend) {
+            TouchPadLegendSheet(kinds: touchPadLegendKinds)
         }
     }
 #endif
@@ -702,41 +848,5 @@ struct MacSettings: View {
 ) {
     @Previewable @State var path: [NavigationDestination] = []
     return SettingsView(path: $path, destination: .global)
-}
-#endif
-
-#if os(macOS)
-/// The app is sandboxed and cannot write to /usr/local/bin, so the user runs the link command.
-struct CommandLineToolRow: View {
-    @State private var copied = false
-
-    private var installCommand: String {
-        let binary = Bundle.main.executablePath ?? "/Applications/Roam.app/Contents/MacOS/Roam"
-        return "sudo mkdir -p /usr/local/bin && sudo ln -sf '\(binary)' /usr/local/bin/roam"
-    }
-
-    var body: some View {
-        Button {
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(installCommand, forType: .string)
-            copied = true
-            Task {
-                try? await Task.sleep(for: .seconds(2))
-                copied = false
-            }
-        } label: {
-            HStack {
-                Label(
-                    String(localized: "Copy command line tool install command", comment: "Label on a settings button that copies a Terminal command installing the roam command line tool"),
-                    systemImage: copied ? "checkmark" : "terminal"
-                )
-                Spacer()
-            }
-        }
-        .help(installCommand)
-        .frame(maxWidth: .infinity)
-        .contentShape(Rectangle())
-        .buttonStyle(.plain)
-    }
 }
 #endif

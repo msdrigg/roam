@@ -94,6 +94,21 @@ final class VoiceCommandController {
         self.monitor = monitor
     }
 
+    /// User setting under Settings -> Behavior. Defaults to on so voice search
+    /// works out of the box on supported devices and can be hidden if unwanted.
+    var isEnabled: Bool = UserDefaults.standard.object(forKey: UserDefaultKeys.voiceSearchEnabled) as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(isEnabled, forKey: UserDefaultKeys.voiceSearchEnabled)
+            if !isEnabled {
+                if phase.isActive {
+                    cancel()
+                } else {
+                    dismiss()
+                }
+            }
+        }
+    }
+
     /// The mic is hidden below OS 27 and on hardware without the on-device transcriber.
     let isSupported: Bool = {
         #if DEBUG
@@ -112,7 +127,7 @@ final class VoiceCommandController {
     }()
 
     func isAvailable(appleTV: Bool) -> Bool {
-        appleTV ? supportsAppleTV : isSupported
+        isEnabled && (appleTV ? supportsAppleTV : isSupported)
     }
 
     /// True while the first command downloads the speech model.
@@ -202,7 +217,7 @@ final class VoiceCommandController {
     // MARK: - Running a command
 
     func start() {
-        guard !phase.isActive else { return }
+        guard isEnabled, !phase.isActive else { return }
         dismissTask?.cancel()
         generation += 1
         let generation = generation

@@ -235,18 +235,18 @@ struct TouchPadEngineTests {
         #expect(driver.presses.count == count)
     }
 
-    @Test func holdSendsPlayPauseOnceAndLiftIsSilent() {
+    @Test func holdSendsOptionsOnceAndLiftIsSilent() {
         var driver = Driver()
         driver.down(196, 200)
         driver.wait(0.44)
         #expect(driver.presses.isEmpty)
         driver.wait(1)
-        #expect(driver.presses == [RemoteButton.playPause])
-        #expect(driver.events.contains(.press(.playPause, echo: true)))
+        #expect(driver.presses == [RemoteButton.options])
+        #expect(driver.events.contains(.press(.options, echo: true)))
         #expect(driver.events.contains(.haptic(.heavy)))
         driver.drag(from: CGPoint(x: 196, y: 200), to: CGPoint(x: 300, y: 300))
         driver.up(300, 300)
-        #expect(driver.presses == [RemoteButton.playPause])
+        #expect(driver.presses == [RemoteButton.options])
     }
 
     @Test func forcePressSendsOptionsAndSuppressesTheHold() {
@@ -357,21 +357,21 @@ struct TouchPadEngineTests {
         #expect(driver.events.contains(.haptic(.medium)))
     }
 
-    @Test func twoFingerHoldSendsOptionsOnceAndLiftIsSilent() {
+    @Test func twoFingerHoldSendsPlayPauseOnceAndLiftIsSilent() {
         var driver = Driver()
         driver.down(150, 200, id: 1)
         driver.down(230, 200, id: 2)
         driver.wait(0.44)
         #expect(driver.presses.isEmpty)
         driver.wait(0.5)
-        #expect(driver.presses == [RemoteButton.options])
-        #expect(driver.events.contains(.press(.options, echo: true)))
+        #expect(driver.presses == [RemoteButton.playPause])
+        #expect(driver.events.contains(.press(.playPause, echo: true)))
         #expect(driver.events.contains(.haptic(.heavy)))
         driver.move(150, 150, id: 1)
         driver.move(230, 150, id: 2)
         driver.up(150, 150, id: 1)
         driver.up(230, 150, id: 2)
-        #expect(driver.presses == [RemoteButton.options])
+        #expect(driver.presses == [RemoteButton.playPause])
     }
 
     @Test func twoFingerSmallDragSuppressesHoldAndTap() {
@@ -442,7 +442,7 @@ struct TouchPadEngineTests {
         driver.down(250, 150, id: 2)
         driver.up(250, 150, id: 2)
         driver.up(196, 200, id: 1)
-        #expect(driver.presses == [RemoteButton.playPause])
+        #expect(driver.presses == [RemoteButton.options])
     }
 
     // MARK: Zones

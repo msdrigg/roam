@@ -208,6 +208,10 @@ final class CLIRunner {
         case "use", "select-device":
             guard let query = args.first else { throw CLIError.usage("use <device>") }
             return try await use(query)
+        case "voice-route", "voice-setup":
+            return try await voiceRoute(args, options: options)
+        case "install-cli":
+            return try installCLI(args, options: options)
         default:
             break
         }
@@ -393,6 +397,241 @@ final class CLIRunner {
         try await RoamDataHandler.shared.makePrimaryDevice(id: device.udn)
         primaryId = device.udn
         return .done("Default device is now \(device.name)", deviceJSON(device))
+    }
+
+    private func voiceRoute(_ args: [String], options: CLIOptions) async throws -> CLIResult {
+        var service = "Wi-Fi"
+        var clear = false
+        var positional: String?
+        var index = 0
+        while index < args.count {
+            let arg = args[index]
+            switch arg {
+            case "--clear", "--remove":
+                clear = true
+            case "--service", "-s":
+                index += 1
+                guard index < args.count else { throw CLIError.usage("--service needs a network service name (for example \"Wi-Fi\")") }
+                service = args[index]
+            default:
+                if arg.hasPrefix("--service=") {
+                    service = String(arg.dropFirst("--service=".count))
+                } else if arg.hasPrefix("-") {
+                    throw CLIError.usage("Unknown option '\(arg)'. Usage: roam voice-route [device|ip] [--service Wi-Fi] [--clear]")
+                } else if positional == nil {
+                    positional = arg
+                } else {
+                    throw CLIError.usage("Unexpected argument '\(arg)'. Usage: roam voice-route [device|ip] [--service Wi-Fi] [--clear]")
+                }
+            }
+            index += 1
+        }
+
+        if geteuid() == 0 {
+            throw CLIError.usage(
+                "Run without sudo and pipe to sudo sh instead (Roam's sandbox cannot change network routes directly):\n  roam voice-route | sudo sh"
+            )
+        }
+
+        if clear {
+            let command = TVVoiceRouteSetup.clearCommand(service: service, includeSudo: false)
+            let script = """
+            # Clear additional routes on \(service)
+            \(command)
+            """
+            if !options.json, isatty(STDOUT_FILENO) != 0 {
+                CLIStream.err("# To apply, run: roam voice-route --clear | sudo sh")
+            }
+            return .done(script, [
+                "action": .string("clear"),
+                "service": .string(service),
+                "command": .string(command),
+            ])
+        }
+
+        let target = try await resolveVoiceRouteTarget(positional ?? options.device)
+        let host = target.host
+        let command = TVVoiceRouteSetup.command(host: host, service: service, includeSudo: false)
+        let script = """
+        # Route Roku TV voice search to \(target.name) (\(host)) on \(service)
+        # Replaces any other additional routes previously set on \(service).
+        \(command)
+        """
+        if !options.json, isatty(STDOUT_FILENO) != 0 {
+            CLIStream.err("# To apply, run: roam voice-route | sudo sh")
+        }
+        return .done(script, [
+            "action": .string("set"),
+            "device": .string(target.name),
+            "tvIp": .string(host),
+            "destination": .string(WifiRemoteLink.directAddress),
+            "subnetMask": .string(TVVoiceRouteSetup.subnetMask),
+            "service": .string(service),
+            "command": .string(command),
+        ])
+    }
+
+    private func resolveVoiceRouteTarget(_ query: String?) async throws -> CLITarget {
+        if let query, !query.isEmpty {
+            let target = try await resolveTarget(query)
+            if let device = target.device, device.isAppleTV {
+                throw CLIError.device("'\(device.name)' is an Apple TV. Voice-search forwarding is only needed for Roku TVs.")
+            }
+            return target
+        }
+
+        await loadDevices()
+        let rokus = savedDevices.filter { $0.hiddenAt == nil && !$0.isAppleTV }
+        if let primary = rokus.first(where: { $0.udn == primaryId }) {
+            return CLITarget(device: primary)
+        }
+        for device in rokus {
+            guard await TVVoiceSettingsRows.applies(to: device.location) else { continue }
+            return CLITarget(device: device)
+        }
+        if let first = rokus.first {
+            return CLITarget(device: first)
+        }
+        throw CLIError.device("No saved Roku devices found. Pass a TV IP address, e.g. roam voice-route 192.168.1.42 | sudo sh")
+    }
+
+    private func installCLI(_ args: [String], options: CLIOptions) throws -> CLIResult {
+        var system = false
+        var uninstall = false
+        var customDir: String?
+        var index = 0
+        while index < args.count {
+            let arg = args[index]
+            switch arg {
+            case "--system":
+                system = true
+            case "--uninstall", "--remove":
+                uninstall = true
+            case "--dir", "-d":
+                index += 1
+                guard index < args.count else { throw CLIError.usage("--dir needs a directory path") }
+                customDir = args[index]
+            default:
+                if arg.hasPrefix("--dir=") {
+                    customDir = String(arg.dropFirst("--dir=".count))
+                } else {
+                    throw CLIError.usage("Unknown option '\(arg)'. Usage: roam install-cli [--system | --dir <path> | --uninstall]")
+                }
+            }
+            index += 1
+        }
+
+        let binary = Bundle.main.executablePath ?? "/Applications/Roam.app/Contents/MacOS/Roam"
+        let quotedBinary = Self.shellQuoted(binary)
+        let invoked = Self.shellToken(binary)
+
+        if uninstall {
+            let script = """
+            # Remove roam CLI symlinks pointing to Roam.app
+            removed=0
+            for p in "$HOME/.local/bin/roam" "$HOME/bin/roam" /opt/homebrew/bin/roam /usr/local/bin/roam; do
+              if [ -L "$p" ]; then
+                target=$(readlink "$p")
+                case "$target" in
+                  */Contents/MacOS/Roam)
+                    rm -f "$p"
+                    echo "Removed $p"
+                    removed=1
+                    ;;
+                esac
+              fi
+            done
+            if [ "$removed" -eq 0 ]; then
+              echo "No roam symlink found in user or local bin directories."
+            fi
+            """
+            if !options.json, isatty(STDOUT_FILENO) != 0 {
+                CLIStream.err("# To uninstall, run: roam install-cli --uninstall | sh")
+            }
+            return .done(script, ["action": .string("uninstall"), "script": .string(script)])
+        }
+
+        if let dir = customDir {
+            let quotedDir = Self.shellQuoted(dir)
+            let script = """
+            # Install the roam command line tool
+            mkdir -p \(quotedDir)
+            ln -sf \(quotedBinary) \(quotedDir)/roam
+            echo "Installed at \(dir)/roam"
+            """
+            if !options.json, isatty(STDOUT_FILENO) != 0 {
+                CLIStream.err("# To install, run: \(invoked) install-cli --dir \(Self.shellToken(dir)) | sh")
+            }
+            return .done(script, [
+                "action": .string("install"),
+                "dir": .string(dir),
+                "binary": .string(binary),
+                "script": .string(script),
+            ])
+        }
+
+        if system {
+            let script = """
+            # Install the roam command line tool system-wide
+            mkdir -p /usr/local/bin
+            ln -sf \(quotedBinary) /usr/local/bin/roam
+            echo "Installed at /usr/local/bin/roam"
+            """
+            if !options.json, isatty(STDOUT_FILENO) != 0 {
+                CLIStream.err("# To install, run: \(invoked) install-cli --system | sudo sh")
+            }
+            return .done(script, [
+                "action": .string("install"),
+                "scope": .string("system"),
+                "dir": .string("/usr/local/bin"),
+                "binary": .string(binary),
+                "script": .string(script),
+            ])
+        }
+
+        let script = """
+        # Install the roam command line tool into a writable directory on PATH (no sudo)
+        dir=""
+        for p in "$HOME/.local/bin" "$HOME/bin" /opt/homebrew/bin /usr/local/bin; do
+          case ":$PATH:" in
+            *":$p:"*)
+              if [ -w "$p" ]; then
+                dir="$p"
+                break
+              fi
+              ;;
+          esac
+        done
+        if [ -z "$dir" ]; then
+          dir="$HOME/.local/bin"
+          mkdir -p "$dir"
+        fi
+        ln -sf \(quotedBinary) "$dir/roam"
+        echo "Installed at $dir/roam"
+        case ":$PATH:" in
+          *":$dir:"*) ;;
+          *) echo "Add to your PATH: export PATH=\\"$dir:\\$PATH\\"" ;;
+        esac
+        """
+        if !options.json, isatty(STDOUT_FILENO) != 0 {
+            CLIStream.err("# To install, run: \(invoked) install-cli | sh")
+        }
+        return .done(script, [
+            "action": .string("install"),
+            "scope": .string("user"),
+            "binary": .string(binary),
+            "script": .string(script),
+        ])
+    }
+
+    private static func shellQuoted(_ value: String) -> String {
+        "'\(value.replacingOccurrences(of: "'", with: "'\\''"))'"
+    }
+
+    private static func shellToken(_ value: String) -> String {
+        let safe = !value.isEmpty
+            && value.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || "/._-".contains($0)) }
+        return safe ? value : shellQuoted(value)
     }
 
     // MARK: - Parsing

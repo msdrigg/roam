@@ -447,7 +447,7 @@ enum ImageLoadingPhase {
 @Observable class ImageLoader {
     var phase: ImageLoadingPhase = .empty
 
-    private let path: URL
+    let path: URL
     private let cache = ThumbnailCache.shared
     private let thumbnailGenerator = ThumbnailGenerator.shared
 
@@ -700,21 +700,48 @@ func loadThumbnailForUrl(_ path: URL, maxSize: CGFloat = 400) async throws -> Im
 
 // MARK: - CachedAsyncImage View
 public struct CachedAsyncImage<Content: View>: View {
-    @State private var loader: ImageLoader
-    private let content: (ImagePhase) -> Content
+    private struct LoadKey: Equatable {
+        let path: URL
+        let maxSize: CGFloat
+    }
+
+    private let path: URL
     private let maxSize: CGFloat
+    private let content: (ImagePhase) -> Content
+    @State private var loader: ImageLoader
 
     public init(path: URL, maxSize: CGFloat, @ViewBuilder content: @escaping (ImagePhase) -> Content) {
-        self.loader = ImageLoader(path: path)
-        self.content = content
+        self.path = path
         self.maxSize = maxSize
-        loader.prefetch()
+        self.content = content
+        let initial = ImageLoader(path: path)
+        initial.prefetch()
+        self._loader = State(initialValue: initial)
+    }
+
+    private var displayedPhase: ImageLoadingPhase {
+        if loader.path == path {
+            return loader.phase
+        }
+        if let (cached, _) = try? ThumbnailCache.shared.getImage(for: path) {
+            return .success(cached)
+        }
+        return .loading
     }
 
     public var body: some View {
-        content(convertPhase(loader.phase))
-            .task {
-                await loader.load(maxSize: maxSize)
+        content(convertPhase(displayedPhase))
+            .task(id: LoadKey(path: path, maxSize: maxSize)) {
+                let active: ImageLoader
+                if loader.path == path {
+                    active = loader
+                } else {
+                    let next = ImageLoader(path: path)
+                    next.prefetch()
+                    loader = next
+                    active = next
+                }
+                await active.load(maxSize: maxSize)
             }
     }
 

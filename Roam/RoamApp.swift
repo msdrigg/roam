@@ -357,7 +357,8 @@ struct RoamApp: App {
 
         @CommandsBuilder
         private var voiceCommand: some Commands {
-            if appDelegate.navigationPath.focusedWindow == .remote, appDelegate.voiceCommands.isSupported,
+            if appDelegate.navigationPath.focusedWindow == .remote,
+                appDelegate.voiceCommands.isAvailable(appleTV: appDelegate.ecpMonitor.isAppleTV),
                 !appDelegate.ecpMonitor.isAppleTV
             {
                 CommandGroup(after: .pasteboard) {

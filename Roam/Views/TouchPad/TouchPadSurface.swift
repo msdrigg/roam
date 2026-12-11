@@ -84,22 +84,40 @@ final class TouchPadModel {
     }
 
     /// One finger in the field drives a virtual touch on the TV, and a short
-    /// still tap also clicks. Zones and the volume rail keep the engine.
+    /// still tap also clicks. A second finger before the first moves or holds
+    /// hands both touches to the engine so two-finger gestures work on Apple TV.
+    /// Zones and the volume rail keep the engine.
     private func forwardRaw(_ touch: TouchPadTouch, to send: @escaping (AppleTVTouchPhase, CGPoint, TimeInterval) -> Void) -> Bool {
         guard var active = rawTouch else {
             guard touch.phase == .began, !engine.isTracking, engine.layout.region(at: touch.point) == .field else {
                 return false
             }
-            rawTouch = RawTouch(id: touch.id, start: touch.point, time: touch.time, virtual: AppleTVVirtualTouch(send: send))
+            rawTouch = RawTouch(
+                id: touch.id, start: touch.point, current: touch.point, time: touch.time,
+                virtual: AppleTVVirtualTouch(send: send))
             glowPoints[touch.id] = touch.point
             isTouching = true
             scheduleRawHold(id: touch.id, at: touch.time + TouchPadTuning.holdDelay)
             return true
         }
-        guard active.id == touch.id else { return true }
+        if active.id != touch.id {
+            guard touch.phase == .began, !active.held, active.maxTravel < TouchPadTuning.tapSlop else {
+                return true
+            }
+            let region = engine.layout.region(at: touch.point)
+            guard region != .outside, region != .passThrough else { return true }
+            holdTimer?.invalidate()
+            holdTimer = nil
+            active.virtual.cancel(time: touch.time)
+            rawTouch = nil
+            let first = TouchPadTouch(id: active.id, phase: .began, point: active.current, time: touch.time)
+            apply(engine.handle(first) + engine.handle(touch))
+            return true
+        }
         let offset = CGPoint(x: touch.point.x - active.start.x, y: touch.point.y - active.start.y)
         switch touch.phase {
         case .began, .moved:
+            active.current = touch.point
             active.maxTravel = max(active.maxTravel, hypot(offset.x, offset.y))
             if !active.held {
                 active.virtual.move(by: offset, downTime: active.time, time: touch.time)
@@ -249,6 +267,7 @@ final class TouchPadModel {
 private struct RawTouch {
     let id: Int
     let start: CGPoint
+    var current: CGPoint
     let time: TimeInterval
     var virtual: AppleTVVirtualTouch
     var maxTravel: CGFloat = 0
@@ -310,6 +329,14 @@ struct AppleTVVirtualTouch {
             emit(.ended, CGPoint(x: 500, y: 500), time)
         }
         Log.userInteraction.notice("Apple TV touch \(self.trace.joined(separator: " "), privacy: .public)")
+    }
+
+    /// Lifts an in-progress touch when handing off to a two-finger gesture,
+    /// emitting nothing if no contact was sent yet.
+    mutating func cancel(time: TimeInterval) {
+        if let position {
+            emit(.ended, position, time)
+        }
     }
 
     private mutating func emit(_ phase: AppleTVTouchPhase, _ point: CGPoint, _ time: TimeInterval) {

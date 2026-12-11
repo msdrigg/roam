@@ -575,6 +575,12 @@ enum CLIHelp {
                                  The TV mutes its own speakers meanwhile.
       headphones --out wav|s16le|f32le [--play] [--for 30s] > file
                                  Stream TV audio to stdout (48 kHz stereo), optionally also playing it
+      voice-route [device|ip] [--service Wi-Fi] [--clear]
+                                 Print the Wi-Fi route command for Roku TV built-in voice search.
+                                 Pipe to `sudo sh` to apply: `roam voice-route | sudo sh`
+      install-cli [--system | --dir <path> | --uninstall]
+                                 Print the shell commands to link or remove `roam` on PATH.
+                                 Pipe to `sh` (or `sudo sh` with `--system`) to run.
       ecp <request> [name=value ...]
                                  Send any ECP request, e.g. `ecp query-tv-active-channel`
       wait <dur>                 Pause, e.g. `wait 2s` (useful in batches)
@@ -595,7 +601,8 @@ enum CLIHelp {
       0 success, 1 a command failed, 2 usage error, 3 device not found or unreachable
 
     INSTALL
-      sudo ln -sf /Applications/Roam.app/Contents/MacOS/Roam /usr/local/bin/roam
+      /Applications/Roam.app/Contents/MacOS/Roam install-cli | sh
+      /Applications/Roam.app/Contents/MacOS/Roam install-cli --system | sudo sh
     """
 }
 #endif

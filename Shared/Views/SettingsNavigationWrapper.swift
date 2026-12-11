@@ -84,6 +84,12 @@ struct SettingsNavigationWrapper<Content>: View where Content: View {
                                 AppIconPickerView()
                             }
                     #endif
+                    #if os(macOS)
+                        case .commandLineToolDestination:
+                            settingsSubview {
+                                CommandLineToolView()
+                            }
+                    #endif
                     }
                 }
         }

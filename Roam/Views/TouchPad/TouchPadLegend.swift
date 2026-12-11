@@ -27,13 +27,12 @@ struct TouchPadLegend: View {
 
     static func groups(for kind: DeviceKind) -> [GestureGroup] {
         switch kind {
-        case .appleTV: [appleTVOneFinger, leftEdge, backButton]
-        default: [rokuOneFinger, rokuTwoFingers, leftEdge, backButton]
+        case .appleTV: [appleTVOneFinger, twoFingers, leftEdge, backButton]
+        default: [rokuOneFinger, twoFingers, leftEdge, backButton]
         }
     }
 
-    /// The Apple TV follows the finger itself, so resting does not repeat and
-    /// a second finger is ignored.
+    /// The Apple TV follows the finger itself, so resting does not repeat.
     private static var appleTVOneFinger: GestureGroup {
         GestureGroup(
             title: String(localized: "One finger", comment: "Touch pad legend heading for one-finger gestures"),
@@ -49,7 +48,7 @@ struct TouchPadLegend: View {
                 Row(
                     systemImage: "ellipsis.circle",
                     gesture: String(localized: "Hold", comment: "Touch pad legend gesture"),
-                    action: String(localized: "Options", comment: "Touch pad legend action for a two-finger hold")),
+                    action: String(localized: "Options", comment: "Touch pad legend action for a one-finger hold")),
             ])
     }
 
@@ -72,14 +71,14 @@ struct TouchPadLegend: View {
                         gesture: String(localized: "Tap", comment: "Touch pad legend gesture"),
                         action: String(localized: "OK", comment: "Touch pad legend action for tapping")),
                     Row(
-                        systemImage: "playpause",
+                        systemImage: "asterisk",
                         gesture: String(localized: "Hold", comment: "Touch pad legend gesture"),
                         action: String(
-                            localized: "Play or pause", comment: "Touch pad legend action for a one-finger hold")),
+                            localized: "Options", comment: "Touch pad legend action for a one-finger hold")),
                 ])
     }
 
-    private static var rokuTwoFingers: GestureGroup {
+    private static var twoFingers: GestureGroup {
             GestureGroup(
                 title: String(localized: "Two fingers", comment: "Touch pad legend heading for two-finger gestures"),
                 rows: [
@@ -88,9 +87,10 @@ struct TouchPadLegend: View {
                         gesture: String(localized: "Tap", comment: "Touch pad legend gesture"),
                         action: String(localized: "Mute", comment: "Touch pad legend action for a two-finger tap")),
                     Row(
-                        systemImage: "asterisk",
+                        systemImage: "playpause",
                         gesture: String(localized: "Hold", comment: "Touch pad legend gesture"),
-                        action: String(localized: "Options", comment: "Touch pad legend action for a two-finger hold")),
+                        action: String(
+                            localized: "Play or pause", comment: "Touch pad legend action for a two-finger hold")),
                     Row(
                         systemImage: "arrow.left.and.right",
                         gesture: String(localized: "Sideways", comment: "Touch pad legend gesture"),
