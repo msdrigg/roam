@@ -103,9 +103,13 @@ func bytes(_ b: UInt8...) -> Data { Data(b) }
         var expected = bytes(0xDF)
         for case .data(let d) in scalars { expected += bytes(0x70 + UInt8(d.count)) + d }
         for i in 0..<257 {
-            if i < 0x21 { expected += bytes(0xA0 + UInt8(i)) }
-            else if i <= 0xFF { expected += bytes(0xC1, UInt8(i)) }
-            else { expected += bytes(0xC2, UInt8(i & 0xFF), UInt8(i >> 8)) }
+            if i < 0x21 {
+                expected += bytes(0xA0 + UInt8(i))
+            } else if i <= 0xFF {
+                expected += bytes(0xC1, UInt8(i))
+            } else {
+                expected += bytes(0xC2, UInt8(i & 0xFF), UInt8(i >> 8))
+            }
         }
         expected += bytes(0x03)
         try roundTrip(.array(scalars + scalars), expected)

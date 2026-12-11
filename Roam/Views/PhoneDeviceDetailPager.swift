@@ -285,9 +285,7 @@ struct PhoneDeviceDetailPager: View {
         // half-scrolled. Drive the position to `nil` and then back to the
         // selected device on the next runloop tick so the scroll view
         // re-snaps cleanly.
-        .onGeometryChange(for: CGFloat.self) { proxy in
-            proxy.size.width
-        } action: { newWidth in
+        .onGeometryChange(for: CGFloat.self, of: \.size.width) { newWidth in
             handleWidthChange(newWidth)
         }
     }

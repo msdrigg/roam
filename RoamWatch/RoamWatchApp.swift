@@ -517,7 +517,10 @@ struct ControlLimitedHelp: View {
     private var checkStatus: String? {
         switch check {
         case .stillLimited:
-            String(localized: "The TV is still limiting control. Check that Network access isn't set to Limited.", comment: "Shown when the TV still refuses direct control after the user said they changed it")
+            String(
+                localized: "The TV is still limiting control. Check that Network access isn't set to Limited.",
+                comment: "Shown when the TV still refuses direct control after the user said they changed it"
+            )
         case .unreachable:
             String(localized: "Couldn't reach the TV. Make sure your watch is on the same Wi-Fi.", comment: "Shown when the watch can't reach the TV while checking its setting")
         case .idle, .checking, .fixed:

@@ -326,9 +326,10 @@ final class AppleTVSiriVoiceSession: VoiceCommandSession, @unchecked Sendable {
             if loud { loudBuffers += 1 }
             return (true, loud && loudBuffers == 4)
         }
-        guard accept, let encoder else { return }
+        guard accept, encoder != nil else { return }
         let copy = AVAudioPCMBuffer(copying: buffer)
-        audioQueue.async { [packets] in
+        audioQueue.async { [self] in
+            guard let encoder else { return }
             let encoded = encoder.encode(copy)
             if !encoded.isEmpty { packets.yield(encoded) }
         }
@@ -343,7 +344,7 @@ final class AppleTVSiriVoiceSession: VoiceCommandSession, @unchecked Sendable {
             return !ended
         }
         guard first else { return }
-        audioQueue.async { [packets, encoder] in
+        audioQueue.async { [self] in
             if let tail = encoder?.flush(), !tail.isEmpty { packets.yield(tail) }
             packets.finish()
         }

@@ -150,8 +150,7 @@ func listenMobileSAS(
                     session: session,
                     guid: guid,
                     deviceId: deviceId,
-                    initialLatency: initialLatency,
-                    initialUserOffset: initialUserOffset
+                    initialDelay: (latency: initialLatency, userOffset: initialUserOffset)
                 )
             }
             #if !os(macOS)
@@ -180,8 +179,7 @@ private func syncHeadsetDelay(
     session: MobileSASSession,
     guid: String,
     deviceId: String?,
-    initialLatency: Int,
-    initialUserOffset: Int
+    initialDelay: (latency: Int, userOffset: Int)
 ) async {
     _ = try? await ecpSession.sendCommand(.custom(CustomRequest(
         request: "get-mobile-pl-headset-delay", requestId: "", customParams: ["id": guid]
@@ -214,8 +212,8 @@ private func syncHeadsetDelay(
             }
         }
         group.addTask {
-            var appliedLatency = initialLatency
-            var appliedUserOffset = initialUserOffset
+            var appliedLatency = initialDelay.latency
+            var appliedUserOffset = initialDelay.userOffset
             var sentToTV: Int?
             while !Task.isCancelled {
                 let milliseconds = Int((session.output.latency * 1000).rounded())

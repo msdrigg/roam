@@ -655,8 +655,7 @@ public enum CrashStackTrap {
 /// crash reporter its own stack rather than the recursion's.
 #if !os(watchOS)
 private let crashStackTrapHandler:
-    @convention(c) (Int32, UnsafeMutablePointer<siginfo_t>?, UnsafeMutableRawPointer?) -> Void = {
-        signalNumber, _, _ in
+    @convention(c) (Int32, UnsafeMutablePointer<siginfo_t>?, UnsafeMutableRawPointer?) -> Void = { signalNumber, _, _ in
         CrashStackTrap.writeTrace(signal: signalNumber)
     }
 #endif

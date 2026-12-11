@@ -408,7 +408,6 @@ nonisolated func micTap(
     sink: AsyncStream<[Data]>.Continuation
 ) -> AVAudioNodeTapBlock {
     nonisolated(unsafe) let encoder = encoder
-    nonisolated(unsafe) let wav = wav
     return { buffer, _ in
         if let raw = buffer.floatChannelData {
             let count = Int(buffer.format.channelCount)

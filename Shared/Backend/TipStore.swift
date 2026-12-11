@@ -83,7 +83,6 @@ final class TipStore {
         }
     }
 
-
     // MARK: - Entitlement
 
     var hasTipped: Bool {

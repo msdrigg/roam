@@ -1193,9 +1193,7 @@ actor RoamDataHandler {
             let now = Date.now
             return database.messages()
                 .filter { message in
-                    guard message.author == .me, !message.fetchedBackend,
-                        let nonce = message.nonce.map(Self.normalizeDiscordNonce)
-                    else {
+                    guard message.author == .me, !message.fetchedBackend, message.nonce != nil else {
                         return false
                     }
                     // Given up on. It stays in the outbox and stays visible,

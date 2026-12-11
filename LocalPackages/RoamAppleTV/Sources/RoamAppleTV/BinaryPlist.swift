@@ -154,7 +154,10 @@ enum BinaryPlist {
             case 0x4:
                 return .data(Data(try bytes(try length())))
             case 0x5:
-                return .string(String(decoding: try bytes(try length()), as: UTF8.self))
+                guard let string = String(bytes: try bytes(try length()), encoding: .utf8) else {
+                    throw FormatError()
+                }
+                return .string(string)
             case 0x6:
                 let n = try length()
                 let raw = try bytes(n * 2)

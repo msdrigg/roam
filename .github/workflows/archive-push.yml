@@ -71,8 +71,10 @@ jobs:
                   printf '%s\n' "$XCODE_API_SECRET" > "$HOME/.private_keys/AuthKey_${XCODE_API_KEY}.p8"
                   chmod 600 "$HOME/.private_keys/AuthKey_${XCODE_API_KEY}.p8"
 
-            - name: Install xcbeautify
-              run: command -v xcbeautify >/dev/null || brew install xcbeautify
+            - name: Install build tools
+              run: |
+                  command -v xcbeautify >/dev/null || brew install xcbeautify
+                  command -v swiftlint >/dev/null || brew install swiftlint
 
             - name: Archive
               # --no-bump: a push build is a smoke test, so it must not rewrite

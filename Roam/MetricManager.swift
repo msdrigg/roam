@@ -279,7 +279,6 @@ final class RoamMetricManager: NSObject, MXMetricManagerSubscriber, Sendable {
     }
 }
 
-
 // Throws on connection error, returns status code for any error. Logs response
 private func uploadDiagnosticsV2(_ request: DiagnosticsRequest) async throws -> Int {
     guard let url = URL(string: "\(globalBackendURL)/v2/upload-diagnostics") else {

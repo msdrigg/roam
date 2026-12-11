@@ -80,8 +80,11 @@ func unhex(_ s: String) -> Data {
 }
 
 func quote(_ s: String) -> String {
-    let data = try! JSONSerialization.data(withJSONObject: [s], options: [.withoutEscapingSlashes])
-    return String(String(data: data, encoding: .utf8)!.dropFirst().dropLast())
+    guard let data = try? JSONSerialization.data(withJSONObject: [s], options: [.withoutEscapingSlashes]),
+          let encoded = String(data: data, encoding: .utf8) else {
+        return "\"\(s)\""
+    }
+    return String(encoded.dropFirst().dropLast())
 }
 
 func render(_ v: OPACKValue) -> String {
@@ -174,10 +177,20 @@ let identity: Identity = {
     let ba = (0..<6).map { _ in String(format: "%02X", UInt8.random(in: 0...255)) }.joined(separator: ":")
     let id = Identity(pairingID: UUID().uuidString, ltsk: Curve25519.Signing.PrivateKey().rawRepresentation,
                       rpBA: ba, rpHN: randomHex(6), rpHA: randomHex(6), rpHI: randomHex(6), rpAD: randomHex(6))
-    try! JSONEncoder().encode(id).write(to: URL(fileURLWithPath: identityPath))
+    do {
+        try JSONEncoder().encode(id).write(to: URL(fileURLWithPath: identityPath))
+    } catch {
+        fatalError("Failed to write identity: \(error)")
+    }
     return id
 }()
-let ltsk = try! Curve25519.Signing.PrivateKey(rawRepresentation: identity.ltsk)
+let ltsk: Curve25519.Signing.PrivateKey = {
+    do {
+        return try Curve25519.Signing.PrivateKey(rawRepresentation: identity.ltsk)
+    } catch {
+        fatalError("Failed to load signing key: \(error)")
+    }
+}()
 let pairingID = Data(identity.pairingID.utf8)
 
 let controllersLock = NSLock()
@@ -231,9 +244,9 @@ final class FrameLink: @unchecked Sendable {
 
     func start() async throws {
         let once = NSLock()
-        var done = false
+        nonisolated(unsafe) var done = false
         try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
-            func finish(_ error: Error?) {
+            @Sendable func finish(_ error: Error?) {
                 once.lock()
                 defer { once.unlock() }
                 guard !done else { return }
@@ -436,32 +449,23 @@ actor ProxySession {
         }
         if burstMillis > 0, upReady, let up {
             let isTouch = (try? OPACK.decode(plain))?["_i"]?.stringValue == "_hidT"
-            burstLock.lock()
             let now = ContinuousClock.now
             let idle = lastTouch.map { now - $0 > .milliseconds(300) } ?? true
             if isTouch { lastTouch = now }
             if holding {
                 held.append((type, plain))
-                burstLock.unlock()
                 return
             }
             if isTouch, idle {
                 holding = true
                 held = [(type, plain)]
-                burstLock.unlock()
                 note("holding touches \(burstMillis) ms")
-                DispatchQueue.global().asyncAfter(deadline: .now() + .milliseconds(burstMillis)) { [self] in
-                    burstLock.lock()
-                    let frames = held
-                    held = []
-                    holding = false
-                    for (t, p) in frames { try? up.send(t, p) }
-                    burstLock.unlock()
-                    note("released \(frames.count) held frame(s)")
+                Task { [weak self] in
+                    try? await Task.sleep(for: .milliseconds(burstMillis))
+                    await self?.releaseHeld(up: up)
                 }
                 return
             }
-            burstLock.unlock()
         }
         if upReady, let up {
             try? up.send(type, plain)
@@ -470,7 +474,14 @@ actor ProxySession {
         }
     }
 
-    private let burstLock = NSLock()
+    private func releaseHeld(up: FrameLink) {
+        let frames = held
+        held = []
+        holding = false
+        for (t, p) in frames { try? up.send(t, p) }
+        note("released \(frames.count) held frame(s)")
+    }
+
     private var holding = false
     private var held: [(UInt8, Data)] = []
     private var lastTouch: ContinuousClock.Instant?
@@ -525,14 +536,19 @@ actor ProxySession {
                                       name: info?["name"]?.stringValue ?? "?", pairedAt: Date()))
             let accX = HAPCrypto.hkdf(key, salt: "Pair-Setup-Accessory-Sign-Salt", info: "Pair-Setup-Accessory-Sign-Info")
             let ourPK = ltsk.publicKey.rawRepresentation
-            let ourSig = try! ltsk.signature(for: accX + pairingID + ourPK)
-            let blob = OPACK.encode(["name": .string(serviceName), "model": "AppleTV14,1",
-                                     "wifiMAC": .data(unhex(identity.rpBA.replacingOccurrences(of: ":", with: ""))),
-                                     "mac": .data(unhex(identity.rpBA.replacingOccurrences(of: ":", with: "")))])
-            let out = TLV8.encode([(1, pairingID), (3, ourPK), (10, ourSig), (0x11, blob)])
-            let enc = try! HAPCrypto.seal(out, key: encKey, nonce: HAPCrypto.labelNonce("PS-Msg06"))
-            reply([(6, Data([6])), (5, enc)])
-            note("pair-setup complete; controller saved to \(controllersPath)")
+            do {
+                let ourSig = try ltsk.signature(for: accX + pairingID + ourPK)
+                let blob = OPACK.encode(["name": .string(serviceName), "model": "AppleTV14,1",
+                                         "wifiMAC": .data(unhex(identity.rpBA.replacingOccurrences(of: ":", with: ""))),
+                                         "mac": .data(unhex(identity.rpBA.replacingOccurrences(of: ":", with: "")))])
+                let out = TLV8.encode([(1, pairingID), (3, ourPK), (10, ourSig), (0x11, blob)])
+                let enc = try HAPCrypto.seal(out, key: encKey, nonce: HAPCrypto.labelNonce("PS-Msg06"))
+                reply([(6, Data([6])), (5, enc)])
+                note("pair-setup complete; controller saved to \(controllersPath)")
+            } catch {
+                note("pair-setup M5: failed to sign or seal response: \(error)")
+                reply([(6, Data([6])), (7, Data([2]))])
+            }
         default:
             note("pair-setup: unexpected seqNo \(seq)")
         }
@@ -553,16 +569,21 @@ actor ProxySession {
         case 1:
             guard let clientPub = tlv[3], let peer = try? Curve25519.KeyAgreement.PublicKey(rawRepresentation: clientPub) else { return }
             let eph = Curve25519.KeyAgreement.PrivateKey()
-            let shared = try! eph.sharedSecretFromKeyAgreement(with: peer).withUnsafeBytes { Data($0) }
-            let ephPub = eph.publicKey.rawRepresentation
-            let sig = try! ltsk.signature(for: ephPub + pairingID + clientPub)
-            let key = HAPCrypto.hkdf(shared, salt: "Pair-Verify-Encrypt-Salt", info: "Pair-Verify-Encrypt-Info")
-            let enc = try! HAPCrypto.seal(TLV8.encode([(1, pairingID), (10, sig)]), key: key, nonce: HAPCrypto.labelNonce("PV-Msg02"))
-            verifyEphemeral = eph
-            verifyShared = shared
-            verifyClientPublic = clientPub
-            note("pair-verify M1 (_auTy=\(msg["_auTy"].map(render) ?? "-"))")
-            reply([(6, Data([2])), (3, ephPub), (5, enc)])
+            do {
+                let shared = try eph.sharedSecretFromKeyAgreement(with: peer).withUnsafeBytes { Data($0) }
+                let ephPub = eph.publicKey.rawRepresentation
+                let sig = try ltsk.signature(for: ephPub + pairingID + clientPub)
+                let key = HAPCrypto.hkdf(shared, salt: "Pair-Verify-Encrypt-Salt", info: "Pair-Verify-Encrypt-Info")
+                let enc = try HAPCrypto.seal(TLV8.encode([(1, pairingID), (10, sig)]), key: key, nonce: HAPCrypto.labelNonce("PV-Msg02"))
+                verifyEphemeral = eph
+                verifyShared = shared
+                verifyClientPublic = clientPub
+                note("pair-verify M1 (_auTy=\(msg["_auTy"].map(render) ?? "-"))")
+                reply([(6, Data([2])), (3, ephPub), (5, enc)])
+            } catch {
+                note("pair-verify M1: failed to sign or seal response: \(error)")
+                reply([(6, Data([2])), (7, Data([2]))])
+            }
         case 3:
             guard let shared = verifyShared, let eph = verifyEphemeral, let clientPub = verifyClientPublic,
                   let sealed = tlv[5] else { return }

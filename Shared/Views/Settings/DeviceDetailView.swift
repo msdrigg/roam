@@ -275,15 +275,19 @@ struct DeviceDetailView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .sheet(isPresented: $showAudioSyncSheet, onDismiss: {
-                            audioSyncOffsetMs = AudioSyncPreferences.offsetMs(for: deviceId)
-                        }) {
-                            AudioSyncSheet(
-                                deviceId: deviceId,
-                                deviceName: deviceName,
-                                device: device
-                            )
-                        }
+                        .sheet(
+                            isPresented: $showAudioSyncSheet,
+                            onDismiss: {
+                                audioSyncOffsetMs = AudioSyncPreferences.offsetMs(for: deviceId)
+                            },
+                            content: {
+                                AudioSyncSheet(
+                                    deviceId: deviceId,
+                                    deviceName: deviceName,
+                                    device: device
+                                )
+                            }
+                        )
 
                         if device?.supportsAudioSettings == false {
                             Button(

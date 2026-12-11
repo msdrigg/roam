@@ -111,6 +111,16 @@ struct BigUInt: Equatable, Comparable, Sendable {
         return BigUInt(limbs: out)
     }
 
+    static func += (lhs: inout BigUInt, rhs: BigUInt) {
+        let sum = lhs + rhs
+        lhs = sum
+    }
+
+    static func -= (lhs: inout BigUInt, rhs: BigUInt) {
+        let diff = lhs - rhs
+        lhs = diff
+    }
+
     static func * (a: BigUInt, b: BigUInt) -> BigUInt {
         BigUInt(limbs: multiply(a.limbs, b.limbs))
     }
@@ -160,8 +170,8 @@ struct Montgomery: Sendable {
 
         var r = BigUInt(1)
         for _ in 0..<(2 * 64 * k) {
-            r = r + r
-            if r >= modulus { r = r - modulus }
+            r += r
+            if r >= modulus { r -= modulus }
         }
         rSquared = Montgomery.pad(r.limbs, k)
     }

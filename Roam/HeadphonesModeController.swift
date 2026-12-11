@@ -28,7 +28,7 @@ final class HeadphonesModeController {
     #endif
 
     init() {
-        HeadphonesOutputGate.shared.setOnChange { paused in
+        HeadphonesOutputGate.shared.setOnChange { [weak self] paused in
             Task { @MainActor [weak self] in self?.outputGateChanged(paused: paused) }
         }
     }

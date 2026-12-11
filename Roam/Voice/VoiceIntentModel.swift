@@ -140,10 +140,8 @@ enum VoiceModelPlanner {
         let spoken = VoiceUtterance.tokenize(transcript, locale: locale)
         let compactForms = Set(forms.map { $0.replacingOccurrences(of: " ", with: "") })
         if spoken.count >= 2 {
-            for index in 0..<(spoken.count - 1) {
-                if compactForms.contains(spoken[index].folded + spoken[index + 1].folded) {
-                    return "\(spoken[index].original) \(spoken[index + 1].original)"
-                }
+            for index in 0..<(spoken.count - 1) where compactForms.contains(spoken[index].folded + spoken[index + 1].folded) {
+                return "\(spoken[index].original) \(spoken[index + 1].original)"
             }
         }
         return nil
@@ -179,8 +177,10 @@ enum VoiceModelPlanner {
         @Guide(description: "The action requested")
         var kind: Kind
         @Guide(
-            description:
-                "For search: only the title, person or genre to look for, copied word for word from the request with no extra words. For openApp: the app name from the installed apps list, or as spoken. Otherwise empty."
+            description: """
+                For search: only the title, person or genre to look for, copied word for word from the request with \
+                no extra words. For openApp: the app name from the installed apps list, or as spoken. Otherwise empty.
+                """
         )
         var subject: String
     }

@@ -1603,6 +1603,7 @@
 /* Begin PBXShellScriptBuildPhase section */
 		AF8CB9EC2BDAB90600115C88 /* Lint */ = {
 			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
 			name = Lint;
 			shellPath = /bin/bash;
 			shellScript = (

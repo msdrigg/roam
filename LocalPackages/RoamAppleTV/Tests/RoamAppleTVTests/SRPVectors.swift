@@ -3,6 +3,7 @@
 
 enum SRPVectors {
     struct Vector {
+        // swiftlint:disable:next identifier_name
         var username, password, salt, a, b, v, A, B, K, M1, M2: String
     }
 

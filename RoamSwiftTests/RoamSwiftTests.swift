@@ -273,7 +273,10 @@ struct PastedUrlTests {
     @Test func appleTV() {
         #expect(parse("https://tv.apple.com/us/movie/f1-the-movie/umc.cmc.3t6dvnnr87zwd4wmvpdx5came?l=en-US") == ["551012", "umc.cmc.3t6dvnnr87zwd4wmvpdx5came", "movie"])
         #expect(parse("https://tv.apple.com/us/show/severance/umc.cmc.1srk2goyh2q2zdxcx605w8vtx") == ["551012", "umc.cmc.1srk2goyh2q2zdxcx605w8vtx", "series"])
-        #expect(parse("https://tv.apple.com/us/episode/good-news-about-hell/umc.cmc.4ttl8z7sglzcbfyvkm9xq5qa?showId=umc.cmc.1srk2goyh2q2zdxcx605w8vtx") == ["551012", "umc.cmc.4ttl8z7sglzcbfyvkm9xq5qa", "episode"])
+        #expect(
+            parse("https://tv.apple.com/us/episode/good-news-about-hell/umc.cmc.4ttl8z7sglzcbfyvkm9xq5qa?showId=umc.cmc.1srk2goyh2q2zdxcx605w8vtx")
+                == ["551012", "umc.cmc.4ttl8z7sglzcbfyvkm9xq5qa", "episode"]
+        )
         #expect(parse("https://tv.apple.com/us") == ["551012", "", ""])
     }
 

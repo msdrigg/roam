@@ -205,9 +205,8 @@ private struct SessionResponse: Decodable {
     /// development against production needs the backend's development flag
     /// rather than a client-side bypass.
     private func appStoreReceipt() -> String? {
-        guard let url = Bundle.main.appStoreReceiptURL,
-            let data = try? Data(contentsOf: url)
-        else {
+        let url = Bundle.main.bundleURL.appendingPathComponent("Contents/_MASReceipt/receipt")
+        guard let data = try? Data(contentsOf: url) else {
             return nil
         }
         return data.base64EncodedString()

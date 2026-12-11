@@ -6,7 +6,6 @@
     import UIKit
     import UniformTypeIdentifiers
     import os
-    import os.log
     @preconcurrency import WatchConnectivity
 
     final class WatchConnectivity: NSObject, WCSessionDelegate, Sendable {

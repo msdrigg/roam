@@ -589,24 +589,24 @@ private struct CameraPreviewView: UIViewRepresentable {
 
     func makeUIView(context _: Context) -> PreviewUIView {
         let view = PreviewUIView()
-        view.previewLayer.session = session
-        view.previewLayer.videoGravity = .resizeAspectFill
+        view.previewLayer?.session = session
+        view.previewLayer?.videoGravity = .resizeAspectFill
         return view
     }
 
     func updateUIView(_ uiView: PreviewUIView, context _: Context) {
-        if uiView.previewLayer.session !== session {
-            uiView.previewLayer.session = session
+        if uiView.previewLayer?.session !== session {
+            uiView.previewLayer?.session = session
         }
     }
 
     final class PreviewUIView: UIView {
-        override class var layerClass: AnyClass {
+        override static var layerClass: AnyClass {
             AVCaptureVideoPreviewLayer.self
         }
 
-        var previewLayer: AVCaptureVideoPreviewLayer {
-            layer as! AVCaptureVideoPreviewLayer
+        var previewLayer: AVCaptureVideoPreviewLayer? {
+            layer as? AVCaptureVideoPreviewLayer
         }
     }
 }
