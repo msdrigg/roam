@@ -22,6 +22,8 @@ enum UserDefaultKeys {
     static let voiceCommandRoute = "voiceCommandRoute"
     static let voiceSearchEnabled = "voiceSearchEnabled"
     static let mobileSASGuid = "mobileSASGuid"
+    /// Per-device mobile-SAS audio sync offset in milliseconds (`[deviceId: Int]`).
+    static let mobileSASDeviceOffsets = "mobileSASDeviceOffsets"
     static let watchPrivateListeningEnabled = "watchPrivateListeningEnabled"
 
     // Tips

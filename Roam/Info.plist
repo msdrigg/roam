@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Roam uses the camera only during Audio Sync calibration to detect light flashes on your TV screen and align headphones audio with video.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Roam listens only while you hold or tap the mic button, so you can say commands like “Open Netflix” or “Search for comedies” to your Roku. Speech is recognized on this device.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

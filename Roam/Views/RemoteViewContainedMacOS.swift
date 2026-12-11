@@ -32,6 +32,7 @@
         @State private var buttonPresses: [RemoteButton: Int] = [:]
         @State private var headphonesModeEnabled = false
         @State private var headphonesError: Error?
+        @State private var showAudioSyncSheet = false
         @State private var errorTrigger = 0
         @State private var columnVisibility: NavigationSplitViewVisibility = .all
 
@@ -391,7 +392,8 @@
                             try await listenContinually(
                                 ecpSession: ecpSession,
                                 location: device.location,
-                                rtcpPort: device.rtcpPort
+                                rtcpPort: device.rtcpPort,
+                                deviceId: device.id
                             )
                             Log.headphones.notice(
                                 "Listencontinually returned \(#fileID, privacy: .public)"
@@ -431,6 +433,20 @@
                 .alertingError(message: String(localized: "Headphones mode error", comment: "Alert title when headphones mode fails to start or stops with an error"), error: $headphonesError)
                 .sheet(isPresented: appDelegate.navigationPath.showingAddDevice(for: .remote)) {
                     AddDeviceFlow()
+                }
+                .sheet(isPresented: $showAudioSyncSheet) {
+                    if let device = selectedDevice {
+                        AudioSyncSheet(
+                            deviceId: device.id,
+                            deviceName: device.name,
+                            device: device,
+                            ecpSession: ecpSession,
+                            isHeadphonesActive: headphonesModeEnabled,
+                            onStartHeadphones: {
+                                headphonesModeEnabled = true
+                            }
+                        )
+                    }
                 }
                 .sheet(
                     isPresented: Binding(
@@ -711,7 +727,8 @@
                         usesNativeGlassButtons: isInMenuBar,
                         volumeRoutedOverHDMI: volumeRoutedOverHDMI,
                         headphonesModeUnsupported: headphonesModeDisabled,
-                        hidesHeadphonesMode: isAppleTV
+                        hidesHeadphonesMode: isAppleTV,
+                        onAudioSync: { showAudioSyncSheet = true }
                     )
                     .transition(.scale.combined(with: .opacity))
                     .matchedGeometryEffect(id: "buttonGrid", in: animation)

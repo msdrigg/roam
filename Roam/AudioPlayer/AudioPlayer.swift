@@ -1,6 +1,5 @@
 @preconcurrency import AVFoundation
 import CoreAudio
-import Opus
 import os
 
 struct AudioFrame {
@@ -39,7 +38,7 @@ struct AudioFrame {
 
 actor OpusDecoderWithJitterBuffer {
     var jitterBuffer = MaxHeap<RtpPacket>()
-    let opusDecoder: Opus.RoamDecoder
+    let opusDecoder: RoamOpusDecoder
     var packetsPerSec: Int64 {
         1000 / globalPacketSizeMS
     }
@@ -54,14 +53,14 @@ actor OpusDecoderWithJitterBuffer {
     var bufferFillConcealedPackets: Int64 = 0
 
     init(audioBuffer: TimeInterval) throws {
-        guard
-            let opusFormat = AVAudioFormat(
-                opusPCMFormat: .float32, sampleRate: Double(globalClockRate), channels: 2)
-        else {
-            loggedFatalError("Error initializing opus av format. This is a bug")
-        }
+        let opusFormat = AVAudioFormat.roamOpusPCM(
+            sampleRate: Double(globalClockRate), channels: 2)
+        let defaultFramesPerPacket = Int(Int64(globalClockRate) / (1000 / globalPacketSizeMS))
         do {
-            opusDecoder = try Opus.RoamDecoder(format: opusFormat)
+            opusDecoder = try RoamOpusDecoder(
+                format: opusFormat,
+                defaultFramesPerPacket: defaultFramesPerPacket
+            )
         } catch {
             Log.headphones.error("Error initializing opus decoder \(error, privacy: .public)")
             throw error
@@ -108,10 +107,10 @@ actor OpusDecoderWithJitterBuffer {
         rollingSequenceNumber = packet.updateWithRollingSequenceNumber(rollingSequenceNumber)
 
         // Check payload type
-        if packet.payloadType != PayloadType(97) || packet.ssrc != 0 {
+        if !packet.validOpus || packet.ssrc != 0 {
             // Invalid payload
             Log.headphones.error(
-                "Error bad packet ssrc (\(packet.ssrc, privacy: .public) or payload type (\(packet.payloadType.rawValue, privacy: .public))"
+                "Error bad packet ssrc (\(packet.ssrc, privacy: .public) or payload type (\(packet.payloadType, privacy: .public))"
             )
         }
         if lastPacketNumber < packet.sequenceNumber {
@@ -280,8 +279,8 @@ actor AudioPlayer {
     private var graphFormat: AVAudioFormat?
 
     /// Opus decodes to this, and it is the converter's input format throughout.
-    private static let opusFormat = AVAudioFormat(
-        opusPCMFormat: .float32, sampleRate: 48000, channels: 2)!
+    private static let opusFormat = AVAudioFormat.roamOpusPCM(
+        sampleRate: 48000, channels: 2)
 
     public init() {
         engine = AVAudioEngine()

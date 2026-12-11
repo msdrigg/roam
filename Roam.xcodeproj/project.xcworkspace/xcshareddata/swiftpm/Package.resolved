@@ -1,5 +1,5 @@
 {
-  "originHash" : "3b9e413aba47a2790f39e7421dda5ef11b7ff0b6ed7e2f2c026b2c8889fe442b",
+  "originHash" : "a8f8574d6be2d20fb9cdcf4fcf33bba6ffd1848f6cde396c21845eb08c7bcd7c",
   "pins" : [
     {
       "identity" : "grdb.swift",
@@ -20,21 +20,12 @@
       }
     },
     {
-      "identity" : "swift-opus",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/alta/swift-opus",
-      "state" : {
-        "branch" : "main",
-        "revision" : "6f3cb6bd3ffed1fe5f06d00a962d5c191a50daf8"
-      }
-    },
-    {
       "identity" : "swift-roku-sas",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/msdrigg/swift-roku-sas",
       "state" : {
-        "revision" : "6b1a8b88b8f738c9cbef915e9a091121d87354d7",
-        "version" : "1.0.0"
+        "revision" : "99a68e6bc86ea6b3ffe1e4e3ec84d9d4e1d08069",
+        "version" : "1.1.0"
       }
     }
   ],

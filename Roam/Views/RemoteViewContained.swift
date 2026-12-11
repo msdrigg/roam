@@ -51,6 +51,7 @@
         #endif
         @State private var bottomBannerVisible: Bool = false
         @State private var errorTrigger: Int = 0
+        @State private var showAudioSyncSheet: Bool = false
         @AppStorage(UserDefaultKeys.localNetworkPermissionGranted) private
             var networkPermissionGranted: Bool = false
         @AllCustomKeyboardShortcuts private var allKeyboardShortcuts: [CustomKeyboardShortcut]
@@ -537,6 +538,16 @@
                         headphonesMode.error == nil
                     else { return }
                     recordReviewAction(weight: 3, isDelightMoment: true)
+                }
+                .sheet(isPresented: $showAudioSyncSheet) {
+                    if let device = selectedDevice {
+                        AudioSyncSheet(
+                            deviceId: device.id,
+                            deviceName: device.name,
+                            device: device,
+                            ecpSession: ecpSession
+                        )
+                    }
                 }
         }
 
@@ -1030,6 +1041,21 @@
                         comment: "Banner when headphones disconnect during headphones mode; tapping resumes playback on the speaker"
                     ), onClick: headphonesMode.resume, level: .info, systemImage: "headphones")
                 .padding(.bottom, 8)
+            } else if headphonesModeEnabled && !inScreenshotTestingContext() {
+                Button {
+                    showAudioSyncSheet = true
+                } label: {
+                    Label(
+                        String(localized: "Audio Sync", comment: "Compact pill shown while headphones mode is active to open audio sync calibration"),
+                        systemImage: "slider.horizontal.3"
+                    )
+                    .font(.caption.weight(.medium))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(.regularMaterial, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .padding(.bottom, 8)
             }
             // Suppress the unread-developer-message banner under
             // screenshot tests - it's data-driven by an untrusted
@@ -1251,7 +1277,8 @@
                         volumeRoutedOverHDMI: volumeRoutedOverHDMI,
                         headphonesModeUnsupported: headphonesModeDisabled,
                         hidesHeadphonesMode: isAppleTV,
-                        onTimedMute: timedMuteAction
+                        onTimedMute: timedMuteAction,
+                        onAudioSync: { showAudioSyncSheet = true }
                     )
                     .transition(.scale.combined(with: .opacity))
                     .matchedGeometryEffect(id: "buttonGrid", in: animation)
@@ -1313,7 +1340,8 @@
                         disabled: Set([]),
                         volumeRoutedOverHDMI: volumeRoutedOverHDMI,
                         headphonesModeUnsupported: headphonesModeDisabled,
-                        hidesHeadphonesMode: isAppleTV
+                        hidesHeadphonesMode: isAppleTV,
+                        onAudioSync: { showAudioSyncSheet = true }
                     )
                     .transition(.scale.combined(with: .opacity))
                     .matchedGeometryEffect(id: "buttonGrid", in: animation)
@@ -1408,7 +1436,8 @@
                     volumeRoutedOverHDMI: volumeRoutedOverHDMI,
                     headphonesModeUnsupported: headphonesModeDisabled,
                     hidesHeadphonesMode: isAppleTV,
-                    onTimedMute: timedMuteAction
+                    onTimedMute: timedMuteAction,
+                    onAudioSync: { showAudioSyncSheet = true }
                 )
                 .transition(.scale.combined(with: .opacity))
                 .matchedGeometryEffect(id: "buttonGrid", in: animation)

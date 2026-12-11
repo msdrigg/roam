@@ -69,6 +69,11 @@ final class HeadphonesModeController {
         }
     }
 
+    func ensureStarted(device: Device?, ecpSession: ECPWebsocketClient?) {
+        guard let device, !isEnabled(for: device.id) else { return }
+        start(device: device, ecpSession: ecpSession)
+    }
+
     /// Stops the stream when the user has settled on a different device.
     func deviceSelected(_ id: String) {
         if let deviceId, deviceId != id {
@@ -142,7 +147,8 @@ final class HeadphonesModeController {
                 try await listenContinually(
                     ecpSession: ecpSession,
                     location: location,
-                    rtcpPort: rtcpPort
+                    rtcpPort: rtcpPort,
+                    deviceId: device.id
                 )
                 Log.headphones.notice("Listencontinually returned \(#fileID, privacy: .public)")
             } catch HeadphonesModeError.headphonesDisconnected {

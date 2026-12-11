@@ -70,7 +70,9 @@ struct CopyableCommandBox: View {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .strokeBorder(.separator.opacity(0.6), lineWidth: 1)
         }
-        .sensoryFeedback(.success, trigger: copied)
+        #if !os(visionOS)
+            .sensoryFeedback(.success, trigger: copied)
+        #endif
         .task(id: copied) {
             guard copied else { return }
             try? await Task.sleep(for: .seconds(2))
@@ -119,7 +121,9 @@ struct CopyableValueRow: View {
             )
             .help(String(localized: "Copy", comment: "Tooltip on a button that copies a value"))
         }
-        .sensoryFeedback(.success, trigger: copied)
+        #if !os(visionOS)
+            .sensoryFeedback(.success, trigger: copied)
+        #endif
         .task(id: copied) {
             guard copied else { return }
             try? await Task.sleep(for: .seconds(2))
@@ -473,7 +477,9 @@ private struct CLIExampleRow: View {
             .help(String(localized: "Copy command", comment: "Tooltip on a button that copies an example CLI command"))
         }
         .padding(.vertical, 2)
-        .sensoryFeedback(.success, trigger: copied)
+        #if !os(visionOS)
+            .sensoryFeedback(.success, trigger: copied)
+        #endif
         .task(id: copied) {
             guard copied else { return }
             try? await Task.sleep(for: .seconds(2))

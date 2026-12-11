@@ -250,9 +250,17 @@ struct AppLaunchRequest: Encodable {
     let requestId: String
     let channelId: String
     let params: [String: String]?
+    let mode: String?
+
+    init(requestId: String, channelId: String, params: [String: String]? = nil, mode: String? = nil) {
+        self.requestId = requestId
+        self.channelId = channelId
+        self.params = params
+        self.mode = mode
+    }
 
     func withId(_ id: String) -> Self {
-        Self(requestId: id, channelId: channelId, params: params)
+        Self(requestId: id, channelId: channelId, params: params, mode: mode)
     }
 
     func encode(to encoder: any Encoder) throws {
@@ -260,6 +268,9 @@ struct AppLaunchRequest: Encodable {
         try container.encode(request, forKey: .request)
         try container.encode(requestId, forKey: .requestId)
         try container.encode(channelId, forKey: .channelId)
+        if let mode {
+            try container.encode(mode, forKey: .mode)
+        }
         if let params {
             let jsonEncoder = JSONEncoder()
             let paramsString = try jsonEncoder.encode(params)
@@ -273,6 +284,7 @@ struct AppLaunchRequest: Encodable {
         case request
         case requestId
         case channelId
+        case mode
         case params
     }
 }

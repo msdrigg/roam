@@ -1,7 +1,23 @@
 import Foundation
-import Opus
 
+enum RtpParseError: Error, Equatable {
+    case truncatedHeader(actual: Int, expected: Int)
+    case unsupportedVersion(UInt8)
+    case truncatedExtension(actual: Int, expected: Int)
+    case invalidPadding(padding: Int, available: Int)
+}
+
+struct RtpHeaderExtension: Equatable, Sendable {
+    let profileID: UInt16
+    let data: Data
+}
+
+/// RFC 3550 RTP packet with rolling 64-bit sequence number tracking for the
+/// jitter buffer.
 struct RtpPacket: Comparable, Sendable {
+    private static let fixedHeaderSize = 12
+    private static let extensionHeaderSize = 4
+
     static func < (lhs: RtpPacket, rhs: RtpPacket) -> Bool {
         lhs.sequenceNumber > rhs.sequenceNumber
     }
@@ -10,18 +26,26 @@ struct RtpPacket: Comparable, Sendable {
         lhs.sequenceNumber == rhs.sequenceNumber
     }
 
-    private let packet: Packet
+    let marker: Bool
+    let payloadType: UInt8
+    let unwrappedSequenceNumber: UInt16
+    let timestamp: UInt32
+    let ssrc: UInt32
+    let csrcs: [UInt32]
+    let headerExtension: RtpHeaderExtension?
+    let payload: Data
     let receivedAt: UInt64
     var sequenceNumber: Int64
 
-    var unwrappedSequenceNumber: UInt16 {
-        packet.sequenceNumber
+    var validOpus: Bool {
+        Int(payloadType) == globalRTPPayloadType
     }
 
-    /// Updates self to account for any wrapping and returns the new rolling sequence number
+    /// Updates `sequenceNumber` to account for 16-bit wrapping and returns the
+    /// new rolling sequence number.
     mutating func updateWithRollingSequenceNumber(_ rollingSequenceNumber: Int64?) -> Int64 {
-        var rls = rollingSequenceNumber ?? Int64(packet.sequenceNumber)
-        let wrappedSeq = Int64(packet.sequenceNumber)
+        var rls = rollingSequenceNumber ?? Int64(unwrappedSequenceNumber)
+        let wrappedSeq = Int64(unwrappedSequenceNumber)
         // 16-bit RTP sequence numbers cycle through 65536 distinct values,
         // not 65535. The previous `% UInt16.max` produced an off-by-one
         // every wrap, drifting unwrapped sequence numbers by 1 each lap.
@@ -43,196 +67,114 @@ struct RtpPacket: Comparable, Sendable {
         return rls
     }
 
-    var payloadType: PayloadType {
-        packet.payloadType
-    }
-
-    var timestamp: Timestamp {
-        packet.timestamp
-    }
-
-    var ssrc: UInt32 {
-        packet.ssrc
-    }
-
-    var payload: Data {
-        packet.payload
-    }
-
-    var validOpus: Bool {
-        packet.payloadType.rawValue == globalRTPPayloadType
-    }
-
     init(data: Data) throws {
-        packet = try Packet(from: data)
-        receivedAt = mach_absolute_time()
-        sequenceNumber = Int64(packet.sequenceNumber)
-    }
-}
-
-// Packet represents an individual RTP packet.
-private struct Packet: Sendable {
-    static let version: UInt8 = 2
-    static let versionMask: UInt8 = 0b1100_0000
-    static let paddingMask: UInt8 = 0b0010_0000
-    static let extensionMask: UInt8 = 0b0001_0000
-    static let csrcCountOffset = 0
-    static let csrcCountMask: UInt8 = 0b0000_1111
-    static let maxCSRCs = 15
-    static let markerOffset = 1
-    static let markerMask: UInt8 = 0b1000_0000
-    static let payloadTypeOffset = 1
-    static let payloadTypeMask: UInt8 = 0b0111_1111
-    static let sequenceOffset = 2
-    static let timestampOffset = 4
-    static let ssrcOffset = 8
-    static let csrcOffset = 12
-    static let headerSize = csrcOffset
-
-    public let payloadType: PayloadType
-    public let marker: Bool
-    public let sequenceNumber: SequenceNumber
-    public let timestamp: Timestamp
-    public let ssrc: SourceID
-    public let csrcs: [SourceID]?
-    public let `extension`: Extension?
-    public let payload: Data
-    public let padding: UInt8
-
-    var payloadWithoutPadding: Data {
-        payload[0..<payload.count - Int(padding)]
-    }
-
-    var encodedSize: Int {
-        let csrcsSize = csrcs?.count ?? 0 * MemoryLayout<SourceID>.size
-        let extensionSize = `extension`?.encodedSize ?? 0
-        return Self.headerSize + csrcsSize + extensionSize + payload.count + Int(padding)
-    }
-
-    public init(from data: Data) throws {
-        if data.count < Self.headerSize {
-            throw EncodingError.dataTooSmall(Self.headerSize)
-        }
-
-        // Parse first octect (version, padding, extension)
-        let version = (data[0] & Self.versionMask) >> 6
-        if version != Self.version {
-            throw EncodingError.unknownVersion(version)
-        }
-        let hasPadding = (data[0] & Self.paddingMask) != 0
-        let hasExtension = (data[0] & Self.extensionMask) != 0
-        let sizeWithPaddingAndExtension = Self.headerSize + (hasPadding ? 1 : 0) + (hasExtension ? Extension.headerSize : 0)
-
-        // Parse second octet
-        marker = (data[Self.markerOffset] & Self.markerMask) != 0
-        let csrcCount = Int(data[Self.csrcCountOffset] & Self.csrcCountMask)
-        let csrcSize = csrcCount * MemoryLayout<SourceID>.size
-        let sizeWithCSRCs = sizeWithPaddingAndExtension + csrcSize
-        if data.count < sizeWithCSRCs {
-            throw EncodingError.dataTooSmall(sizeWithCSRCs)
-        }
-        payloadType = PayloadType(data[Self.payloadTypeOffset] & Self.payloadTypeMask)
-
-        // Parse sequence number from octets 3-4
-        sequenceNumber = data.big(at: Self.sequenceOffset)
-
-        // Parse timestamp from octets 5-8
-        timestamp = data.big(at: Self.timestampOffset)
-
-        // Parse SSRC from octets 9-12
-        ssrc = data.big(at: Self.ssrcOffset)
-
-        // Parse optional CSRCs in octets 13+
-        if csrcCount > 0 {
-            csrcs = (0..<csrcCount).map {
-                data.big(at: Self.csrcOffset + $0)
+        // RFC 3550 section 5.1 fixed header (12 bytes):
+        //  0: V(2) | P(1) | X(1) | CC(4)
+        //  1: M(1) | PT(7)
+        //  2..3: sequence number (big-endian)
+        //  4..7: timestamp (big-endian)
+        //  8..11: SSRC (big-endian)
+        // 12..: CC * 4 bytes of CSRCs, optional header extension, payload, optional padding
+        let parsed = try data.withUnsafeBytes { raw -> (
+            marker: Bool,
+            payloadType: UInt8,
+            sequenceNumber: UInt16,
+            timestamp: UInt32,
+            ssrc: UInt32,
+            csrcs: [UInt32],
+            headerExtension: RtpHeaderExtension?,
+            payloadRange: Range<Int>
+        ) in
+            let count = raw.count
+            guard count >= Self.fixedHeaderSize else {
+                throw RtpParseError.truncatedHeader(actual: count, expected: Self.fixedHeaderSize)
             }
-        } else {
-            csrcs = nil
+            let bytes = raw.bindMemory(to: UInt8.self)
+
+            let first = bytes[0]
+            let version = first >> 6
+            guard version == 2 else {
+                throw RtpParseError.unsupportedVersion(version)
+            }
+            let hasPadding = (first & 0x20) != 0
+            let hasExtension = (first & 0x10) != 0
+            let csrcCount = Int(first & 0x0F)
+
+            let second = bytes[1]
+            let marker = (second & 0x80) != 0
+            let payloadType = second & 0x7F
+
+            let seq = UInt16(bytes[2]) << 8 | UInt16(bytes[3])
+            let ts = UInt32(bytes[4]) << 24 | UInt32(bytes[5]) << 16 | UInt32(bytes[6]) << 8 | UInt32(bytes[7])
+            let ssrc = UInt32(bytes[8]) << 24 | UInt32(bytes[9]) << 16 | UInt32(bytes[10]) << 8 | UInt32(bytes[11])
+
+            var offset = Self.fixedHeaderSize
+            let csrcBytes = csrcCount * 4
+            guard count >= offset + csrcBytes else {
+                throw RtpParseError.truncatedHeader(actual: count, expected: offset + csrcBytes)
+            }
+            var csrcs: [UInt32] = []
+            if csrcCount > 0 {
+                csrcs.reserveCapacity(csrcCount)
+                for i in 0 ..< csrcCount {
+                    let base = offset + i * 4
+                    let id = UInt32(bytes[base]) << 24
+                        | UInt32(bytes[base + 1]) << 16
+                        | UInt32(bytes[base + 2]) << 8
+                        | UInt32(bytes[base + 3])
+                    csrcs.append(id)
+                }
+                offset += csrcBytes
+            }
+
+            let headerExtension: RtpHeaderExtension?
+            if hasExtension {
+                guard count >= offset + Self.extensionHeaderSize else {
+                    throw RtpParseError.truncatedExtension(actual: count - offset, expected: Self.extensionHeaderSize)
+                }
+                let profileID = UInt16(bytes[offset]) << 8 | UInt16(bytes[offset + 1])
+                let wordCount = Int(UInt16(bytes[offset + 2]) << 8 | UInt16(bytes[offset + 3]))
+                let bodyLength = wordCount * 4
+                let totalExtLength = Self.extensionHeaderSize + bodyLength
+                guard count >= offset + totalExtLength else {
+                    throw RtpParseError.truncatedExtension(actual: count - offset, expected: totalExtLength)
+                }
+                let bodyStart = offset + Self.extensionHeaderSize
+                let extData = Data(bytes[bodyStart ..< bodyStart + bodyLength])
+                headerExtension = RtpHeaderExtension(profileID: profileID, data: extData)
+                offset += totalExtLength
+            } else {
+                headerExtension = nil
+            }
+
+            let available = count - offset
+            let payloadEnd: Int
+            if hasPadding {
+                guard available >= 1 else {
+                    throw RtpParseError.invalidPadding(padding: 0, available: available)
+                }
+                let paddingLength = Int(bytes[count - 1])
+                guard paddingLength >= 1, paddingLength <= available else {
+                    throw RtpParseError.invalidPadding(padding: paddingLength, available: available)
+                }
+                payloadEnd = count - paddingLength
+            } else {
+                payloadEnd = count
+            }
+
+            return (marker, payloadType, seq, ts, ssrc, csrcs, headerExtension, offset ..< payloadEnd)
         }
 
-        // Read extension
-        let extensionOffset = Self.csrcOffset + csrcSize
-        `extension` = hasExtension ? try Extension(from: data[extensionOffset...]) : nil
-
-        // Read payload
-        let payloadOffset = extensionOffset + (`extension`?.encodedSize ?? 0)
-        padding = hasPadding ? UInt8(data[data.count - 1]) : 0
-        if data.count - payloadOffset - Int(padding) < 0 {
-            throw EncodingError.paddingTooLarge(padding)
-        }
-        payload = data[payloadOffset...]
-    }
-}
-
-private struct Extension: Sendable {
-    public typealias ProfileID = UInt16
-
-    static let headerSize = 4
-    static let profileIDOffset = 0
-    static let sizeOffset = 2
-
-    public let profileID: ProfileID
-    public let payload: Data
-
-    public var encodedSize: Int {
-        Self.headerSize + payload.count
-    }
-
-    public init(from data: Data) throws {
-        if data.count < Self.headerSize {
-            throw EncodingError.extensionDataTooSmall(Self.headerSize)
-        }
-
-        profileID = data.big(at: Self.profileIDOffset)
-        let payloadSize = data.big(at: Self.sizeOffset) * MemoryLayout<UInt32>.size
-        let size = Self.headerSize + payloadSize
-        if data.count < size {
-            throw EncodingError.extensionDataTooSmall(size)
-        }
-
-        payload = data[Self.headerSize..<size]
-    }
-}
-
-private enum EncodingError: Error {
-    case unknownVersion(_ version: UInt8)
-    case dataTooSmall(_ expected: Int)
-    case extensionDataTooSmall(_ expected: Int)
-    case paddingTooLarge(_ padding: UInt8)
-}
-
-public struct PayloadType: ExpressibleByIntegerLiteral, RawRepresentable, Equatable, Sendable {
-    public typealias IntegerLiteralType = UInt8
-
-    public static let marker: Self = 0b1000_0000
-    public static let opus: Self = 111
-
-    public var rawValue: IntegerLiteralType
-
-    public init(integerLiteral value: IntegerLiteralType) {
-        rawValue = value
-    }
-
-    public init?(rawValue: IntegerLiteralType) {
-        self.rawValue = rawValue
-    }
-
-    public init(_ value: IntegerLiteralType) {
-        self.init(integerLiteral: value)
-    }
-}
-
-private typealias SourceID = UInt32
-private typealias SequenceNumber = UInt16
-typealias Timestamp = UInt32
-
-private extension Data {
-    func big<T: FixedWidthInteger>(at offset: Int) -> T {
-        var value: T = 0
-        withUnsafeMutablePointer(to: &value) {
-            self.copyBytes(to: UnsafeMutableBufferPointer(start: $0, count: 1), from: offset..<offset + MemoryLayout<T>.size)
-        }
-        return T(bigEndian: value)
+        marker = parsed.marker
+        payloadType = parsed.payloadType
+        unwrappedSequenceNumber = parsed.sequenceNumber
+        timestamp = parsed.timestamp
+        ssrc = parsed.ssrc
+        csrcs = parsed.csrcs
+        headerExtension = parsed.headerExtension
+        let start = data.startIndex
+        payload = Data(data[(start + parsed.payloadRange.lowerBound) ..< (start + parsed.payloadRange.upperBound)])
+        receivedAt = mach_absolute_time()
+        sequenceNumber = Int64(parsed.sequenceNumber)
     }
 }

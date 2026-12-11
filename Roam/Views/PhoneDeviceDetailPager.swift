@@ -52,6 +52,7 @@ struct PhoneDeviceDetailPager: View {
     @State private var showKeyboard: Bool = CommandLine.arguments.contains("-OpenKeyboard")
     // Each headphones tap in the bar, handled by the active page.
     @State private var barHeadphonesPresses = 0
+    @State private var showAudioSyncSheet = false
     @State private var deviceNames: [String: String] = [:]
     // Whether the touch on the dots capsule has moved far enough to be a
     // swipe, so lifting it does not also open the device grid.
@@ -707,6 +708,24 @@ struct PhoneDeviceDetailPager: View {
             style: style,
             isEnabled: appDelegate.headphonesMode.isEnabled(for: selectedDeviceId),
             press: { barHeadphonesPresses += 1 })
+        .contextMenu {
+            Button {
+                showAudioSyncSheet = true
+            } label: {
+                Label(
+                    String(localized: "Audio Sync", comment: "Context menu action on headphones button to open audio sync calibration"),
+                    systemImage: "slider.horizontal.3"
+                )
+            }
+        }
+        .sheet(isPresented: $showAudioSyncSheet) {
+            if let deviceId = selectedDeviceId {
+                AudioSyncSheet(
+                    deviceId: deviceId,
+                    deviceName: deviceNames[deviceId] ?? String(localized: "TV", comment: "Fallback TV name in audio sync sheet")
+                )
+            }
+        }
     }
 
     private var floatingButtonBar: some View {

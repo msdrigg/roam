@@ -15,6 +15,8 @@ struct ButtonGrid: View {
     var hidesHeadphonesMode = false
     /// Enables hold-and-slide on the mute button to mute for a set number of seconds.
     var onTimedMute: ((Int) -> Void)?
+    /// Opens the headphones audio sync calibration sheet from the headphones button context menu.
+    var onAudioSync: (() -> Void)?
 
     @ScaledMetric var buttonWidth = globalButtonWidth
     @ScaledMetric var buttonHeight = globalButtonHeight
@@ -97,9 +99,22 @@ struct ButtonGrid: View {
                 HeadphonesUnsupportedTipContent()
             }
         } else if button.2 == .headphonesMode && !disabled.contains(button.2) {
-            view.popover(isPresented: $showHeadphonesTip) {
-                HeadphonesModeTipContent()
-            }
+            view
+                .popover(isPresented: $showHeadphonesTip) {
+                    HeadphonesModeTipContent()
+                }
+                .contextMenu {
+                    if let onAudioSync {
+                        Button {
+                            onAudioSync()
+                        } label: {
+                            Label(
+                                String(localized: "Audio Sync", comment: "Context menu action on headphones button to open audio sync calibration"),
+                                systemImage: "slider.horizontal.3"
+                            )
+                        }
+                    }
+                }
         } else if isVolumeOverHDMI {
             withTimedMuteHold(view.popover(isPresented: volumeTipBinding(for: button.2)) {
                 VolumeOverHDMITipContent()

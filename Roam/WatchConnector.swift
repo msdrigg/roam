@@ -1,6 +1,5 @@
 #if os(iOS)
     @preconcurrency import AVFoundation
-    import Copus
     import ImageIO
     import Network
     import RokuSAS
@@ -739,32 +738,93 @@
         }
     }
 
-    /// Libopus encoder for the relay, one 10 ms frame at a time.
+    /// Opus encoder for the relay, one 10 ms frame at a time, backed by
+    /// AudioToolbox's `kAudioFormatOpus` codec.
     private final class RelayOpusEncoder {
-        private let encoder: OpaquePointer
+        private static let pcmFormat = AVAudioFormat(
+            commonFormat: .pcmFormatFloat32,
+            sampleRate: Double(SAS.sampleRate),
+            channels: AVAudioChannelCount(SAS.channels),
+            interleaved: true
+        )!
+
+        private static let opusFormat: AVAudioFormat = {
+            var description = AudioStreamBasicDescription(
+                mSampleRate: Double(SAS.sampleRate),
+                mFormatID: kAudioFormatOpus,
+                mFormatFlags: 0,
+                mBytesPerPacket: 0,
+                mFramesPerPacket: UInt32(SAS.frameSamples),
+                mBytesPerFrame: 0,
+                mChannelsPerFrame: UInt32(SAS.channels),
+                mBitsPerChannel: 0,
+                mReserved: 0
+            )
+            return AVAudioFormat(streamDescription: &description)!
+        }()
+
+        private let converter: AVAudioConverter
+        private let pcmBuffer: AVAudioPCMBuffer
+        private let compressedBuffer: AVAudioCompressedBuffer
         private var packet = [UInt8](repeating: 0, count: 1500)
 
         init?() {
-            var error: Int32 = 0
-            guard let encoder = opus_encoder_create(
-                Int32(SAS.sampleRate), Int32(SAS.channels), OPUS_APPLICATION_AUDIO, &error
-            ), error == OPUS_OK else {
+            guard let converter = AVAudioConverter(from: Self.pcmFormat, to: Self.opusFormat),
+                  let pcmBuffer = AVAudioPCMBuffer(
+                      pcmFormat: Self.pcmFormat,
+                      frameCapacity: AVAudioFrameCount(SAS.frameSamples)
+                  )
+            else {
                 return nil
             }
-            self.encoder = encoder
-        }
-
-        deinit {
-            opus_encoder_destroy(encoder)
+            // Core Audio's unset Opus bitrate runs around 180 kbps; 128 kbps
+            // matches libopus's stereo audio default (~120 bytes per 10 ms).
+            converter.bitRate = 128_000
+            self.converter = converter
+            self.pcmBuffer = pcmBuffer
+            compressedBuffer = AVAudioCompressedBuffer(
+                format: Self.opusFormat,
+                packetCapacity: 1,
+                maximumPacketSize: max(converter.maximumOutputPacketSize, 1500)
+            )
         }
 
         func encode(_ pcm: [Float]) -> ArraySlice<UInt8>? {
-            let count = pcm.withUnsafeBufferPointer { input in
-                packet.withUnsafeMutableBufferPointer { output in
-                    opus_encode_float(encoder, input.baseAddress!, Int32(SAS.frameSamples), output.baseAddress!, Int32(output.count))
-                }
+            let expectedFloats = SAS.frameSamples * SAS.channels
+            guard pcm.count >= expectedFloats, let channelData = pcmBuffer.floatChannelData else {
+                return nil
             }
-            return count > 0 ? packet[0 ..< Int(count)] : nil
+            pcm.withUnsafeBufferPointer { src in
+                channelData[0].update(from: src.baseAddress!, count: expectedFloats)
+            }
+            pcmBuffer.frameLength = AVAudioFrameCount(SAS.frameSamples)
+
+            compressedBuffer.packetCount = 0
+            compressedBuffer.byteLength = 0
+            nonisolated(unsafe) var provided = false
+            let input = pcmBuffer
+            var error: NSError?
+            _ = converter.convert(to: compressedBuffer, error: &error) { _, status in
+                if !provided {
+                    provided = true
+                    status.pointee = .haveData
+                    return input
+                }
+                status.pointee = .noDataNow
+                return nil
+            }
+
+            let count = Int(compressedBuffer.byteLength)
+            guard error == nil, compressedBuffer.packetCount == 1, count > 0 else {
+                return nil
+            }
+            if count > packet.count {
+                packet = [UInt8](repeating: 0, count: count)
+            }
+            packet.withUnsafeMutableBytes { dst in
+                dst.baseAddress!.copyMemory(from: compressedBuffer.data, byteCount: count)
+            }
+            return packet[0 ..< count]
         }
     }
 

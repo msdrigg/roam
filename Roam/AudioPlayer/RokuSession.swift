@@ -603,7 +603,7 @@ actor RTPSession {
                     }) == 1 {
                         Log.headphones
                             .notice(
-                                "First rtp packet seqNo \(seqNo, privacy: .public), payload type \(rtpPacket.payloadType.rawValue, privacy: .public), ssrc \(rtpPacket.ssrc, privacy: .public)"
+                                "First rtp packet seqNo \(seqNo, privacy: .public), payload type \(rtpPacket.payloadType, privacy: .public), ssrc \(rtpPacket.ssrc, privacy: .public)"
                             )
                     }
                     if seqNo % 1000 == 0 {
@@ -890,15 +890,19 @@ actor RtcpInbox {
 final class GatedSASEngineOutput: SASAudioOutputDevice, @unchecked Sendable {
     let ring = SASOutputRing()
     private let engine = AVAudioEngine()
+    private let cachedLatency = OSAllocatedUnfairLock(initialState: 0.0)
     private var source: AVAudioSourceNode?
     private var configurationObserver: NSObjectProtocol?
 
     var latency: TimeInterval {
+        let value: TimeInterval
         #if os(macOS)
-            engine.outputNode.presentationLatency
+            value = engine.outputNode.presentationLatency
         #else
-            AVAudioSession.sharedInstance().outputLatency + AVAudioSession.sharedInstance().ioBufferDuration
+            value = AVAudioSession.sharedInstance().outputLatency + AVAudioSession.sharedInstance().ioBufferDuration
         #endif
+        cachedLatency.withLock { $0 = value }
+        return value
     }
 
     func start() throws {
@@ -908,8 +912,10 @@ final class GatedSASEngineOutput: SASAudioOutputDevice, @unchecked Sendable {
             try session.setCategory(.playback, mode: .default, options: [])
             try session.setActive(true)
         #endif
+        _ = latency
         let format = AVAudioFormat(standardFormatWithSampleRate: Double(SAS.sampleRate), channels: AVAudioChannelCount(SAS.channels))!
         let ring = ring
+        let cachedLatency = cachedLatency
         let node = AVAudioSourceNode(format: format) { _, _, frameCount, bufferList in
             let buffers = UnsafeMutableAudioBufferListPointer(bufferList)
             guard buffers.count >= 2,
@@ -917,6 +923,12 @@ final class GatedSASEngineOutput: SASAudioOutputDevice, @unchecked Sendable {
                   let right = buffers[1].mData?.assumingMemoryBound(to: Float.self)
             else { return noErr }
             ring.render(left: left, right: right, frames: Int(frameCount), ticks: mach_absolute_time())
+            AudioSyncAudioTap.shared.processRenderBlock(
+                left: left,
+                right: right,
+                frames: Int(frameCount),
+                outputLatencySeconds: cachedLatency.withLockUnchecked { $0 }
+            )
             #if !os(macOS)
                 if HeadphonesOutputGate.shared.isPaused {
                     left.update(repeating: 0, count: Int(frameCount))

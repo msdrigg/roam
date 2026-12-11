@@ -70,10 +70,12 @@
 		AFD500712F00000100000001 /* MobileSASPrivateListening.swift in Sources */ = {isa = PBXBuildFile; fileRef = 850C4CF5A6384ECBD31A2D1D /* MobileSASPrivateListening.swift */; };
 		AFD500662F00000100000001 /* WatchPrivateListening.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFD500652F00000100000001 /* WatchPrivateListening.swift */; };
 		AFD500012F00000100000001 /* AsyncTimerSequence.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF6D560C2DCE47E900B00780 /* AsyncTimerSequence.swift */; };
-		AFD500022F00000100000001 /* ManagedCriticalState.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF19CA302AE6947600A42DFF /* ManagedCriticalState.swift */; };
 		AFD500032F00000100000001 /* AudioPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF5B16E32AD5D5BB00053BDC /* AudioPlayer.swift */; };
 		AFD500042F00000100000001 /* BinaryHeap.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFFED2502AD75EAF00357FA4 /* BinaryHeap.swift */; };
 		AFD500052F00000100000001 /* OpusDecoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF3D62D62AE6F703006AB8E9 /* OpusDecoder.swift */; };
+		AFD500812F00000100000001 /* AudioSyncCalibration.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFD500802F00000100000001 /* AudioSyncCalibration.swift */; };
+		AFD500822F00000100000001 /* AudioSyncCalibration.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFD500802F00000100000001 /* AudioSyncCalibration.swift */; };
+		AFD500842F00000100000001 /* AudioSyncSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFD500832F00000100000001 /* AudioSyncSheet.swift */; };
 		AFD500062F00000100000001 /* RTCP.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF19CA1D2AE4517600A42DFF /* RTCP.swift */; };
 		AFD500072F00000100000001 /* RTP.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF19CA1A2AE4510900A42DFF /* RTP.swift */; };
 		AFD500082F00000100000001 /* RokuSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF76B8152AD8A14600DF6FF7 /* RokuSession.swift */; };
@@ -81,7 +83,6 @@
 		AFD5000A2F00000100000001 /* ECPMessages.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF30DD292D39B1FC00FD8B9A /* ECPMessages.swift */; };
 		AFD5000B2F00000100000001 /* ECPProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF2C85A52D37183600A167B2 /* ECPProtocol.swift */; };
 		AFD5000C2F00000100000001 /* ECPWebsocket.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF2C85A22D370DA700A167B2 /* ECPWebsocket.swift */; };
-		AFD5000D2F00000100000001 /* Opus in Frameworks */ = {isa = PBXBuildFile; productRef = AFECDE1C2AE18511003F6676 /* Opus */; };
 		AFD600032F00000100000001 /* RokuSAS in Frameworks */ = {isa = PBXBuildFile; productRef = AFD600022F00000100000001 /* RokuSAS */; };
 		AFD600042F00000100000001 /* RokuSAS in Frameworks */ = {isa = PBXBuildFile; productRef = AFD600022F00000100000001 /* RokuSAS */; };
 		AFE32A68CA5DADD9CE40A9CD /* TimedMuteLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFDEDD428554E24B2F27F7A7 /* TimedMuteLiveActivity.swift */; };
@@ -135,7 +136,6 @@
 		AF19CA242AE455B400A42DFF /* DataHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF19CA222AE455B400A42DFF /* DataHelpers.swift */; };
 		AF19CA282AE54ABC00A42DFF /* SSDPService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF19CA272AE54ABC00A42DFF /* SSDPService.swift */; };
 		AF19CA2B2AE54AD100A42DFF /* SSDPDiscovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF19CA2A2AE54AD100A42DFF /* SSDPDiscovery.swift */; };
-		AF19CA312AE6947600A42DFF /* ManagedCriticalState.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF19CA302AE6947600A42DFF /* ManagedCriticalState.swift */; };
 		AF19CA3C2AE6BFC400A42DFF /* DeviceApi.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF19CA3B2AE6BFC300A42DFF /* DeviceApi.swift */; };
 		AF19CA3D2AE6BFDF00A42DFF /* DeviceApi.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF19CA3B2AE6BFC300A42DFF /* DeviceApi.swift */; };
 		AF1C74842CE035480061E9F8 /* NetworkPermissionsCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF1C74832CE035440061E9F8 /* NetworkPermissionsCheck.swift */; };
@@ -387,7 +387,6 @@
 		AFEBD9112D5D489C00E840FF /* SelectedAttachment.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF9DE5662D553DDE00C50894 /* SelectedAttachment.swift */; };
 		AFEBD9132D5DACA100E840FF /* MessageBubble.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFED45EB2D52BF3000FD53E2 /* MessageBubble.swift */; };
 		AFEBD9172D5DAF7A00E840FF /* WatchOSAttachButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFEBD9152D5DAF7A00E840FF /* WatchOSAttachButton.swift */; };
-		AFECDE1D2AE18511003F6676 /* Opus in Frameworks */ = {isa = PBXBuildFile; productRef = AFECDE1C2AE18511003F6676 /* Opus */; };
 		AFED424A2AEE8F3B0023D684 /* VolumeListener.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFED42492AEE8F3B0023D684 /* VolumeListener.swift */; };
 		AFED45EF2D52BF3000FD53E2 /* EmojiPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFED45EA2D52BF3000FD53E2 /* EmojiPicker.swift */; };
 		AFED45F02D52BF3000FD53E2 /* MessageBubble.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFED45EB2D52BF3000FD53E2 /* MessageBubble.swift */; };
@@ -615,7 +614,6 @@
 		AF19CA222AE455B400A42DFF /* DataHelpers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataHelpers.swift; sourceTree = "<group>"; };
 		AF19CA272AE54ABC00A42DFF /* SSDPService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSDPService.swift; sourceTree = "<group>"; };
 		AF19CA2A2AE54AD100A42DFF /* SSDPDiscovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSDPDiscovery.swift; sourceTree = "<group>"; };
-		AF19CA302AE6947600A42DFF /* ManagedCriticalState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManagedCriticalState.swift; sourceTree = "<group>"; };
 		AF19CA3B2AE6BFC300A42DFF /* DeviceApi.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeviceApi.swift; sourceTree = "<group>"; };
 		AF1C74832CE035440061E9F8 /* NetworkPermissionsCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkPermissionsCheck.swift; sourceTree = "<group>"; };
 		AF20ACFB2AE017B600D371C7 /* RemoteButtonAppEnum.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteButtonAppEnum.swift; sourceTree = "<group>"; };
@@ -652,6 +650,8 @@
 		AF3AD55C2AE299BD00E2D780 /* DevicePicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DevicePicker.swift; sourceTree = "<group>"; };
 		AF3BDD132DCF8F8F00DABFA6 /* XMLStreamingDecoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XMLStreamingDecoder.swift; sourceTree = "<group>"; };
 		AF3D62D62AE6F703006AB8E9 /* OpusDecoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpusDecoder.swift; sourceTree = "<group>"; };
+		AFD500802F00000100000001 /* AudioSyncCalibration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioSyncCalibration.swift; sourceTree = "<group>"; };
+		AFD500832F00000100000001 /* AudioSyncSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioSyncSheet.swift; sourceTree = "<group>"; };
 		AF3F35082D3E9230009AF2F8 /* ImageDecoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageDecoder.swift; sourceTree = "<group>"; };
 		AF468D362D333A9C00DF0F2E /* QSocket.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QSocket.swift; sourceTree = "<group>"; };
 		AF5853922D4BCD660027C279 /* GlobalHotkey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalHotkey.swift; sourceTree = "<group>"; };
@@ -790,7 +790,6 @@
 			isa = PBXFrameworksBuildPhase;
 			files = (
 				AFD100332F00000100000001 /* GRDB in Frameworks */,
-				AFD5000D2F00000100000001 /* Opus in Frameworks */,
 				AFD600032F00000100000001 /* RokuSAS in Frameworks */,
 				AF0042832AEAA3ED0051BB1E /* libwebp in Frameworks */,
 			);
@@ -817,7 +816,6 @@
 			isa = PBXFrameworksBuildPhase;
 			files = (
 				AFD100322F00000100000001 /* GRDB in Frameworks */,
-				AFECDE1D2AE18511003F6676 /* Opus in Frameworks */,
 				AFD600042F00000100000001 /* RokuSAS in Frameworks */,
 				AAE7700000000000000040C1 /* RoamAppleTV in Frameworks */,
 			);
@@ -968,6 +966,7 @@
 				AF239223C019B94ECB37D50D /* TimedMuteViews.swift */,
 				AAD7C0FF00000000000000C1 /* TouchPad */,
 				AF3AD5522AE28F7400E2D780 /* ButtonGrid.swift */,
+				AFD500832F00000100000001 /* AudioSyncSheet.swift */,
 				AF3AD5542AE2910B00E2D780 /* CenterController.swift */,
 				AF3AD5562AE2928600E2D780 /* TopBar.swift */,
 				AF3AD55C2AE299BD00E2D780 /* DevicePicker.swift */,
@@ -1017,7 +1016,6 @@
 			isa = PBXGroup;
 			children = (
 				AF6D560C2DCE47E900B00780 /* AsyncTimerSequence.swift */,
-				AF19CA302AE6947600A42DFF /* ManagedCriticalState.swift */,
 			);
 			path = BufferedChannel;
 			sourceTree = "<group>";
@@ -1150,6 +1148,7 @@
 				AF19CA1A2AE4510900A42DFF /* RTP.swift */,
 				AF19CA1D2AE4517600A42DFF /* RTCP.swift */,
 				AF3D62D62AE6F703006AB8E9 /* OpusDecoder.swift */,
+				AFD500802F00000100000001 /* AudioSyncCalibration.swift */,
 				AF19CA332AE694CE00A42DFF /* BufferedChannel */,
 				AA5AEECCAD88D25B191E209D /* MobileSAS */,
 			);
@@ -1364,7 +1363,6 @@
 			packageProductDependencies = (
 				AF0042822AEAA3ED0051BB1E /* libwebp */,
 				AFD100312F00000100000001 /* GRDB */,
-				AFECDE1C2AE18511003F6676 /* Opus */,
 				AFD600022F00000100000001 /* RokuSAS */,
 			);
 			productName = "RoamWatch Watch App";
@@ -1449,7 +1447,6 @@
 			name = Roam;
 			packageProductDependencies = (
 				AFD100312F00000100000001 /* GRDB */,
-				AFECDE1C2AE18511003F6676 /* Opus */,
 				AFD600022F00000100000001 /* RokuSAS */,
 				AAE7700000000000000041C1 /* RoamAppleTV */,
 			);
@@ -1530,7 +1527,6 @@
 			);
 			mainGroup = AFC24EF22AD0E5A1002AB66C;
 			packageReferences = (
-				AFECDE1B2AE18511003F6676 /* XCRemoteSwiftPackageReference "swift-opus" */,
 				AF0042812AEAA3ED0051BB1E /* XCRemoteSwiftPackageReference "libwebp-Xcode" */,
 				AFD300102F00000100000001 /* XCLocalSwiftPackageReference "LocalPackages/RoamGRDB" */,
 				AAE7700000000000000042C1 /* XCLocalSwiftPackageReference "LocalPackages/RoamAppleTV" */,
@@ -1678,10 +1674,10 @@
 				AFD500682F00000100000001 /* ECPAuthKeyStore.swift in Sources */,
 				AFD500692F00000100000001 /* PinnedBackendSession.swift in Sources */,
 				AFD500012F00000100000001 /* AsyncTimerSequence.swift in Sources */,
-				AFD500022F00000100000001 /* ManagedCriticalState.swift in Sources */,
 				AFD500032F00000100000001 /* AudioPlayer.swift in Sources */,
 				AFD500042F00000100000001 /* BinaryHeap.swift in Sources */,
 				AFD500052F00000100000001 /* OpusDecoder.swift in Sources */,
+				AFD500822F00000100000001 /* AudioSyncCalibration.swift in Sources */,
 				AFD500062F00000100000001 /* RTCP.swift in Sources */,
 				AFD500072F00000100000001 /* RTP.swift in Sources */,
 				AFD500082F00000100000001 /* RokuSession.swift in Sources */,
@@ -1989,7 +1985,6 @@
 				AF21300E2DFF35E300B3F2D6 /* DispatchQueueExtension.swift in Sources */,
 				AF2480582BDB42F600EF47AE /* TestData.swift in Sources */,
 				AF5853932D4BCD690027C279 /* GlobalHotkey.swift in Sources */,
-				AF19CA312AE6947600A42DFF /* ManagedCriticalState.swift in Sources */,
 				AF3AD55B2AE2947E00E2D780 /* KeyboardEntry.swift in Sources */,
 				AF3AD5552AE2910B00E2D780 /* CenterController.swift in Sources */,
 				AF2C85A72D37183E00A167B2 /* ECPProtocol.swift in Sources */,
@@ -2040,6 +2035,8 @@
 				AFC24EFF2AD0E5A1002AB66C /* RoamApp.swift in Sources */,
 				AF3AD5592AE2940A00E2D780 /* KeyboardMonitorAppKit.swift in Sources */,
 				AF3AD5532AE28F7400E2D780 /* ButtonGrid.swift in Sources */,
+				AFD500812F00000100000001 /* AudioSyncCalibration.swift in Sources */,
+				AFD500842F00000100000001 /* AudioSyncSheet.swift in Sources */,
 				AF6E294A2C1A2ACE0062DFB3 /* ViewHelpers.swift in Sources */,
 				AFF6DE0D2BCF0326002C13FC /* Message.swift in Sources */,
 				AFCD23602DCBC6270000E80E /* QBackgroundExecution.swift in Sources */,
@@ -2778,20 +2775,12 @@
 				minimumVersion = 7.10.0;
 			};
 		};
-		AFECDE1B2AE18511003F6676 /* XCRemoteSwiftPackageReference "swift-opus" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/alta/swift-opus";
-			requirement = {
-				branch = main;
-				kind = branch;
-			};
-		};
 		AFD600012F00000100000001 /* XCRemoteSwiftPackageReference "swift-roku-sas" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/msdrigg/swift-roku-sas";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 1.0.0;
+				minimumVersion = 1.1.0;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
@@ -2809,11 +2798,6 @@
 		AFD100312F00000100000001 /* RoamGRDB */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = RoamGRDB;
-		};
-		AFECDE1C2AE18511003F6676 /* Opus */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = AFECDE1B2AE18511003F6676 /* XCRemoteSwiftPackageReference "swift-opus" */;
-			productName = Opus;
 		};
 		AFD600022F00000100000001 /* RokuSAS */ = {
 			isa = XCSwiftPackageProductDependency;

@@ -14,6 +14,10 @@ struct DeviceDetailView: View {
     @State private var errorMessage: String = ""
     @State private var showDeleteConfirmation = false
     @State private var showTVVoiceRows = false
+    #if !os(watchOS)
+        @State private var showAudioSyncSheet = false
+        @State private var audioSyncOffsetMs = 0
+    #endif
 
     @State private var deviceLoader: DeviceLoader
     @State private var lastSyncedFormSignature: String?
@@ -93,6 +97,9 @@ struct DeviceDetailView: View {
                     Log.userInteraction.notice("Seeing host \(host, privacy: .public)")
                     deviceIP = host
                     hidden = device?.hiddenAt != nil
+                    #if !os(watchOS)
+                        audioSyncOffsetMs = AudioSyncPreferences.offsetMs(for: deviceId)
+                    #endif
                     lastSyncedFormSignature = currentFormSignature
                 }
                 .onDisappear {
@@ -248,6 +255,34 @@ struct DeviceDetailView: View {
                                 .foregroundStyle(.secondary)
                                 .font(.caption)
                             }
+                        }
+
+                        Button {
+                            showAudioSyncSheet = true
+                        } label: {
+                            LabeledContent(
+                                String(localized: "Headphones Audio Sync", comment: "Settings row in device detail to calibrate headphones audio delay")
+                            ) {
+                                HStack(spacing: 6) {
+                                    Text(audioSyncOffsetMs == 0 ? String(localized: "Default", comment: "Default audio sync offset label") : (audioSyncOffsetMs > 0 ? "+\(audioSyncOffsetMs) ms" : "\(audioSyncOffsetMs) ms"))
+                                        .foregroundStyle(.secondary)
+                                        .monospacedDigit()
+                                    Image(systemName: "chevron.right")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(.tertiary)
+                                }
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .sheet(isPresented: $showAudioSyncSheet, onDismiss: {
+                            audioSyncOffsetMs = AudioSyncPreferences.offsetMs(for: deviceId)
+                        }) {
+                            AudioSyncSheet(
+                                deviceId: deviceId,
+                                deviceName: deviceName,
+                                device: device
+                            )
                         }
 
                         if device?.supportsAudioSettings == false {

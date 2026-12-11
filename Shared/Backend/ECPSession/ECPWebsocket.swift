@@ -250,8 +250,24 @@ actor ECPWebsocketClient {
         try await self.sendCommand(.keyPress(KeyPressRequest(key: string, requestId: "")), timeout: delay)
     }
 
-    public nonisolated func launchApp(_ appId: String, params: [String: String]? = nil) async throws {
-        try await self.sendCommand(.launchApp(AppLaunchRequest(requestId: "", channelId: appId, params: params)))
+    public nonisolated func launchApp(_ appId: String, params: [String: String]? = nil, mode: String? = nil) async throws {
+        try await self.sendCommand(.launchApp(AppLaunchRequest(requestId: "", channelId: appId, params: params, mode: mode)))
+    }
+
+    /// Launches Roku's built-in AV Sync flash-and-beep calibration channel (`639619`).
+    /// Async launches on Roku may return status 503 while starting the channel asynchronously.
+    public nonisolated func launchRokuAVSync() async {
+        let params = [
+            "url": "https://ovp-selector.sr.roku.com/v1/1252406c-3f99-4e94-9537-ce67f77bcfeb?format=dash",
+            "streamformat": "dash",
+        ]
+        do {
+            try await launchApp("639619", params: params, mode: "async")
+        } catch ECPError.requestFailed("503") {
+            Log.connection.notice("Roku AV Sync async launch returned 503 (expected while channel starts)")
+        } catch {
+            Log.connection.warning("Error launching Roku AV Sync: \(error, privacy: .public)")
+        }
     }
 
     public nonisolated func setTextEdit(_ text: String, texteditId: String) async throws {
