@@ -3197,6 +3197,7 @@ dependencies = [
  "regex",
  "reqwest 0.12.28",
  "rsa",
+ "rustls",
  "samply-symbols",
  "serde",
  "serde_json",

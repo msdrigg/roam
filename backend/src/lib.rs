@@ -33,6 +33,7 @@ pub mod server;
 pub mod slash_commands;
 pub mod symbolicate;
 pub mod tasks;
+pub mod tls;
 mod utils;
 
 pub type UserId = String;

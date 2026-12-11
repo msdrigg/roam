@@ -68,6 +68,9 @@ reqwest = { version = "^0.12", default-features = false, features = [
     "stream",
     "rustls-tls",
 ] }
+# Both ring (sqlx, reqwest 0.12) and aws-lc-rs (apns-h2) are compiled in, so rustls cannot
+# pick a process default on its own and serenity's gateway panics on connect without one.
+rustls = { version = "^0.23", default-features = false, features = ["aws_lc_rs"] }
 # Pinned to the unreleased `next` branch: serenity 0.12.5 is the latest release and still
 # pins tungstenite 0.21, whose rustls 0.22 carries open advisories
 # (https://github.com/serenity-rs/serenity/issues/3557). Move back to crates.io once a

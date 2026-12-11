@@ -1,8 +1,9 @@
 use clap::Parser;
-use roam_backend::{ai_responder, cli::RoamCli, gateway, logging, server, symbolicate, tasks};
+use roam_backend::{ai_responder, cli::RoamCli, gateway, logging, server, symbolicate, tasks, tls};
 
 #[tokio::main]
 async fn main() {
+    tls::install_crypto_provider();
     dotenvy::dotenv().ok();
     let cli = RoamCli::parse();
     logging::setup_logging(&cli);
