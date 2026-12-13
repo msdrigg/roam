@@ -24,7 +24,6 @@ actor DeviceDiscoveryActor {
 
     func scanIPV4Once() async {
         // Don't scan IPV4 in previews
-        let runningInPreview = ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1"
         let runningInScreenshotTests = inScreenshotTestingContext()
         if runningInPreview || runningInScreenshotTests {
             Log.scanning.notice(

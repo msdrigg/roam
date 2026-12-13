@@ -9,6 +9,7 @@ struct RoamWatch: App {
     @WKApplicationDelegateAdaptor var appDelegate: RoamWatchAppDelegate
 
     init() {
+        guard !runningInPreview else { return }
         // Prunes old run files; nothing else does in the watch's container.
         FileLog.start()
         Log.lifecycle.notice(
@@ -93,10 +94,6 @@ struct WatchAppView: View {
         Bool = true
     @AppStorage(UserDefaultKeys.watchPrivateListeningEnabled) private var privateListeningEnabled = false
     @State private var relaySupported: Bool?
-
-    private var runningInPreview: Bool {
-        ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1"
-    }
 
     private var selectedDevice: Device? {
         primaryDeviceLoader.device

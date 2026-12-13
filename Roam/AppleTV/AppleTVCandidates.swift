@@ -15,12 +15,14 @@ final class AppleTVCandidates {
 
     /// Merges live Bonjour results until the calling task is cancelled.
     func browse() async {
+        guard !runningInPreview else { return }
         for await found in AppleTVDiscovery.browse() {
             merge(found)
         }
     }
 
     func scanOnce() async {
+        guard !runningInPreview else { return }
         merge(await AppleTVDiscovery.scan())
     }
 

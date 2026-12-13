@@ -29,8 +29,10 @@ struct RoamApp: App {
         @State private var minimumWindowWidth: CGFloat?
     #endif
 
-    let metricManager = RoamMetricManager.shared
     init() {
+        // Xcode calls exit() when retiring the canvas. The app's exit handler would abort there.
+        guard !runningInPreview else { return }
+        _ = RoamMetricManager.shared
         // Before anything else worth logging: this run's log file has to exist
         // for this run's lines to survive it, and the backtrace trap is only
         // useful if it beats the crash.
@@ -154,7 +156,7 @@ struct RoamApp: App {
             .defaultSize(width: macOSWidth, height: macOSHeigth)
             .windowResizability(windowResizability)
             .trailingPosition()
-            .windowToolbarStyle(.unifiedCompact(showsTitle: false))
+            .windowToolbarStyle(.unified(showsTitle: false))
             .commands { roamCommands }
         }
 

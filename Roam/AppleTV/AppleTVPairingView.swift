@@ -156,6 +156,10 @@ struct AppleTVPairingSheet: View {
             .sensoryFeedback(.success, trigger: phase == .paired)
         #endif
         .onAppear {
+            if runningInPreview {
+                phase = .enterCode
+                return
+            }
             // onAppear can run again for the same sheet; one pairing is already under way.
             if pairing == nil {
                 begin()

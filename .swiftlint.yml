@@ -1,5 +1,6 @@
 excluded:
     - Archives
+    - build
     - "**/.build"
 disabled_rules:
     - trailing_comma

@@ -110,7 +110,7 @@ struct PhoneHomeView: View {
             }
         }
         .task(id: autoOpenDeviceId) {
-            guard !didAutoOpenPrimary, let deviceId = autoOpenDeviceId else { return }
+            guard !runningInPreview, !didAutoOpenPrimary, let deviceId = autoOpenDeviceId else { return }
             didAutoOpenPrimary = true
             // No zoom-in from a card the user never tapped; the dismissal still zooms.
             zoomPresenter.present(deviceId: deviceId, animated: false)

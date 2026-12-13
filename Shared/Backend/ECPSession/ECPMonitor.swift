@@ -65,6 +65,13 @@ final class ECPMonitor {
     private static let minPathKickInterval: TimeInterval = 2
 
     func setDevice(_ device: Device?) {
+        #if DEBUG
+            if runningInPreview {
+                deviceKind = device?.kind
+                status = device == nil ? .disconnected(.distantPast) : .connected
+                return
+            }
+        #endif
         // Re-selecting the current device must not tear down the session; the
         // reconnect loop already revives an unhealthy one.
         if let device, let current = ecpClient, current.location.absoluteString == device.location {

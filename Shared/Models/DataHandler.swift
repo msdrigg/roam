@@ -151,6 +151,15 @@ actor RoamDataHandler {
 
     @MainActor
     private static func getForShared() -> Self {
+        #if DEBUG
+            if runningInPreview {
+                guard let database = try? RoamDatabase.openVolatile() else {
+                    fatalError("Cannot open isolated preview database")
+                }
+                return self.init(database: database, persistentDatabaseURL: nil,
+                                 persistentLockURL: nil, legacyRootPath: nil)
+            }
+        #endif
         #if DEBUG && os(macOS)
             // A Debug build on a developer Mac can reach the real app group
             // database, and loading test data clears it first.
@@ -2571,18 +2580,24 @@ extension RoamDataHandler {
     }
 
     #if DEBUG
-        func loadTestDataForPreview() async throws {
-            try await loadTestData()
+        func loadTestDataForPreview(_ devices: [Device] = getTestingDevices()) async throws -> PreviewSnapshot {
+            precondition(runningInPreview && persistentDatabaseURL == nil)
+            try await loadTestData(devices: devices)
+            return PreviewSnapshot(
+                devices: devices,
+                apps: Dictionary(uniqueKeysWithValues: devices.map { ($0.id, requestDeviceApps(deviceId: $0.id)) }),
+                messages: requestMessages()
+            )
         }
     #endif
 
-    private func loadTestData() async throws {
+    private func loadTestData(devices: [Device]? = nil) async throws {
         // Clear existing data first
         try await clearData()
 
         #if DEBUG
             // Load test devices
-            let testDevices = getTestingDevices()
+            let testDevices = devices ?? getTestingDevices()
             var deviceIds: [String] = []
 
             for device in testDevices {
@@ -2634,7 +2649,7 @@ extension RoamDataHandler {
 
 public func inScreenshotTestingContext() -> Bool {
     #if DEBUG
-        return CommandLine.arguments.contains("-ScreenshotTesting")
+        return runningInPreview || CommandLine.arguments.contains("-ScreenshotTesting")
     #else
         return false
     #endif

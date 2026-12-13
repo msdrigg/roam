@@ -17,8 +17,7 @@ import os
 enum MainThreadStallMonitor {
     private static let pingInterval: TimeInterval = 0.5
     private static let reportInterval: TimeInterval = 2
-    /// A tick this late means the whole process was suspended, not that main
-    /// stalled. A stuck main thread does not delay this thread's own sleep.
+    /// Suspension and scheduling delays both leave a gap in the monitor's samples.
     private static let suspensionGap: TimeInterval = 2
 
     private struct Context: Sendable {
@@ -32,9 +31,21 @@ enum MainThreadStallMonitor {
         var lastAnswerCPU: TimeInterval?
         var pingOutstanding = false
         var reportedStall: TimeInterval = 0
+        var runningSamples = 0
+        var waitingSamples = 0
+        var otherSamples = 0
         var launch = "unknown"
         var context = Context()
         var checkpoints: [(time: TimeInterval, label: String)] = []
+
+        mutating func restartTiming(at now: TimeInterval, cpu: TimeInterval?) {
+            lastAnswer = now
+            lastAnswerCPU = cpu
+            reportedStall = 0
+            runningSamples = 0
+            waitingSamples = 0
+            otherSamples = 0
+        }
     }
 
     private static let state = OSAllocatedUnfairLock(initialState: State())
@@ -96,15 +107,20 @@ enum MainThreadStallMonitor {
         while true {
             Thread.sleep(forTimeInterval: pingInterval)
             let now = ProcessInfo.processInfo.systemUptime
-            let resumed = now - lastTick > suspensionGap
+            let gap = now - lastTick
             lastTick = now
             let threadSample = sampleThread(mainThread)
 
-            let (ping, report) = state.withLock { state -> (Bool, (TimeInterval, State)?) in
-                if resumed {
-                    state.lastAnswer = now
-                    state.lastAnswerCPU = threadSample?.cpu
-                    state.reportedStall = 0
+            let (ping, report, interrupted) = state.withLock { state -> (Bool, (TimeInterval, State)?, Bool) in
+                let interrupted = gap > suspensionGap && state.pingOutstanding
+                if gap > suspensionGap {
+                    state.restartTiming(at: now, cpu: threadSample?.cpu)
+                } else if state.pingOutstanding, let sample = threadSample {
+                    switch sample.runState {
+                    case TH_STATE_RUNNING: state.runningSamples += 1
+                    case TH_STATE_WAITING: state.waitingSamples += 1
+                    default: state.otherSamples += 1
+                    }
                 }
                 let stall = now - state.lastAnswer
                 var report: (TimeInterval, State)?
@@ -114,9 +130,12 @@ enum MainThreadStallMonitor {
                 }
                 let ping = !state.pingOutstanding
                 state.pingOutstanding = true
-                return (ping, report)
+                return (ping, report, interrupted)
             }
 
+            if interrupted {
+                Log.lifecycle.notice("Stall monitor gap of \(seconds(gap), privacy: .public)s with main ping pending, timing restarted")
+            }
             if let report {
                 let (stall, snapshot) = report
                 Log.lifecycle.error(
@@ -124,8 +143,9 @@ enum MainThreadStallMonitor {
                 )
                 if let threadSample, let baseline = snapshot.lastAnswerCPU {
                     let cpu = max(0, threadSample.cpu - baseline)
+                    let samples = "running=\(snapshot.runningSamples) waiting=\(snapshot.waitingSamples) other=\(snapshot.otherSamples)"
                     Log.lifecycle.error(
-                        "Stall main-thread CPU=\(seconds(cpu), privacy: .public)s over \(seconds(stall), privacy: .public)s wall; threadState=\(threadSample.runState, privacy: .public)"
+                        "Stall main-thread CPU=\(seconds(cpu), privacy: .public)s over \(seconds(stall), privacy: .public)s wall; threadState=\(threadSample.runState, privacy: .public) samples \(samples, privacy: .public)"
                     )
                 }
                 let history = snapshot.checkpoints.map {
@@ -146,10 +166,8 @@ enum MainThreadStallMonitor {
         let cpu = sampleThread(pthread_mach_thread_np(pthread_self()))?.cpu
         let recovered = state.withLock { state -> TimeInterval? in
             let stall = state.reportedStall > 0 ? now - state.lastAnswer : nil
-            state.lastAnswer = now
-            state.lastAnswerCPU = cpu
+            state.restartTiming(at: now, cpu: cpu)
             state.pingOutstanding = false
-            state.reportedStall = 0
             state.context = context
             return stall
         }

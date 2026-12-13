@@ -68,6 +68,7 @@ final class TipStore {
     private init() {
         isDeveloperUnlocked = UserDefaults.standard.bool(forKey: UserDefaultKeys.developerCosmeticsUnlock)
 
+        guard !runningInPreview else { return }
         Self.grandfatherExistingUsersIfNeeded()
 
         updateListener = Task { [weak self] in

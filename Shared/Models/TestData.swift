@@ -10,13 +10,22 @@ public let runningInPreview = ProcessInfo.processInfo.environment["XCODE_RUNNING
         import UIKit
     #endif
 
+    // RenderPreview can snapshot the first frame before any loader task resumes.
+    struct PreviewSnapshot {
+        @MainActor static var current: Self?
+        let devices: [Device]
+        let apps: [String: [AppLink]]
+        let messages: [Message]
+    }
+
     struct SampleDataPreviewModifier: PreviewModifier {
-        static func makeSharedContext() async throws {
+        static func makeSharedContext() async throws -> PreviewSnapshot {
             try await RoamDataHandler.shared.loadTestDataForPreview()
         }
 
-        func body(content: Content, context: Void) -> some View {
-            content
+        func body(content: Content, context: PreviewSnapshot) -> some View {
+            PreviewSnapshot.current = context
+            return content
         }
     }
 
@@ -55,7 +64,11 @@ public let runningInPreview = ProcessInfo.processInfo.environment["XCODE_RUNNING
 
     func getTestingAppLinks(deviceId: String? = nil) -> [AppLink] {
         let deviceId = deviceId ?? "testId"
-        let appNames = [
+        let apple = deviceId.hasPrefix(Device.appleTVUDNPrefix)
+        let appNames = apple ? [
+            "Apple TV", "YouTube", "Netflix", "Hulu", "Max", "Prime Video",
+            "Peacock TV", "Paramount Plus", "YouTube TV"
+        ] : [
             "Netflix", "Hulu", "Max",
             "YouTube", "Apple TV",
             "The Roku Channel", "Peacock TV",
@@ -73,11 +86,18 @@ public let runningInPreview = ProcessInfo.processInfo.environment["XCODE_RUNNING
             let pngData = Data(fromAssetImage: imageName)
             let pngDataHash: String? = if let pngData { fastHashData(data: pngData) } else { nil }
             if let pngData, let pngDataHash {
-                Task {
-                    try? storeIconToDisk(iconData: pngData, hash: pngDataHash)
+                if runningInPreview {
+                    if !iconFileExists(hash: pngDataHash) {
+                        try? storeIconToDisk(iconData: pngData, hash: pngDataHash)
+                    }
+                } else {
+                    Task {
+                        try? storeIconToDisk(iconData: pngData, hash: pngDataHash)
+                    }
                 }
             }
-            let link = AppLink(name: name, deviceId: deviceId, id: String(idx), type: "appl", iconHash: pngDataHash)
+            let id = apple ? "example.preview.app.\(idx)" : String(idx)
+            let link = AppLink(name: name, deviceId: deviceId, id: id, type: "appl", iconHash: pngDataHash)
             links.append(link)
         }
         return links

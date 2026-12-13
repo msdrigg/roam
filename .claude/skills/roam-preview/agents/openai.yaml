@@ -1,0 +1,4 @@
+interface:
+  display_name: "Roam SwiftUI Previews"
+  short_description: "Render and inspect Roam views with Xcode"
+  default_prompt: "Use $roam-preview to inspect this view with Roku, Apple TV, and mixed fixtures. Prefer one interactive Kitty graphics pane in Rex and reuse it as the view changes."

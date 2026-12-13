@@ -14,6 +14,12 @@ class MessageListLoader: RegistrationListener {
     init(dataHandler: RoamDataHandler) {
         self.dataHandler = dataHandler
         self.registrationToken = dataHandler.token()
+        #if DEBUG
+        if let snapshot = PreviewSnapshot.current {
+            messages = snapshot.messages
+            return
+        }
+        #endif
         self.isLoading = true
 
         Task {
@@ -62,6 +68,12 @@ class DeviceListLoader: RegistrationListener {
     init(dataHandler: RoamDataHandler) {
         self.dataHandler = dataHandler
         self.registrationToken = dataHandler.token()
+        #if DEBUG
+        if let snapshot = PreviewSnapshot.current {
+            devices = snapshot.devices.map(\.id)
+            return
+        }
+        #endif
         self.isLoading = true
 
         Task {
@@ -153,6 +165,12 @@ class DeviceLoader: RegistrationListener {
         self.deviceId = deviceId
         self.dataHandler = dataHandler
         self.registrationToken = dataHandler.token()
+        #if DEBUG
+        if let snapshot = PreviewSnapshot.current {
+            device = snapshot.devices.first { $0.id == deviceId }
+            return
+        }
+        #endif
         self.isLoading = true
 
         Task {
@@ -216,6 +234,12 @@ class DeviceAppsLoader: RegistrationListener {
         self.deviceId = deviceId
         self.dataHandler = dataHandler
         self.registrationToken = dataHandler.token()
+        #if DEBUG
+        if let snapshot = PreviewSnapshot.current {
+            apps = snapshot.apps[deviceId]
+            return
+        }
+        #endif
         self.isLoading = true
 
         Task {
@@ -329,6 +353,12 @@ class PrimaryDeviceLoader: RegistrationListener {
     init(dataHandler: RoamDataHandler) {
         self.dataHandler = dataHandler
         self.registrationToken = dataHandler.token()
+        #if DEBUG
+        if let snapshot = PreviewSnapshot.current {
+            device = snapshot.devices.first
+            return
+        }
+        #endif
         self.isLoading = true
 
         Task {

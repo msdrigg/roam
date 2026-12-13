@@ -222,10 +222,10 @@ struct MessageView: View {
             #endif
                 .onAppear {
                     #if !os(watchOS)
-                    UNUserNotificationCenter.current().setBadgeCount(0)
+                    UNUserNotificationCenter.roamCenter?.setBadgeCount(0)
                     #endif
-                    UNUserNotificationCenter.current().removeAllDeliveredNotifications()
-                    UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
+                    UNUserNotificationCenter.roamCenter?.removeAllDeliveredNotifications()
+                    UNUserNotificationCenter.roamCenter?.removeAllPendingNotificationRequests()
                     Task {
                         try? await RoamDataHandler.shared.markMessagesViewed()
                     }

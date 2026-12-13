@@ -54,10 +54,6 @@ struct RemoteRoot: View {
     private var primaryDevice: Device? { primaryDeviceLoader.device }
     private var unreadMessages: Int { messageLoader.unreadCount }
 
-    private var runningInPreview: Bool {
-        ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1"
-    }
-
     /// Automatic scanning stops while backgrounded so a discovery-driven database
     /// write can't still be holding the app-group file lock when the process is
     /// suspended (0xdead10cc).

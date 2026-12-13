@@ -115,45 +115,33 @@
             Log.watch
                 .notice("WCSession with activated-paired-installed-reachable \(tuple, privacy: .public) trying to send devices \(devices.map(\.name), privacy: .public)")
             if session.activationState == .activated && session.isPaired && session.isWatchAppInstalled {
-                if devices.count == 0 {
-                    Log.watch.notice("Not transfering devices because devices is empty")
-                    return
-                }
-                let sendTimeout = Date(timeIntervalSinceNow: 60 * 60 * 24 * 7)
-                let sending = devices.filter { $0.lastSentToWatch ?? Date.distantPast < sendTimeout }
-                let deviceMap = WatchDeviceSync.map(sending, apps: apps)
-                let transferingDevices = sending.map(\.id)
-                let completeDeviceMap = deviceMap
-                if completeDeviceMap.isEmpty {
-                    Log.watch.notice("Not sending because all devices have been sent in the past day")
-                    return
-                }
-                Log.watch.notice("Transferring devices \(devices.map(\.name), privacy: .public) to watch")
-                if session.outstandingUserInfoTransfers.count > 0 {
-                    Log.watch.notice("Cancelling ongoing transfer because we are creating a new one")
-                    session.outstandingUserInfoTransfers.last?.cancel()
-                }
-                do {
-                    try session.updateApplicationContext(completeDeviceMap)
-                } catch {
-                    Log.watch.error("Error transfering app context for \(transferingDevices, privacy: .public): \(error, privacy: .public)")
+                let deviceMap = WatchDeviceSync.map(devices, apps: apps)
+                guard !deviceMap.isEmpty else { return }
+                let deviceIDs = Array(deviceMap.keys)
+                // Context replaces the previous snapshot. Queuing every snapshot as user info
+                // made the watch unarchive obsolete copies during a background wake.
+                if session.applicationContext as? WatchDeviceSync.DeviceMap != deviceMap {
+                    do {
+                        try session.updateApplicationContext(deviceMap)
+                    } catch {
+                        Log.watch.error("Error updating watch context: \(error, privacy: .public)")
+                    }
                 }
 
-                session.sendMessage(completeDeviceMap, replyHandler: { @Sendable reply in
+                guard session.isReachable else { return }
+                session.sendMessage(deviceMap, replyHandler: { @Sendable reply in
                     Task {
                         guard let dataHandler = try? await RoamDataHandler.sharedChecked() else {
                             return
                         }
-                        for device in transferingDevices {
+                        for device in deviceIDs {
                             await dataHandler.sentToWatch(deviceId: device)
                         }
                     }
                     Log.watch.notice("Successfully sent devices to watch with reply \(reply, privacy: .public)")
                 }, errorHandler: { @Sendable error in
-                    Log.watch.error("Error sending devices \(transferingDevices, privacy: .public) to the watch: \(error, privacy: .public)")
+                    Log.watch.error("Error sending devices \(deviceIDs, privacy: .public) to the watch: \(error, privacy: .public)")
                 })
-
-                session.transferUserInfo(deviceMap)
             } else {
                 Log.watch
                     .notice("Not transfering devices activation state not activated-paired-installed \(tuple)")

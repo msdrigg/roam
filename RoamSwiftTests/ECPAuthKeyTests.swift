@@ -233,6 +233,29 @@ private final class RouteScript: @unchecked Sendable {
 }
 
 struct WatchDeviceSyncTests {
+    @Test func repeatedDeliveriesShareOneBatch() {
+        var inbox = WatchDeviceSync.Inbox()
+        let devices = ["tv": ["location": "a"]]
+        #expect(inbox.receive([:]) == nil)
+        #expect(inbox.receive(devices) == devices)
+        #expect(inbox.receive(devices) == nil)
+        #expect(inbox.receive(devices) == nil)
+        #expect(inbox.advance() == nil)
+        #expect(inbox.receive(devices) == devices)
+    }
+
+    @Test func pendingChangesKeepTheLatestValuePerDevice() {
+        var inbox = WatchDeviceSync.Inbox()
+        let first = ["tv": ["location": "a"]]
+        let other = ["room": ["location": "b"]]
+        #expect(inbox.receive(first) == first)
+        #expect(inbox.receive(other) == nil)
+        #expect(inbox.receive(["tv": ["location": "c"]]) == nil)
+        #expect(inbox.receive(first) == nil)
+        #expect(inbox.advance() == other)
+        #expect(inbox.advance() == nil)
+    }
+
     private func device() -> Device {
         Device(name: "TV", location: "http://10.0.0.2:8060/", udn: "udn-1", serial: nil)
     }

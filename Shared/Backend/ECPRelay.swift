@@ -225,6 +225,27 @@ struct ECPWatchRouter: Sendable {
 /// `apps` is a JSON array of `[id, name, type]` triples from the phone's cache,
 /// for when the watch cannot reach the TV to ask itself.
 enum WatchDeviceSync {
+    typealias DeviceMap = [String: [String: String]]
+
+    struct Inbox {
+        private var active: DeviceMap = [:]
+        private var pending: DeviceMap = [:]
+
+        // Older phones can send partial maps. Only supersede the devices in this delivery.
+        mutating func receive(_ devices: DeviceMap) -> DeviceMap? {
+            for (id, fields) in devices where fields["location"] != nil {
+                pending[id] = active[id] == fields ? nil : fields
+            }
+            return active.isEmpty ? advance() : nil
+        }
+
+        mutating func advance() -> DeviceMap? {
+            active = pending
+            pending = [:]
+            return active.isEmpty ? nil : active
+        }
+    }
+
     /// WatchConnectivity messages are capped near 64 KB across every device.
     static let maxApps = 60
 
@@ -243,7 +264,7 @@ enum WatchDeviceSync {
     }
 
     /// Apple TVs stay on the phone: the watch only speaks ECP.
-    static func map(_ devices: [Device], apps: [String: [AppLink]] = [:]) -> [String: [String: String]] {
+    static func map(_ devices: [Device], apps: [String: [AppLink]] = [:]) -> DeviceMap {
         Dictionary(
             devices.filter { !$0.isAppleTV }.map { ($0.id, entry($0, apps: apps[$0.id] ?? [])) },
             uniquingKeysWith: { first, _ in first }

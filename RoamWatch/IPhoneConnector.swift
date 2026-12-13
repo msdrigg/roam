@@ -4,6 +4,7 @@ import WatchConnectivity
 
 final class WatchConnectivity: NSObject, WCSessionDelegate, Sendable {
     static let shared = WatchConnectivity()
+    @MainActor private var inbox = WatchDeviceSync.Inbox()
 
     override init() {
         super.init()
@@ -52,7 +53,7 @@ final class WatchConnectivity: NSObject, WCSessionDelegate, Sendable {
     func sessionReachabilityDidChange(_ session: WCSession) {
         Log.watch.notice("WCSession reachablilty changed from watchOS to: \(session.isReachable, privacy: .public)")
         NotificationCenter.default.post(name: Self.reachabilityChanged, object: nil)
-        // Send message to iphone
+        guard session.activationState == .activated, session.isReachable else { return }
         session.sendMessage(["message": "please send devices"], replyHandler: { reply in
             self.handleAddDevices(reply)
         }, errorHandler: { error in
@@ -66,7 +67,13 @@ final class WatchConnectivity: NSObject, WCSessionDelegate, Sendable {
                 .warning("Error parsing devices as [String: [String: String]]: \(String(describing: devices))")
             return
         }
-        Task { @MainActor in await addDevices(deviceMap) }
+        Task { @MainActor in
+            var batch = inbox.receive(deviceMap)
+            while let devices = batch {
+                await addDevices(devices)
+                batch = inbox.advance()
+            }
+        }
     }
 
     /// Returns how many of the devices were new to the watch. The phone resends
@@ -89,8 +96,7 @@ final class WatchConnectivity: NSObject, WCSessionDelegate, Sendable {
             if var existingDevice = await dataHandler.requestDevice(id: id) {
                 await applySyncedApps(fields, deviceId: id)
                 let name = fields["name"] ?? existingDevice.name
-                // Each write reloads every observer, and the phone repeats the
-                // same map over three channels.
+                // Each write reloads every observer.
                 guard name != existingDevice.name || location != existingDevice.location
                     || (hiddenAt == nil) != (existingDevice.hiddenAt == nil)
                 else { continue }
@@ -126,7 +132,13 @@ final class WatchConnectivity: NSObject, WCSessionDelegate, Sendable {
     @MainActor
     private func applySyncedApps(_ fields: [String: String], deviceId: String) async {
         let dataHandler = RoamDataHandler.shared
-        defer { Task { await dataHandler.adoptAppIcons(deviceId: deviceId, icons: WatchPhoneIcons.icons(for: deviceId)) } }
+        await updateAppList(fields, deviceId: deviceId)
+        await dataHandler.adoptAppIcons(deviceId: deviceId, icons: WatchPhoneIcons.icons(for: deviceId))
+    }
+
+    @MainActor
+    private func updateAppList(_ fields: [String: String], deviceId: String) async {
+        let dataHandler = RoamDataHandler.shared
         let existing = await dataHandler.requestDeviceApps(deviceId: deviceId)
         guard let apps = WatchDeviceSync.decodeApps(fields, deviceId: deviceId, existing: existing),
             !apps.isEmpty,
@@ -200,7 +212,7 @@ final class WatchConnectivity: NSObject, WCSessionDelegate, Sendable {
             Log.watch.notice("WCSession activated from watchOS successfully!")
         }
         NotificationCenter.default.post(name: Self.reachabilityChanged, object: nil)
-        // Send message to iphone
+        guard session.activationState == .activated, session.isReachable else { return }
         session.sendMessage(["message": "please send devices"], replyHandler: { reply in
             self.handleAddDevices(reply)
         }, errorHandler: { error in

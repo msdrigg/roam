@@ -12,7 +12,12 @@ public let roamAppGroup = "group.com.msdrigg.roam"
 /// Resolve through here instead. `nil` means the entitlement is missing or the
 /// container could not be created.
 public func roamAppGroupContainerURL() -> URL? {
-    AppGroupContainer.url
+    #if DEBUG && !TEST
+        if runningInPreview {
+            return FileManager.default.temporaryDirectory.appendingPathComponent("RoamPreviews")
+        }
+    #endif
+    return AppGroupContainer.url
 }
 
 private enum AppGroupContainer {

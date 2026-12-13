@@ -123,3 +123,8 @@ python3 scripts/roam_crashes.py --help
 `.claude/skills/roam-crash-triage/SKILL.md` documents the same workflow in more
 detail and is loaded automatically by Claude Code; it is readable directly by
 any other tool.
+
+## SwiftUI design
+
+Use the [roam-preview skill](.claude/skills/roam-preview/SKILL.md) for visual
+edits. Run `python3 scripts/previews/render.py --list` to see available pages.

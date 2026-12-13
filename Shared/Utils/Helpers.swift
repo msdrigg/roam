@@ -693,9 +693,30 @@ func generateDiscordSnowflake(_ date: Date) -> String {
 }
 
 #if !WIDGET
+extension UNUserNotificationCenter {
+    static var roamCenter: UNUserNotificationCenter? {
+        #if os(macOS) && !TEST && !CLI
+        guard canInitializeCenter else { return nil }
+        #endif
+        return current()
+    }
+
+    #if os(macOS) && !TEST && !CLI
+    // On macOS, current() can raise during dispatch_once. Cache failure to avoid reentering it.
+    private static let canInitializeCenter: Bool = {
+        var error: NSError?
+        guard roamRunCatchingNSException({ _ = UNUserNotificationCenter.current() }, &error) else {
+            Log.notifications.error("Notification center unavailable: \(error?.localizedDescription ?? "unknown error", privacy: .private)")
+            return false
+        }
+        return true
+    }()
+    #endif
+}
+
 func requestNotificationPermission() {
     Log.notifications.notice("Requesting notification permission")
-    UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound]) { granted, error in
+    UNUserNotificationCenter.roamCenter?.requestAuthorization(options: [.alert, .badge, .sound]) { granted, error in
         if granted {
             Log.notifications.notice("Notification permission granted.")
             getNotificationSettings()
@@ -706,7 +727,7 @@ func requestNotificationPermission() {
 }
 
 func getNotificationSettings() {
-    UNUserNotificationCenter.current().getNotificationSettings { settings in
+    UNUserNotificationCenter.roamCenter?.getNotificationSettings { settings in
         guard settings.authorizationStatus == .authorized else {
             Log.notifications.notice("Not registering for remote notifications because notification permission is not granted. \(settings.authorizationStatus.rawValue, privacy: .public)")
             return

@@ -139,7 +139,7 @@ final class TimedMuteController {
             title: String(localized: "Unmute", comment: "Action on the notification sent when a timed mute ends"),
             options: []
         )
-        UNUserNotificationCenter.current().setNotificationCategories([
+        UNUserNotificationCenter.roamCenter?.setNotificationCategories([
             UNNotificationCategory(identifier: Self.notificationCategory, actions: [unmute], intentIdentifiers: [])
         ])
         #if canImport(UIKit)
@@ -441,7 +441,7 @@ final class TimedMuteController {
     private func scheduleNotification(for session: TimedMuteSession) {
         guard usesSystemServices else { return }
         Task { [weak self] in
-            let center = UNUserNotificationCenter.current()
+            guard let center = UNUserNotificationCenter.roamCenter else { return }
             var status = await center.notificationSettings().authorizationStatus
             if status == .notDetermined {
                 _ = try? await center.requestAuthorization(options: [.alert, .sound])
@@ -477,7 +477,7 @@ final class TimedMuteController {
 
     private func removeNotification() {
         guard usesSystemServices else { return }
-        let center = UNUserNotificationCenter.current()
+        guard let center = UNUserNotificationCenter.roamCenter else { return }
         center.removePendingNotificationRequests(withIdentifiers: [Self.notificationIdentifier])
         center.removeDeliveredNotifications(withIdentifiers: [Self.notificationIdentifier])
     }

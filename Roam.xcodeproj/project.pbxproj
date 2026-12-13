@@ -126,7 +126,9 @@
 		AF1899F42C1CB204001EDA78 /* NavigationManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF1899F12C1CB200001EDA78 /* NavigationManager.swift */; };
 		AF1899F62C1CDF83001EDA78 /* NavigationDestination.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF8EF51C2BB60EAF002A4D6D /* NavigationDestination.swift */; };
 		AF1899FA2C1CDFC2001EDA78 /* SettingsNavigationWrapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF1899F82C1CDFBC001EDA78 /* SettingsNavigationWrapper.swift */; };
+		BB1899FA2C1CDFC2001EDA78 /* PreviewCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB1899F82C1CDFBC001EDA78 /* PreviewCatalog.swift */; };
 		AF1899FB2C1CDFC2001EDA78 /* SettingsNavigationWrapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF1899F82C1CDFBC001EDA78 /* SettingsNavigationWrapper.swift */; };
+		BB1899FB2C1CDFC2001EDA78 /* PreviewCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB1899F82C1CDFBC001EDA78 /* PreviewCatalog.swift */; };
 		AF1899FD2C1CE2E5001EDA78 /* AccessoryGroupRemoteView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF1899FC2C1CE2E5001EDA78 /* AccessoryGroupRemoteView.swift */; };
 		AF19CA142AE4471200A42DFF /* AsyncHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF19CA132AE4471200A42DFF /* AsyncHelpers.swift */; };
 		AF19CA152AE4471200A42DFF /* AsyncHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF19CA132AE4471200A42DFF /* AsyncHelpers.swift */; };
@@ -607,6 +609,7 @@
 		AF15C2482AE8672700B79FD9 /* RoamWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoamWatchApp.swift; sourceTree = "<group>"; };
 		AF1899F12C1CB200001EDA78 /* NavigationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationManager.swift; sourceTree = "<group>"; };
 		AF1899F82C1CDFBC001EDA78 /* SettingsNavigationWrapper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsNavigationWrapper.swift; sourceTree = "<group>"; };
+		BB1899F82C1CDFBC001EDA78 /* PreviewCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewCatalog.swift; sourceTree = "<group>"; };
 		AF1899FC2C1CE2E5001EDA78 /* AccessoryGroupRemoteView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessoryGroupRemoteView.swift; sourceTree = "<group>"; };
 		AF19CA132AE4471200A42DFF /* AsyncHelpers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AsyncHelpers.swift; sourceTree = "<group>"; };
 		AF19CA1A2AE4510900A42DFF /* RTP.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RTP.swift; sourceTree = "<group>"; };
@@ -1077,6 +1080,7 @@
 				AFCF00E112E0001000BAE156 /* ConfettiView.swift */,
 				AF736A902DCDD9200028A2B4 /* CachedAsyncImage.swift */,
 				AF1899F82C1CDFBC001EDA78 /* SettingsNavigationWrapper.swift */,
+				BB1899F82C1CDFBC001EDA78 /* PreviewCatalog.swift */,
 				AF8EF51C2BB60EAF002A4D6D /* NavigationDestination.swift */,
 				AF11D36A2AD2D0B800527AF6 /* AppLinksView.swift */,
 				AFC4A65E2AE8AF3F005DAC6C /* FallibleImage.swift */,
@@ -1751,6 +1755,7 @@
 				AF0C82982AEBFBD500CBE7F8 /* StatelessDeviceAPI.swift in Sources */,
 				AF6E294B2C1A2ACE0062DFB3 /* ViewHelpers.swift in Sources */,
 				AF1899FA2C1CDFC2001EDA78 /* SettingsNavigationWrapper.swift in Sources */,
+				BB1899FA2C1CDFC2001EDA78 /* PreviewCatalog.swift in Sources */,
 				AF8EF51E2BB60EAF002A4D6D /* NavigationDestination.swift in Sources */,
 				AFDB4FF72D53C09F004E27A4 /* DeviceDetailView.swift in Sources */,
 				AFDB4FF82D53C09F004E27A4 /* SettingsView.swift in Sources */,
@@ -2006,6 +2011,7 @@
 				AF5C23982C35DCD1004C7A63 /* GlowingButton.swift in Sources */,
 				AFCF00E212E0001000BAE156 /* ConfettiView.swift in Sources */,
 				AF1899FB2C1CDFC2001EDA78 /* SettingsNavigationWrapper.swift in Sources */,
+				BB1899FB2C1CDFC2001EDA78 /* PreviewCatalog.swift in Sources */,
 				AF3EEF962AE0206E00B661F3 /* RokuSession.swift in Sources */,
 				AF95B76F2ADF5BA1005FC338 /* AppLinksView.swift in Sources */,
 				AF19CA1E2AE4517600A42DFF /* RTCP.swift in Sources */,

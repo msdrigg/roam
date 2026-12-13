@@ -21,10 +21,8 @@ struct DeviceDetailView: View {
 
     @State private var deviceLoader: DeviceLoader
     @State private var lastSyncedFormSignature: String?
-
-    private var runningInPreview: Bool {
-        ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1"
-    }
+    private enum Field: Hashable { case name, address }
+    @FocusState private var editing: Field?
 
     @MainActor
     init(deviceId: String, dismiss: @escaping () -> Void) {
@@ -32,6 +30,12 @@ struct DeviceDetailView: View {
         self.deviceId = deviceId
         self._deviceLoader = State(
             initialValue: DeviceLoader(deviceId: deviceId, dataHandler: .shared))
+        #if DEBUG
+        if let device = PreviewSnapshot.current?.devices.first(where: { $0.id == deviceId }) {
+            _deviceName = State(initialValue: device.name)
+            _deviceIP = State(initialValue: getHostPortDisplay(from: device.location))
+        }
+        #endif
     }
 
     var device: Device? {
@@ -69,13 +73,14 @@ struct DeviceDetailView: View {
         } else {
             bodyContent
                 .onChange(of: device?.name) { _, new in
-                    if let new = new {
+                    // An older autosave can replace the editor's text underneath UIKit's undo ranges.
+                    if let new, editing != .name {
                         deviceName = new
                         lastSyncedFormSignature = currentFormSignature
                     }
                 }
                 .onChange(of: device?.location) { _, new in
-                    if let new = new {
+                    if let new, editing != .address {
                         let host = getHostPortDisplay(from: new)
                         Log.userInteraction.notice(
                             "Seeing host \(host, privacy: .public) in change")
@@ -129,6 +134,7 @@ struct DeviceDetailView: View {
                             localized: "Name", comment: "Settings field label for the device name"),
                         text: $deviceName
                     )
+                    .focused($editing, equals: .name)
                     .frame(maxWidth: .infinity)
                     if let nameValidation {
                         Text(nameValidation)
@@ -147,6 +153,7 @@ struct DeviceDetailView: View {
                                     comment: "Settings field label for the device's IP address"),
                                 text: $deviceIP
                             )
+                            .focused($editing, equals: .address)
                             .frame(maxWidth: .infinity)
                             #if os(watchOS)
                                 .textContentType(.URL)
@@ -519,10 +526,13 @@ struct DeviceDetailView: View {
             device.hiddenAt = hidden ? (device.hiddenAt ?? Date.now) : nil
 
             let dh = RoamDataHandler.shared
+            let savedSignature = currentFormSignature
             Task {
                 do {
                     try await dh.setDeviceDetails(device: device)
-                    lastSyncedFormSignature = currentFormSignature
+                    if savedSignature == currentFormSignature {
+                        lastSyncedFormSignature = savedSignature
+                    }
                 } catch {
                     Log.data.info("Error updating device \(error, privacy: .public)")
                     errorMessage = String(localized: "Failed to Save Device Settings", comment: "Alert title when saving a device's settings fails")

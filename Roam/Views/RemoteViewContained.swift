@@ -245,10 +245,6 @@
             DeviceLivenessMonitor.shared.presence(selectedDevice)
         }
 
-        private var runningInPreview: Bool {
-            ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1"
-        }
-
         @State var controlledIsHorizontal: Bool?
         @State private var remoteHeight: CGFloat = 0
         @AppStorage(UserDefaultKeys.macosKeysWindowHorizontal) private var windowWasLastHorizontal:
@@ -467,6 +463,7 @@
         var body: some View {
             if runningInPreview {
                 remotePage
+                    .onAppear(perform: syncExternalKeyboardOnAppear)
             } else {
                 decoratedRemotePage
             }

@@ -48,10 +48,6 @@ struct SettingsView: View {
     @AppStorage(UserDefaultKeys.watchPrivateListeningEnabled) private var watchPrivateListeningEnabled = false
     #endif
 
-    private var runningInPreview: Bool {
-        ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1"
-    }
-
     @State private var showWatchOSNote = false
 
 #if os(watchOS)
@@ -129,7 +125,12 @@ struct SettingsView: View {
     }
 
     private var allDevicesById: [String: Device] {
-        Dictionary((allDevices ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        #if DEBUG
+        if let snapshot = PreviewSnapshot.current {
+            return Dictionary(uniqueKeysWithValues: snapshot.devices.map { ($0.id, $0) })
+        }
+        #endif
+        return Dictionary((allDevices ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     }
 
     var devices: [Device] {

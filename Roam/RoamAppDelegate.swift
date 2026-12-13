@@ -22,13 +22,14 @@ final class RoamAppDelegate: NSObject, NSApplicationDelegate, UNUserNotification
         self.networkMonitor = NetworkMonitor()
         self.voiceCommands = VoiceCommandController(monitor: ecpMonitor)
         super.init()
+        guard !runningInPreview else { return }
         networkMonitor.appDelegate = self
-        UNUserNotificationCenter.current().delegate = self
-        Log.lifecycle.notice("Setting Notifications delegate to self")
+        UNUserNotificationCenter.roamCenter?.delegate = self
     }
 
     @MainActor
     func applicationDidFinishLaunching(_ notification: Notification) {
+        guard !runningInPreview else { return }
         // Honor `-OpenMenuBarExtra` (see Roam/ScreenshotCapture.swift):
         // forces showMenuBar on so SwiftUI installs the MenuBarExtra,
         // clicks the status item to open the popover, and writes the
@@ -331,6 +332,7 @@ private enum ActivationPolicyCoalescer {
             let voiceCommands = VoiceCommandController(monitor: ecpMonitor)
             self.voiceCommands = voiceCommands
             super.init()
+            guard !runningInPreview else { return }
             let headphonesMode = headphonesMode
             voiceCommands.isPrivateListeningActive = { headphonesMode.deviceId != nil }
             voiceCommands.stopPrivateListening = { headphonesMode.stop() }
@@ -429,6 +431,7 @@ private enum ActivationPolicyCoalescer {
         }
 
         func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+            guard !runningInPreview else { return true }
             let launchState: String = {
                 switch application.applicationState {
                 case .active: return "active"
@@ -498,6 +501,7 @@ private enum ActivationPolicyCoalescer {
         }
 
         func application(_ application: UIApplication, willFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+            guard !runningInPreview else { return true }
             // Migrations lock files in the shared app-group container. Acquire
             // suspension protection before opening them, after UIApplicationMain
             // creates UIApplication. A task requested in RoamApp.init is invalid.

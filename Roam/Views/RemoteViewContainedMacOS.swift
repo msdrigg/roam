@@ -141,10 +141,6 @@
             appDelegate.networkMonitor
         }
 
-        private var runningInPreview: Bool {
-            ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1"
-        }
-
         private var scanSSDP: Bool {
             shouldScanIPRangeAutomatically
         }
@@ -169,7 +165,11 @@
             // main-thread stack gets measured - see `RenderTrace`.
             // swiftlint:disable:next redundant_discardable_let
             let _ = RenderTrace.body("macOS.RemoteViewContained")
-            configuredContent
+            if runningInPreview {
+                focusedContent
+            } else {
+                configuredContent
+            }
         }
 
         @ViewBuilder
@@ -216,7 +216,6 @@
         // the order is part of the view's identity.
         private var focusedContent: some View {
             content
-                .buttonStyle(.glassIfSupported)
                 .task {
                     guard !runningInPreview else { return }
 
@@ -547,6 +546,8 @@
         private var mainRemoteView: some View {
             DeviceSplitRoot(minimumDetailWidth: minimumDetailWidth) { _ in
                 remoteDetail
+                    .buttonStyle(.glassIfSupported)
+                    .frame(minHeight: 0, maxHeight: .infinity)
             }
             .toolbar {
                 settingsNavigationToolbarContent
@@ -563,6 +564,7 @@
             ToolbarItem(id: "voice-command") {
                 if showsVoiceCommands {
                     VoiceCommandButton(controller: voiceCommands, diameter: 26)
+                        .padding(.leading, 5)
                 }
             }
 
@@ -944,6 +946,8 @@
         let selectedDevice: Device?
         let selection: Binding<String?>
 
+        @State private var loaders: [String: DeviceLoader] = [:]
+
         private var isOnline: Bool {
             DeviceLivenessMonitor.shared.isOnline(selectedDevice)
         }
@@ -954,10 +958,15 @@
             // AppKit-side re-entry loop.
             // swiftlint:disable:next redundant_discardable_let
             let _ = RenderTrace.body("macOS.DeviceToolbarMenu")
+            // AppKit measures the menu before tracking begins. Resolve names outside
+            // the menu so it never measures a short loading placeholder instead.
+            let devices = deviceIds.compactMap { loaders[$0]?.device }
             Menu {
-                ForEach(deviceIds, id: \.self) { deviceId in
-                    MacDeviceToolbarMenuItem(id: deviceId, selectedDeviceId: selectedDevice?.id) {
-                        selection.wrappedValue = deviceId
+                ForEach(devices, id: \.id) { device in
+                    Button {
+                        selection.wrappedValue = device.id
+                    } label: {
+                        Label(device.name, systemImage: selectedDevice?.id == device.id ? "checkmark" : "tv")
                     }
                 }
             } label: {
@@ -971,30 +980,13 @@
                     .truncationMode(.tail)
                     .frame(maxWidth: 140, alignment: .leading)
             }
-        }
-    }
-
-    private struct MacDeviceToolbarMenuItem: View {
-        @State private var deviceLoader: DeviceLoader
-
-        let id: String
-        let selectedDeviceId: String?
-        let action: () -> Void
-
-        init(id: String, selectedDeviceId: String?, action: @escaping () -> Void) {
-            self.id = id
-            self.selectedDeviceId = selectedDeviceId
-            self.action = action
-            _deviceLoader = State(initialValue: DeviceLoader(deviceId: id, dataHandler: .shared))
-        }
-
-        var body: some View {
-            // swiftlint:disable:next redundant_discardable_let
-            let _ = RenderTrace.body("macOS.DeviceToolbarMenuItem")
-            Button(action: action) {
-                Label(
-                    deviceLoader.device?.name ?? String(localized: "Loading…", comment: "Placeholder shown on a device card while its record loads"),
-                    systemImage: selectedDeviceId == id ? "checkmark" : "tv")
+            .disabled(devices.isEmpty)
+            .onChange(of: deviceIds, initial: true) { _, ids in
+                var next: [String: DeviceLoader] = [:]
+                for id in ids {
+                    next[id] = loaders[id] ?? DeviceLoader(deviceId: id, dataHandler: .shared)
+                }
+                loaders = next
             }
         }
     }

@@ -63,6 +63,19 @@ struct DeviceSplitRoot<Detail: View>: View {
     @State private var appleTVPairing: AppleTVService?
 
     var body: some View {
+        #if os(iOS)
+        // Building either column with provisional data can invalidate both columns' insets during the first commit.
+        if devicesLoader.isLoading || primaryDeviceLoader.isLoading {
+            ProgressView()
+        } else {
+            splitView
+        }
+        #else
+        splitView
+        #endif
+    }
+
+    private var splitView: some View {
         NavigationSplitView(columnVisibility: $columnVisibility) {
             sidebar
                 .navigationSplitViewColumnWidth(min: sidebarMinimumWidth, ideal: 280, max: 340)

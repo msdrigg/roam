@@ -149,6 +149,7 @@ struct TipJarView: View {
         .formStyle(.grouped)
         .navigationTitle(String(localized: "Tip Jar", comment: "Navigation title of the tip jar page"))
         .task {
+            guard !runningInPreview else { return }
             await store.loadProducts()
             // Unconditional: opening the tip jar is exactly when a purchase
             // made on another device needs to already be reflected.

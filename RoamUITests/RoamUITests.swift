@@ -22,6 +22,47 @@ final class RoamUITests: XCTestCase {
     }
 
     #if os(iOS)
+    #if targetEnvironment(simulator)
+    @MainActor
+    func testIPadSplitViewLaunch() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Requires an iPad")
+        let app = navigationTestApp()
+        app.launchArguments += ["-touchPadEnabled", "NO", "-AppleLanguages", "(en)"]
+        let originalOrientation = XCUIDevice.shared.orientation
+        defer {
+            app.terminate()
+            XCUIDevice.shared.orientation = originalOrientation
+        }
+
+        for orientation in [UIDeviceOrientation.landscapeLeft, .portrait] {
+            XCUIDevice.shared.orientation = orientation
+            app.launch()
+            let keyboard = app.buttons["KeyboardButton"].firstMatch
+            XCTAssertTrue(keyboard.waitForExistence(timeout: 10))
+            let settings = app.buttons["SettingsButton"].firstMatch
+            if orientation.isLandscape {
+                XCTAssertTrue(settings.waitForExistence(timeout: 5))
+                let title = app.staticTexts["Devices"].firstMatch
+                XCTAssertTrue(title.waitForExistence(timeout: 5))
+                XCTAssertTrue(settings.isHittable)
+            }
+            XCTAssertTrue(keyboard.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+            keyboard.tap()
+            let close = app.buttons["CloseKeyboardButton"].firstMatch
+            XCTAssertTrue(close.waitForExistence(timeout: 5))
+            close.tap()
+            XCTAssertTrue(keyboard.waitForExistence(timeout: 5))
+            app.terminate()
+        }
+
+        app.launchArguments.removeAll { $0 == "-DataLoadTestingData" }
+        app.launch()
+        let emptyKeyboard = app.buttons["KeyboardButton"].firstMatch
+        XCTAssertTrue(emptyKeyboard.waitForExistence(timeout: 10))
+        XCTAssertFalse(emptyKeyboard.isEnabled)
+    }
+    #endif
+
     @MainActor
     func testDuoSidebarNavigation() throws {
         try XCTSkipUnless(UIDevice.current.name.contains("iPhone Duo"), "Requires an unfolded iPhone Duo")

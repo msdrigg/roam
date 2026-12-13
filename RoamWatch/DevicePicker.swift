@@ -59,69 +59,81 @@ struct DevicePicker: View {
     }
 
     var body: some View {
+        if runningInPreview && showingPicker {
+            pickerList
+        } else {
+            pickerButton
+        }
+    }
+
+    private var pickerList: some View {
+        List {
+            Section("Devices") {
+                ForEach(visibleDevices, id: \.self) { listItemDevice in
+                    DevicePickerItem(
+                        id: listItemDevice,
+                        isSelected: listItemDevice == device?.id,
+                        action: { device in
+                            Task {
+                                do {
+                                    try await RoamDataHandler.shared.makePrimaryDevice(
+                                        id: device.id)
+                                } catch {
+                                    Log.connection.error(
+                                        "Error setting selected \(error, privacy: .public)"
+                                    )
+                                    deviceError = error
+                                }
+                            }
+                            showingPicker = false
+                        }
+                    )
+                    .swipeActions(edge: .trailing) {
+                        Button(role: .destructive) {
+                            delete(listItemDevice)
+                        } label: {
+                            Label("Delete", systemImage: "trash")
+                        }
+                    }
+                }
+
+                if visibleDevices.isEmpty {
+                    Text("No devices")
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Section {
+                PhoneSearchButton(search: search)
+            } footer: {
+                PhoneSearchStatus(search: search)
+            }
+
+            if let device, appDelegate.controlRestriction.needsFix(device.id) {
+                NavigationLink {
+                    ControlLimitedHelp(device: device)
+                } label: {
+                    Label {
+                        Text("Watch control is limited", comment: "Title of the watch card shown when the TV refuses direct control")
+                    } icon: {
+                        Image(systemName: "lock.shield.fill").foregroundStyle(.orange)
+                    }
+                }
+            }
+
+            NavigationLink(value: NavigationDestination.settingsDestination(.global)) {
+                Label("Settings", systemImage: "gear")
+            }
+            .labelStyle(.titleAndIcon)
+            .accessibilityIdentifier("SettingsButton")
+        }
+    }
+
+    private var pickerButton: some View {
         mainButton
             .sheet(isPresented: $showingPicker) {
                 SettingsNavigationWrapper(path: $navPath) {
-                    List {
-                        Section("Devices") {
-                            ForEach(visibleDevices, id: \.self) { listItemDevice in
-                                DevicePickerItem(
-                                    id: listItemDevice,
-                                    isSelected: listItemDevice == device?.id,
-                                    action: { device in
-                                        Task {
-                                            do {
-                                                try await RoamDataHandler.shared.makePrimaryDevice(
-                                                    id: device.id)
-                                            } catch {
-                                                Log.connection.error(
-                                                    "Error setting selected \(error, privacy: .public)"
-                                                )
-                                                deviceError = error
-                                            }
-                                        }
-                                        showingPicker = false
-                                    }
-                                )
-                                .swipeActions(edge: .trailing) {
-                                    Button(role: .destructive) {
-                                        delete(listItemDevice)
-                                    } label: {
-                                        Label("Delete", systemImage: "trash")
-                                    }
-                                }
-                            }
-
-                            if visibleDevices.isEmpty {
-                                Text("No devices")
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-
-                        Section {
-                            PhoneSearchButton(search: search)
-                        } footer: {
-                            PhoneSearchStatus(search: search)
-                        }
-
-                        if let device, appDelegate.controlRestriction.needsFix(device.id) {
-                            NavigationLink {
-                                ControlLimitedHelp(device: device)
-                            } label: {
-                                Label {
-                                    Text("Watch control is limited", comment: "Title of the watch card shown when the TV refuses direct control")
-                                } icon: {
-                                    Image(systemName: "lock.shield.fill").foregroundStyle(.orange)
-                                }
-                            }
-                        }
-
-                        NavigationLink(value: NavigationDestination.settingsDestination(.global)) {
-                            Label("Settings", systemImage: "gear")
-                        }
-                        .labelStyle(.titleAndIcon)
-                        .accessibilityIdentifier("SettingsButton")
-                    }
+                    pickerList
                 }
             }
             .onChange(of: deviceListLoader.devices) { _, devices in
