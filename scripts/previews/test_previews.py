@@ -6,12 +6,28 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from display import display, graphics, grid
+from display import display, graphics, grid, pan
 from render import main, selections
+import vision
 from xcode import Xcode
 
 
 class ViewerTests(unittest.TestCase):
+    def test_zoomed_pan_keys_and_wheel(self):
+        center = [.5, .5]
+        self.assertFalse(pan("w", 1, center))
+        for key in ("W", "a", "\033[<64;2;3M", "\033[<68;2;3M", "k", "h"):
+            self.assertTrue(pan(key, 2, center))
+        self.assertEqual(center, [.25, .25])
+        for key in ("s", "D", "\033[<65;2;3M", "\033[<69;2;3M"):
+            self.assertTrue(pan(key, 2, center))
+        self.assertEqual(center, [.5, .5])
+        self.assertFalse(pan("\033[<0;2;3M", 2, center))
+        self.assertTrue(pan("\033[<66;2;3M", 4, center))
+        self.assertEqual(center, [.4375, .5])
+        self.assertTrue(pan("\033[<67;2;3M", 4, center))
+        self.assertEqual(center, [.5, .5])
+
     @patch.dict(os.environ, {}, clear=True)
     @patch("display.subprocess.run")
     def test_opens_preview_outside_rex(self, run):
@@ -51,6 +67,43 @@ class ViewerTests(unittest.TestCase):
         self.assertEqual(selections("apple,roku", ["roku", "apple", "mixed"]), ["apple", "roku"])
         with self.assertRaises(ValueError):
             selections("apple,apple", ["apple"])
+
+
+class VisionTests(unittest.TestCase):
+    @patch("vision.preview_directory")
+    def test_static_export_failure_can_leave_a_live_scene(self, directory):
+        bridge = Mock(destination="Apple Vision Pro")
+        for error in ("UpdateTimedOutError", "NoStaticPreviews"):
+            bridge.canvas.side_effect = RuntimeError(error)
+            self.assertEqual(vision.open_canvas(bridge, "Catalog.swift"), directory.return_value)
+        for error in ("CrashReportError", "CompileDylibError", "AppLaunchTimeoutError"):
+            bridge.canvas.side_effect = RuntimeError(error)
+            with self.assertRaisesRegex(RuntimeError, error):
+                vision.open_canvas(bridge, "Catalog.swift")
+        self.assertEqual(directory.call_count, 2)
+
+    def test_only_accepts_a_matching_frame(self):
+        with tempfile.TemporaryDirectory() as folder:
+            directory = Path(folder)
+            (directory / "roam-old.png").write_bytes(b"stale")
+
+            def respond(_):
+                command = json.loads((directory / "roam-request.json").read_text())
+                self.assertEqual(command["page"], "remote")
+                self.assertEqual(command["fixture"], "apple")
+                self.assertEqual(command["theme"], "dark")
+                (directory / f"roam-{command['id']}.png").write_bytes(b"fresh")
+
+            with patch("vision.time.sleep", side_effect=respond):
+                result = vision.snapshot(directory, "remote-apple", "dark")
+            self.assertEqual(result.read_bytes(), b"fresh")
+            self.assertFalse((directory / "roam-request.json").exists())
+
+    def test_no_frame_is_an_error(self):
+        with tempfile.TemporaryDirectory() as folder, patch("vision.time.monotonic", side_effect=[0, 21]):
+            with self.assertRaisesRegex(RuntimeError, "No fresh visionOS frame"):
+                vision.snapshot(Path(folder), "home-mixed", None)
+            self.assertFalse((Path(folder) / "roam-request.json").exists())
 
 
 class PreviewTests(unittest.TestCase):

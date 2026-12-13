@@ -7,6 +7,8 @@ import tempfile
 import time
 from pathlib import Path
 
+import vision
+
 ROOT = Path(__file__).resolve().parents[2]
 CACHE = ROOT / "build/previews"
 CATALOG = "Roam/Shared/Views/PreviewCatalog.swift"
@@ -69,6 +71,7 @@ class Xcode:
         return content
 
     def select(self, platform, device):
+        self.vision_directory = None
         scheme = "RoamWatch" if platform == "watch" else "Roam"
         current = self.call("XcodeListRunDestinations")
         if current["activeSchemeName"] != scheme:
@@ -100,6 +103,23 @@ class Xcode:
 
     def render(self, key, definition, group, source, theme=None, after_edit=False):
         start = time.monotonic()
+        if (self.destination.startswith("Apple Vision") and source == CATALOG
+                and group is not None and key.count("-") == 1):
+            if self.vision_directory is None:
+                self.vision_directory = vision.open_canvas(self, CATALOG)
+            path = CACHE / "xcode" / self.destination / (theme or "default") / (key + ".png")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            snapshot = vision.snapshot(self.vision_directory, key, theme)
+            try:
+                if empty_window(snapshot):
+                    raise RuntimeError(f"Empty visionOS canvas for {key}")
+                temp = path.with_suffix(".tmp.png")
+                shutil.copyfile(snapshot, temp)
+                temp.replace(path)
+            finally:
+                snapshot.unlink(missing_ok=True)
+            print(path, f"({time.monotonic()-start:.1f}s)", flush=True)
+            return path
         params = dict(sourceFilePath=source, previewDefinitionIndexInFile=definition, timeout=480)
         if group is not None:
             params["previewCanvasControlOverrides"] = {"groupItemIndex": group}

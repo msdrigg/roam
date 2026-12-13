@@ -41,6 +41,8 @@ without touch support.
 | `1` to `9` | Select an image |
 | `p` / `n` | Previous / next, including images beyond the visible grid |
 | `+` / `-` | Zoom the image from 1× to 8× |
+| `W A S D` | Pan up, left, down, right while zoomed in |
+| Scroll / Shift + scroll | Pan vertically / horizontally on clients that forward wheel events |
 | `h j k l` | Pan left, down, up, right |
 | `z` | Toggle full-window Rex zoom |
 | `g` | Return to the grid |
@@ -83,6 +85,18 @@ warm. Use `--device iphone,ipad` to compare hosts and `--fixture roku,apple`
 to compare TV types. Mixed uses Roku as the selected TV. Device-specific
 flows such as Apple TV pairing always show the relevant device type.
 
+For visionOS use catalog pages, for example
+`python3 scripts/previews/render.py home,settings --device vision --fixture all --watch`.
+Xcode hosts a Reality scene and can report `NoStaticPreviews` or miss its
+five-second update deadline even while that scene runs. The tool opens
+the fourth macro in PreviewCatalog.swift and requests each page from that
+scene. Keep this macro at index 3. Each request needs a matching fresh PNG.
+These are flat window captures without the spatial surroundings. Keep
+`drawHierarchy(in:afterScreenUpdates:)` for capture. Rendering the layer
+directly shifts scaled symbols such as the power icon. For a custom
+visionOS component add a catalog case. Arbitrary `--source` macros
+still depend on Xcode's static export support.
+
 If the renderer says it is waiting for another preview, check the existing
 job before starting another one. The workspace is shared. Keep full app
 builds separate from preview runs to avoid locking Xcode's build database.
@@ -96,8 +110,7 @@ Use the report's `coalitionName` and `captureTime` in
 `~/Library/Logs/DiagnosticReports`. The dialog can appear minutes later.
 Check `xcrun simctl list devices` for IDs outside the preview set.
 If Apple services are crashing on a preview device, pause simulator runs.
-Repeated visionOS `UpdateTimedOutError` failures can occur even on a single
-card under load. Avoid looping over failed launches.
+Avoid looping over failed launches.
 A printed PNG path is a completed snapshot. Check that the last image is
 fresh even when the previous one still appears in Rex.
 

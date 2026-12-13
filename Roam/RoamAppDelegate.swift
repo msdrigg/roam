@@ -327,7 +327,7 @@ private enum ActivationPolicyCoalescer {
             self.ecpMonitor = ecpMonitor
             self.networkMonitor = NetworkMonitor()
             self.discoveryCoordinator = DiscoveryCoordinator()
-            let timedMute = TimedMuteController(driver: .live(ecpMonitor: ecpMonitor))
+            let timedMute = TimedMuteController(driver: .live(ecpMonitor: ecpMonitor), usesSystemServices: !runningInPreview)
             self.timedMute = timedMute
             let voiceCommands = VoiceCommandController(monitor: ecpMonitor)
             self.voiceCommands = voiceCommands

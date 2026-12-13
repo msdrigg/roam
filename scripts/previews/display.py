@@ -66,6 +66,25 @@ def grid(count, size, cell):
                max(1, round(math.sqrt(count * size.columns * cell / size.lines))))
 
 
+def pan(key, zoom, center):
+    if zoom <= 1:
+        return False
+    if key.startswith("\033[<"):
+        button = int(key[3:].split(";")[0])
+        if not key.endswith("M") or button not in (64, 65, 66, 67, 68, 69):
+            return False
+        # SGR wheel events, including Shift + vertical wheel for horizontal pan.
+        key = "wsadad"[button - 64]
+    direction = {"w": "k", "a": "h", "s": "j", "d": "l"}.get(key.lower(), key)
+    if direction not in ("h", "j", "k", "l"):
+        return False
+    axis = int(direction in "jk")
+    edge = .5 / zoom
+    delta = (.25 if direction in "jl" else -.25) / zoom
+    center[axis] = min(1 - edge, max(edge, center[axis] + delta))
+    return True
+
+
 def draw(paths, size, selected, zoom, center):
     import fcntl
     rows, cols, width, height = struct.unpack("HHHH", fcntl.ioctl(1, termios.TIOCGWINSZ, bytes(8)))
@@ -92,7 +111,8 @@ def draw(paths, size, selected, zoom, center):
         x, y = index % columns * w + 1, index // columns * (h + 1) + 1
         label = path.stem + (" / " + path.parent.parent.name if multiple else "")
         prefix = f"{index+1} " if selected is None else f"{selected+1}/{len(paths)} {zoom}x "
-        title = (prefix + label)[:w].center(w)
+        hint = "  WASD / scroll" if zoom > 1 and w >= 32 else ""
+        title = ((prefix + label)[:w-len(hint)] + hint).center(w)
         out.write(f"\033[{y};{x}H{title}\033[{y+1};{x+(w-c)//2}H".encode())
         for packet in graphics(data, index + 1, c, r, crop):
             out.write(packet)
@@ -129,6 +149,8 @@ def watch(manifest):
             if not data:
                 return
             for key in re.findall(r"\x1b\[<\d+;\d+;\d+[Mm]|\x1b\[[ABCD]|.", data):
+                if pan(key, zoom, center):
+                    continue
                 if key.startswith("\033[<"):
                     if not key.startswith("\033[<0;") or not key.endswith("M"):
                         continue
@@ -157,11 +179,6 @@ def watch(manifest):
                     zoom = max(1, zoom // 2) if key == "-" else min(8, zoom * 2)
                     if zoom == 1:
                         center = [.5, .5]
-                elif key in "hjkl" and zoom > 1:
-                    axis = int(key in "jk")
-                    edge = .5 / zoom
-                    delta = (.25 if key in "jl" else -.25) / zoom
-                    center[axis] = min(1 - edge, max(edge, center[axis] + delta))
     finally:
         termios.tcsetattr(0, termios.TCSADRAIN, saved)
         sys.stdout.write("\033[?1006l\033[?1000l\033[?25h\033[?1049l")

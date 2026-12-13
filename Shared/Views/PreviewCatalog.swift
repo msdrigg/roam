@@ -171,19 +171,25 @@ private enum MixedScenario: PreviewScenario { static let household = PreviewHous
 
 private struct HouseholdModifier<Scenario: PreviewScenario>: PreviewModifier {
     static func makeSharedContext() async throws -> PreviewSnapshot {
-        let snapshot = try await RoamDataHandler.shared.loadTestDataForPreview(Scenario.household.devices)
-        for app in snapshot.apps.values.joined() {
-            if let url = app.iconURL {
-                _ = try? await loadThumbnailForUrl(url, maxSize: 100)
-            }
-        }
-        return snapshot
+        try await Scenario.household.snapshot()
     }
 
     func body(content: Content, context: PreviewSnapshot) -> some View {
         // Xcode caches one context per modifier type across group selections.
         PreviewSnapshot.current = context
         return content
+    }
+}
+
+private extension PreviewHousehold {
+    func snapshot() async throws -> PreviewSnapshot {
+        let snapshot = try await RoamDataHandler.shared.loadTestDataForPreview(devices)
+        for app in snapshot.apps.values.joined() {
+            if let url = app.iconURL {
+                _ = try? await loadThumbnailForUrl(url, maxSize: 100)
+            }
+        }
+        return snapshot
     }
 }
 
@@ -202,4 +208,96 @@ private struct HouseholdModifier<Scenario: PreviewScenario>: PreviewModifier {
     PreviewCatalog(page: page, devices: MixedScenario.household.devices)
 }
 
+#if os(visionOS)
+import UIKit
+
+// The visionOS canvas hosts a Reality scene. RenderPreview can't export it as a static image.
+#Preview("Vision snapshots") {
+    VisionCanvas()
+}
+
+private struct VisionCanvas: UIViewControllerRepresentable {
+    struct Request: Decodable {
+        let id: UUID
+        let page: String
+        let fixture: String
+        let theme: String?
+    }
+
+    func makeUIViewController(context: Context) -> CanvasController { CanvasController() }
+    func updateUIViewController(_ controller: CanvasController, context: Context) {}
+
+    final class CanvasController: UIViewController {
+        private var previewWindow: UIWindow?
+        private var listener: Timer?
+        private var activeRequest: UUID?
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            guard runningInPreview else { return }
+            listener?.invalidate()
+            listener = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] timer in
+                guard let self else {
+                    timer.invalidate()
+                    return
+                }
+                MainActor.assumeIsolated { self.checkRequest() }
+            }
+        }
+
+        override func viewDidDisappear(_ animated: Bool) {
+            super.viewDidDisappear(animated)
+            listener?.invalidate()
+            listener = nil
+        }
+
+        private func checkRequest() {
+            let directory = URL.temporaryDirectory
+            let input = directory.appending(path: "roam-request.json")
+            guard let data = try? Data(contentsOf: input),
+                  let request = try? JSONDecoder().decode(Request.self, from: data),
+                  request.id != activeRequest,
+                  let page = PreviewPage(rawValue: request.page),
+                  let household = PreviewHousehold(rawValue: request.fixture) else { return }
+            activeRequest = request.id
+            Task {
+                do {
+                    PreviewSnapshot.current = try await household.snapshot()
+                    try await show(page, household: household, request: request)
+                } catch {
+                    let url = directory.appending(path: "roam-\(request.id).error")
+                    try? String(describing: error).write(to: url, atomically: true, encoding: .utf8)
+                }
+            }
+        }
+
+        private func show(_ page: PreviewPage, household: PreviewHousehold, request: Request) async throws {
+            guard let scene = view.window?.windowScene else { return }
+            // Navigation containers need a visible window to lay out in a hosted Reality scene.
+            let window = previewWindow ?? UIWindow(windowScene: scene)
+            previewWindow = window
+            let content = PreviewCatalog(page: page, devices: household.devices)
+            let host = UIHostingController(rootView: content)
+            window.overrideUserInterfaceStyle = request.theme == "light" ? .light : .dark
+            window.rootViewController = host
+            window.makeKeyAndVisible()
+            window.layoutIfNeeded()
+            try await Task.sleep(for: .milliseconds(550))
+            guard activeRequest == request.id else { return }
+            try capture(window, request: request)
+        }
+
+        private func capture(_ window: UIWindow, request: Request) throws {
+            // Layer rendering can shift scaled SF Symbols on visionOS.
+            var complete = false
+            let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+                complete = window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+            }
+            let url = URL.temporaryDirectory.appending(path: "roam-\(request.id).png")
+            guard complete, let png = image.pngData() else { throw CocoaError(.fileWriteUnknown) }
+            try png.write(to: url, options: .atomic)
+        }
+    }
+}
+#endif
 #endif
