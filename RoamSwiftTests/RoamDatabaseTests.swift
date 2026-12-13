@@ -347,6 +347,35 @@ struct DevicePresenceTests {
         #expect(device.ipv4Address?.addressString == "192.168.1.30")
     }
 
+    @Test func findRemoteRequiresACompatiblePairedRemote() throws {
+        let decoder = XMLStreamDecoder(.convertFromKebabCase)
+        func info(supported: Bool, possible: String?) throws -> DeviceInfo {
+            let flag = possible.map { "<find-remote-is-possible>\($0)</find-remote-is-possible>" } ?? ""
+            let xml = """
+                <device-info>
+                    <udn>roku:test</udn><serial-number>test</serial-number>
+                    <supports-find-remote>\(supported)</supports-find-remote>
+                    \(flag)
+                </device-info>
+                """
+            return try decoder.decode(DeviceInfo.self, from: Data(xml.utf8))
+        }
+
+        var device = Device(name: "Stick", location: "http://192.168.1.30:8060/", udn: "roku:test")
+        let unavailable = try info(supported: true, possible: "false")
+        let paired = try info(supported: true, possible: "true")
+        _ = device.updateFindRemote(from: unavailable)
+        #expect(!device.canFindRemote)
+        _ = device.updateFindRemote(from: paired)
+        #expect(device.canFindRemote)
+        let changed = device.updateFindRemote(from: paired)
+        #expect(!changed)
+        _ = device.updateFindRemote(from: unavailable)
+        #expect(!device.canFindRemote)
+        #expect(try !info(supported: true, possible: nil).canFindRemote)
+        #expect(try !info(supported: false, possible: "true").canFindRemote)
+    }
+
     @Test func networkNameIsReadFromDeviceInfo() {
         let xml = Data("<device-info><network-type>wifi</network-type><network-name> Tom &amp; Jo </network-name></device-info>".utf8)
         #expect(xmlElementText("network-name", in: xml) == "Tom & Jo")

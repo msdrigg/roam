@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct DeviceDetailView: View {
+    @Environment(\.scenePhase) private var scenePhase
     @State private var scanningActor: DeviceDiscoveryActor!
 
     let deviceId: String
@@ -411,6 +412,7 @@ struct DeviceDetailView: View {
         }
         .formStyle(.grouped)
         #if !os(watchOS)
+            .probingDeviceLiveness([deviceId], isActive: scenePhase == .active && device?.isAppleTV == false)
             .task(id: device?.location) {
                 guard let location = device?.location, device?.isAppleTV == false else { return }
                 showTVVoiceRows = await TVVoiceSettingsRows.applies(to: location)
@@ -548,28 +550,22 @@ struct DeviceDetailView: View {
 struct FindRemoteRow: View {
     let device: Device
 
-    private enum Status: Equatable {
+    enum Status: Equatable {
         case idle, sending, sent, failed
     }
 
-    @State private var status = Status.idle
+    @State var status = Status.idle
 
     var body: some View {
-        LabeledContent {
-            HStack(spacing: 8) {
-                switch status {
-                case .idle:
-                    EmptyView()
-                case .sending:
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("Find Remote", comment: "Settings label for making a Roku remote play a sound")
+                Spacer()
+                if status == .sending {
                     ProgressView().controlSize(.mini)
-                case .sent:
-                    Text("Playing", comment: "Shown after the remote has been asked to play its find-me sound")
-                        .foregroundStyle(.secondary)
-                case .failed:
-                    Text("Couldn't reach TV", comment: "Shown when the Find Remote request fails")
-                        .foregroundStyle(.red)
                 }
                 Button(String(localized: "Play Sound", comment: "Button that makes a Roku remote play a sound")) {
+                    status = .sending
                     Task { await findRemote() }
                 }
                 .disabled(status == .sending)
@@ -577,14 +573,31 @@ struct FindRemoteRow: View {
                     .controlSize(.small)
                 #endif
             }
+
+            Group {
+                switch status {
+                case .sent:
+                    Text("Request sent", comment: "Roku accepted Find Remote but cannot confirm sound playback")
+                        .foregroundStyle(.secondary)
+                case .failed:
+                    Text("Couldn't send request", comment: "Shown when the Find Remote request fails")
+                        .foregroundStyle(.red)
+                case .idle, .sending:
+                    EmptyView()
+                }
+            }
             .font(.callout)
-        } label: {
-            Text("Find Remote", comment: "Settings label for making a Roku remote play a sound")
+            .lineLimit(nil)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .task(id: status) {
+            guard status == .sent || status == .failed else { return }
+            try? await Task.sleep(for: .seconds(8))
+            if !Task.isCancelled { status = .idle }
         }
     }
 
     private func findRemote() async {
-        status = .sending
         do {
             try await clickButton(button: .findRemote, device: device)
             status = .sent
@@ -593,9 +606,6 @@ struct FindRemoteRow: View {
             Log.userInteraction.error("Find Remote failed: \(error, privacy: .public)")
             status = .failed
         }
-        let shown = status
-        try? await Task.sleep(for: .seconds(8))
-        if status == shown { status = .idle }
     }
 }
 
@@ -605,5 +615,13 @@ struct FindRemoteRow: View {
         traits: .fixedLayout(width: 400, height: 300)
     ) {
         DeviceDetailView(deviceId: getTestingDevices()[0].id, dismiss: {})
+    }
+
+    #Preview("Find Remote", traits: .fixedLayout(width: 280, height: 210)) {
+        Form {
+            FindRemoteRow(device: getTestingDevices()[0], status: .failed)
+            FindRemoteRow(device: getTestingDevices()[0], status: .sent)
+        }
+        .formStyle(.grouped)
     }
 #endif

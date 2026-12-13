@@ -45,6 +45,7 @@ struct DeviceInfo: Codable {
     let supportsEthernet: Bool?
     let supportsSuspend: Bool?
     let supportsFindRemote: Bool?
+    let findRemoteIsPossible: Bool?
     let supportsAudioGuide: Bool?
     let supportsAirplay: Bool?
     let supportsWakeOnWlan: Bool?
@@ -65,6 +66,11 @@ struct DeviceInfo: Codable {
     let country: String?
     let language: String?
     let locale: String?
+
+    // A player can support Find Remote without a compatible paired remote.
+    var canFindRemote: Bool {
+        supportsFindRemote == true && findRemoteIsPossible == true
+    }
 
     func isPowerOn() -> Bool {
         powerMode == "PowerOn"
@@ -98,6 +104,7 @@ struct DeviceInfo: Codable {
         try container.encodeIfPresent(supportsEthernet, forKey: .supportsEthernet)
         try container.encodeIfPresent(supportsSuspend, forKey: .supportsSuspend)
         try container.encodeIfPresent(supportsFindRemote, forKey: .supportsFindRemote)
+        try container.encodeIfPresent(findRemoteIsPossible, forKey: .findRemoteIsPossible)
         try container.encodeIfPresent(supportsAudioGuide, forKey: .supportsAudioGuide)
         try container.encodeIfPresent(supportsAirplay, forKey: .supportsAirplay)
         try container.encodeIfPresent(supportsWakeOnWlan, forKey: .supportsWakeOnWlan)
@@ -148,6 +155,7 @@ struct DeviceInfo: Codable {
         self.supportsEthernet = try Self.decodeFlexibleBool(container, .supportsEthernet)
         self.supportsSuspend = try Self.decodeFlexibleBool(container, .supportsSuspend)
         self.supportsFindRemote = try Self.decodeFlexibleBool(container, .supportsFindRemote)
+        self.findRemoteIsPossible = try Self.decodeFlexibleBool(container, .findRemoteIsPossible)
         self.supportsAudioGuide = try Self.decodeFlexibleBool(container, .supportsAudioGuide)
         self.supportsAirplay = try Self.decodeFlexibleBool(container, .supportsAirplay)
         self.supportsWakeOnWlan = try Self.decodeFlexibleBool(container, .supportsWakeOnWlan)
@@ -216,6 +224,7 @@ struct DeviceInfo: Codable {
         case supportsEthernet
         case supportsSuspend
         case supportsFindRemote
+        case findRemoteIsPossible
         case supportsAudioGuide
         case supportsAirplay
         case supportsWakeOnWlan

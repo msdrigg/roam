@@ -193,7 +193,6 @@ final class DeviceLivenessMonitor {
         defer { inFlight.subtract(due) }
 
         let devices = await RoamDataHandler.shared.requestAllDevices(due)
-        let knownNetworks = Dictionary(devices.map { ($0.id, $0.seenNetworks?.first) }, uniquingKeysWith: { first, _ in first })
         let targets = devices.map { (id: $0.id, location: $0.location, companion: $0.companionEndpoint) }
         guard !targets.isEmpty else { return }
 
@@ -209,32 +208,33 @@ final class DeviceLivenessMonitor {
 
         for await (id, outcome) in stream {
             results[id] = ProbeResult(isOnline: outcome.isOnline, networkName: outcome.networkName, checkedAt: Date())
-            if let name = outcome.networkName, knownNetworks[id] != name {
-                Task { try? await RoamDataHandler.shared.recordSeenNetwork(id: id, name: name) }
+            if outcome.info != nil || outcome.networkName != nil {
+                try? await RoamDataHandler.shared.recordDeviceProbe(id: id, networkName: outcome.networkName, info: outcome.info)
             }
         }
     }
 }
 
+struct DeviceProbe: Sendable {
+    let isOnline: Bool
+    var networkName: String?
+    var info: DeviceInfo?
+}
+
 /// An Apple TV has no HTTP endpoint to ask, so reachability is a TCP connect.
-func probeCompanion(host: String, port: UInt16, timeout: TimeInterval) async -> (isOnline: Bool, networkName: String?) {
+func probeCompanion(host: String, port: UInt16, timeout: TimeInterval) async -> DeviceProbe {
     #if os(watchOS)
-        return (false, nil)
+        return DeviceProbe(isOnline: false)
     #else
-        return (await tryConnectTCP(host: host, port: port, timeout: timeout) != nil, nil)
+        return DeviceProbe(isOnline: await tryConnectTCP(host: host, port: port, timeout: timeout) != nil)
     #endif
 }
 
-/// A single cheap request to a device's ECP port, used only to decide whether
-/// it is reachable right now.
-///
-/// The body is not parsed; a status line is all the caller needs, which keeps
-/// this affordable for a whole device list. Asking for `query/device-info`
-/// rather than opening a socket means a reassigned DHCP lease reads as
-/// offline.
-func probeDeviceECP(location: String, timeout: TimeInterval) async -> (isOnline: Bool, networkName: String?) {
+/// Remote pairing can change while a device is idle. Reuse the liveness
+/// response so unselected players also update without another request.
+func probeDeviceECP(location: String, timeout: TimeInterval) async -> DeviceProbe {
     guard let url = URL(string: "\(location)query/device-info") else {
-        return (false, nil)
+        return DeviceProbe(isOnline: false)
     }
     var request = URLRequest(
         url: url,
@@ -245,18 +245,19 @@ func probeDeviceECP(location: String, timeout: TimeInterval) async -> (isOnline:
 
     do {
         let (data, response) = try await URLSession.shared.data(for: request)
-        guard let http = response as? HTTPURLResponse else { return (false, nil) }
+        guard let http = response as? HTTPURLResponse else { return DeviceProbe(isOnline: false) }
         // 403 is a Roku refusing control from apps. It is very much powered on
         // and worth showing as such - the remote surfaces that refusal itself.
         let isOnline = (200...299).contains(http.statusCode) || http.statusCode == 403
-        return (isOnline, isOnline ? xmlElementText("network-name", in: data) : nil)
+        guard (200...299).contains(http.statusCode) else { return DeviceProbe(isOnline: isOnline) }
+        let info = try? XMLStreamDecoder(.convertFromKebabCase).decode(DeviceInfo.self, from: data)
+        return DeviceProbe(isOnline: true, networkName: xmlElementText("network-name", in: data), info: info)
     } catch {
-        return (false, nil)
+        return DeviceProbe(isOnline: false)
     }
 }
 
-/// The text of the first `<name>` element, found by search: the probe runs for
-/// a whole device list and needs one field, not a parsed document.
+/// Some players return partial device info without the required serial number.
 func xmlElementText(_ name: String, in data: Data) -> String? {
     guard let text = String(data: data, encoding: .utf8),
         let open = text.range(of: "<\(name)>"),

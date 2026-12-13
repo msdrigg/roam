@@ -808,6 +808,10 @@ private extension RoamDatabase {
         migrator.registerMigration("v7") { db in
             try db.execute(sql: "ALTER TABLE devices ADD COLUMN kind TEXT NOT NULL DEFAULT 'roku'")
         }
+        migrator.registerMigration("v8") { db in
+            // Older rows only recorded player support. Refresh will check the paired remotes.
+            try db.execute(sql: "UPDATE devices SET supports_find_remote = NULL WHERE supports_find_remote = 1")
+        }
         return migrator
     }
 

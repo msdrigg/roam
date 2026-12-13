@@ -719,17 +719,14 @@ actor RoamDataHandler {
         self.notifyDeviceUpdated(deviceId: id, device: device)
     }
 
-    /// Writes only when `name` is not already the device's newest network.
-    func recordSeenNetwork(id: String, name: String) async throws {
+    func recordDeviceProbe(id: String, networkName: String?, info: DeviceInfo?) async throws {
         guard var device = try cachedDeviceData[id] ?? loadDeviceFromDisk(id: id) else {
             throw DataHandlerError.deviceNotFound
         }
-        guard device.recordSeenNetwork(name) else { return }
-
-        try await saveDeviceToDisk(device)
-        cachedDeviceData[id] = device
-
-        self.notifyDeviceUpdated(deviceId: id, device: device)
+        let networkChanged = device.recordSeenNetwork(networkName)
+        let remoteChanged = info.map { device.updateFindRemote(from: $0) } ?? false
+        guard networkChanged || remoteChanged else { return }
+        try await setDeviceDetails(device: device)
     }
 
     func updateDeviceName(id: String, name: String) async throws {
@@ -2143,7 +2140,7 @@ protocol RefreshClient: Sendable {
             device.buildNumber = deviceInfo.buildNumber
             device.supportsAudioSettings = deviceInfo.supportsAudioSettings
             device.supportsPrivateListening = deviceInfo.supportsPrivateListening
-            device.supportsFindRemote = deviceInfo.supportsFindRemote
+            _ = device.updateFindRemote(from: deviceInfo)
             device.supportsSuspend = deviceInfo.supportsSuspend
             device.supportsAirplay = deviceInfo.supportsAirplay
             device.supportsEthernet = deviceInfo.supportsEthernet
