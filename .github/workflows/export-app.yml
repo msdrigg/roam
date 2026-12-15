@@ -82,12 +82,9 @@ jobs:
               # keychain. A dedicated, unlocked keychain keeps that non-interactive
               # and keeps the runner's login keychain out of the picture.
               #
-              # The persistent CI development identity (MACOS_DEV_CERT_P12) is
-              # imported so automatic signing reuses it instead of minting a new
-              # Apple Development certificate on every ephemeral runner - stale
-              # minted certs pile up until the account hits Apple's certificate
-              # cap and archiving fails. Recreate the identity with the "ASC
-              # Create Development Certificate" workflow if it expires.
+              # The CI development identity (MACOS_DEV_CERT_P12) is imported when
+              # set. Its certificate is also named "Created via API", so the
+              # revoke step below retires it, and each run then mints its own.
               env:
                   KEYCHAIN_PASSWORD: ${{ github.run_id }}-${{ github.run_attempt }}
                   MACOS_DEV_CERT_P12: ${{ secrets.MACOS_DEV_CERT_P12 }}
@@ -118,6 +115,44 @@ jobs:
                   mkdir -p "$HOME/.private_keys"
                   printf '%s\n' "$XCODE_API_SECRET" > "$HOME/.private_keys/AuthKey_${XCODE_API_KEY}.p8"
                   chmod 600 "$HOME/.private_keys/AuthKey_${XCODE_API_KEY}.p8"
+
+            - name: Revoke stale CI development certificates
+              # Each runner's automatic signing mints an "Apple Development:
+              # Created via API" certificate, and the account caps how many
+              # exist. Runs share the export-app concurrency group, so no other
+              # export is using one of these. Your own and distribution
+              # certificates are named differently and are never touched.
+              env:
+                  XCODE_API_KEY: ${{ secrets.XCODE_API_KEY }}
+                  XCODE_API_ISSUER: ${{ secrets.XCODE_API_ISSUER }}
+              run: |
+                  python3 -m venv "$RUNNER_TEMP/asc-venv"
+                  "$RUNNER_TEMP/asc-venv/bin/pip" install --quiet pyjwt cryptography requests
+                  "$RUNNER_TEMP/asc-venv/bin/python" - <<'EOF'
+                  import os, time, jwt, requests
+
+                  key_id = os.environ["XCODE_API_KEY"]
+                  with open(os.path.expanduser(f"~/.private_keys/AuthKey_{key_id}.p8")) as f:
+                      secret = f.read()
+                  now = int(time.time())
+                  token = jwt.encode(
+                      {"iss": os.environ["XCODE_API_ISSUER"], "iat": now,
+                       "exp": now + 600, "aud": "appstoreconnect-v1"},
+                      secret, algorithm="ES256", headers={"kid": key_id},
+                  )
+                  headers = {"Authorization": f"Bearer {token}"}
+                  base = "https://api.appstoreconnect.apple.com/v1/certificates"
+                  resp = requests.get(base, headers=headers,
+                                      params={"limit": 200, "filter[certificateType]": "DEVELOPMENT"})
+                  resp.raise_for_status()
+                  stale = [c for c in resp.json()["data"]
+                           if c["attributes"].get("displayName") == "Created via API"]
+                  print(f"{len(stale)} stale CI development certificate(s)")
+                  for c in stale:
+                      r = requests.delete(f"{base}/{c['id']}", headers=headers)
+                      print(f"revoke {c['id']}: HTTP {r.status_code}")
+                      r.raise_for_status()
+                  EOF
 
             - name: Install build tools
               run: |
