@@ -235,6 +235,10 @@ order with first-match-wins. Each has an `id`, optional `exception_type` /
 `signal` / `termination_code`, `all_of` / `none_of` substrings matched against
 the report text, and the `reply` markdown that gets posted.
 
+A new rule's `fixed_in` is the first version that will carry the fix. That is
+not always the newest tag plus one: check release state first, as described under
+"Check release state before choosing a version" in the roam-deploy skill.
+
 **When you diagnose a crash that recurs, add a rule** rather than replying by
 hand a second time. Put narrower rules first - several distinct bugs share
 `EXC_CRASH (10)` / `SIGKILL (9)`, so a rule keyed only on that pair will

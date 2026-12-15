@@ -406,6 +406,14 @@ AVFAudio raises that when the engine has stopped rendering under a node that sti
 
 **Fix:** `lastRender()` returns nil unless the engine is running and the node is playing, and the call runs under the same exception trap. A raise now skips that scheduling tick instead of aborting.";
 
+const CLI_CLOSED_PIPE_REPLY: &str = ":ninja: **Auto-review: `SIGABRT` - the `roam` CLI wrote to a pipe nobody was reading**
+
+`EXC_CRASH (10)` / `SIGABRT (6)` from an uncaught Objective-C exception out of Foundation, attributed to `CLIStream` in the command-line tool (`Roam.app/Contents/MacOS/Roam` run as `roam`), not the app itself.
+
+The CLI ignores `SIGPIPE` and wrote its output with `FileHandle.write(_:)`, which raises instead of returning an error when the reading end of stdout or stderr has gone away. A command whose output went to a program that had already quit (`roam listen | ffplay` after closing the player, or an error printed after the caller stopped reading) aborted the process.
+
+**Fix:** the CLI writes with `write(2)`. A failed stderr write is dropped, and a closed stdout ends the command with exit status 141, as `SIGPIPE` would.";
+
 const SETTINGS_DEVICE_LIST_DIFF_REPLY: &str = ":ninja: **Auto-review: `SIGABRT` - the Settings device list fed UIKit an inconsistent update**
 
 `EXC_CRASH (10)` / `SIGABRT (6)` from an uncaught `NSInternalInconsistencyException` (\"attempt to delete item N from section 0 which only contains N items before the update\"), raised by UIKit's collection view while SwiftUI applied a list diff. Settings was open and SSDP discovery was reloading the device list every second.
@@ -612,6 +620,20 @@ pub static RULES: &[CrashRule] = &[
         all_of: &["objc_exception_throw", "playerTimeForNodeTime:"],
         none_of: &[],
         reply: AUDIO_PLAYER_TIME_EXCEPTION_REPLY,
+    },
+    CrashRule {
+        id: "cli-closed-pipe-exception",
+        title: "SIGABRT from the roam CLI writing to a closed stdout or stderr",
+        fixed_in: Some("1.71"),
+        environmental: false,
+        exception_type: Some(10),
+        signal: Some(6),
+        termination_code: None,
+        min_thermal_level: None,
+        max_app_cpu_percent: None,
+        all_of: &["CLIStream.", "CLIRunner"],
+        none_of: &[],
+        reply: CLI_CLOSED_PIPE_REPLY,
     },
     CrashRule {
         id: "settings-device-list-diff",
@@ -1287,6 +1309,52 @@ Thread 9 (attributed - this is the thread that crashed):
             match_rule(AUDIO_PLAYER_TIME_EXCEPTION_REPORT, &facts).expect("a rule matches");
         assert_eq!(matched.rule.id, "audio-player-time-exception");
         assert_eq!(matched.status, FixStatus::Fixed);
+    }
+
+    /// Report 5159138c-a6fc-4482-ba73-5d0c8ef392ff (roam 1.70, Mac17,3), from
+    /// the CLI with its system frames unresolved.
+    const CLI_CLOSED_PIPE_REPORT: &str = r#"
+Install: user_id=x build=20261208.6174697.0 release=1.70 platform=macOS
+Crash 1 (version 1.0.0)
+Diagnosis: EXC_CRASH (10) / code 0 / SIGABRT (6)
+Metadata:
+  appVersion: 1.70
+  deviceType: Mac17,3
+  exceptionCode: 0
+  exceptionType: 10
+  osVersion: macOS 26.7.3 (25G342)
+  signal: 6
+Thread 8 (attributed - this is the thread that crashed):
+  9   libobjc.A.dylib   +0x1aa84 (unresolved 74772A34-83D8-3B3B-82A0-B5678E177C8D) samples=1
+  10  Foundation        +0xa71550 (unresolved 49A6A088-0B56-326B-A449-26304D8AA0FE) samples=1
+  12  Roam              +0x2ee90 static CLIStream.err at /<compiler-generated> samples=1
+  13  Roam              +0x8ac0 CLIRunner.report at /<compiler-generated> samples=1
+  14  Roam              +0x81f0 CLIRunner.runOne at /x/Roam/CLI/RoamCLI.swift:169 samples=1
+"#;
+
+    #[test]
+    fn matches_the_cli_closed_pipe_exception() {
+        let facts = CrashFacts::from_report(CLI_CLOSED_PIPE_REPORT);
+        let matched = match_rule(CLI_CLOSED_PIPE_REPORT, &facts).expect("a rule matches");
+        assert_eq!(matched.rule.id, "cli-closed-pipe-exception");
+        assert_eq!(matched.status, FixStatus::Fixed);
+    }
+
+    #[test]
+    fn the_cli_rule_does_not_steal_other_aborts() {
+        for report in [
+            AUDIO_PLAYER_EXCEPTION_REPORT,
+            AUDIO_PLAYER_TIME_EXCEPTION_REPORT,
+            DEAD10CC_REPORT,
+            THERMAL_REPORT,
+            WATCHDOG_REPORT,
+        ] {
+            let facts = CrashFacts::from_report(report);
+            assert_ne!(
+                match_rule(report, &facts).map(|m| m.rule.id),
+                Some("cli-closed-pipe-exception")
+            );
+        }
     }
 
     #[test]

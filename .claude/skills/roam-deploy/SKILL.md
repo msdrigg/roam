@@ -137,6 +137,22 @@ gh workflow run export-app.yml --ref main \
 `publish=false` and `bump_versions=false` matter - you want the symbols for the
 build already on ASC, not a new build number.
 
+### Check release state before choosing a version
+
+The newest `v*` tag is not necessarily released. Before tagging a new version,
+or before naming the version a fix ships in, ask ASC:
+
+```sh
+eval "$(grep -E '^export APPSTORECONNECT_API_(KEY|ISSUER)=' ~/.zshrc)"
+scripts/venv/bin/python scripts/asc_versions.py
+```
+
+If the newest tagged version is still `PREPARE_FOR_SUBMISSION`,
+`DEVELOPER_REJECTED`, `REJECTED` or `METADATA_REJECTED` on any platform, it has
+not shipped: the change goes into that version, so do not bump. Bump only once it
+reads `WAITING_FOR_REVIEW`, `IN_REVIEW`, `PENDING_DEVELOPER_RELEASE` or
+`READY_FOR_DISTRIBUTION`, since a build can no longer be swapped into it.
+
 ## Order for a change that spans both
 
 Backend first, then the app. The backend stays compatible with shipped clients,

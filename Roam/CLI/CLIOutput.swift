@@ -121,11 +121,13 @@ enum CLIStream {
     }
 
     static func out(_ line: String) {
-        stdoutHandle.write(Data((line + "\n").utf8))
+        write(Data((line + "\n").utf8))
     }
 
+    /// A reader that has gone away ends the command the way SIGPIPE would, which `start` ignores.
     static func write(_ data: Data) {
-        stdoutHandle.write(data)
+        let failure = writeAll(data, to: stdoutHandle.fileDescriptor)
+        if failure != 0 { exit(failure == EPIPE ? 128 + SIGPIPE : 1) }
     }
 
     /// A WAV written to a file can have its sizes fixed once the length is known. A pipe cannot seek,
@@ -143,7 +145,25 @@ enum CLIStream {
     }
 
     static func err(_ line: String) {
-        FileHandle.standardError.write(Data((line + "\n").utf8))
+        _ = writeAll(Data((line + "\n").utf8), to: STDERR_FILENO)
+    }
+
+    /// `FileHandle.write(_:)` raises an Objective-C exception on a closed pipe or descriptor and
+    /// aborts the process. Returns the errno of a failed write, or 0.
+    private static func writeAll(_ data: Data, to fd: Int32) -> Int32 {
+        data.withUnsafeBytes { buffer in
+            guard let base = buffer.baseAddress else { return 0 }
+            var offset = 0
+            while offset < buffer.count {
+                let written = Darwin.write(fd, base + offset, buffer.count - offset)
+                if written < 0 {
+                    if errno == EINTR { continue }
+                    return errno
+                }
+                offset += written
+            }
+            return 0
+        }
     }
 
     static var stdoutIsTerminal: Bool {
