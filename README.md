@@ -1,6 +1,6 @@
 # Roam
 
-A free Roku remote for your Apple devices, with no ads.
+Roam is a hybrid remote for Roku and Apple TV, with more to come. It’s free and has no ads.
 
 <img src="./docs/static/img/roam-icon.png" alt="Roam app icon" width="240">
 
