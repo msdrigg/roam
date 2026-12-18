@@ -93,7 +93,7 @@ struct AppleTVButtonMappingTests {
     @Test func navigationAndMediaKeysMap() {
         let expected: [(RemoteButton, AppleTVButton, AppleTVPressAction)] = [
             (.up, .up, .tap), (.down, .down, .tap), (.left, .left, .tap), (.right, .right, .tap),
-            (.select, .select, .tap), (.enter, .select, .tap), (.home, .home, .tap),
+            (.select, .select, .tap), (.enter, .select, .tap), (.home, .menu, .hold),
             (.back, .menu, .tap), (.backspace, .menu, .tap), (.options, .select, .hold),
             (.playPause, .playPause, .tap), (.rewind, .skipBackward, .tap),
             (.instantReplay, .skipBackward, .tap), (.fastForward, .skipForward, .tap),
