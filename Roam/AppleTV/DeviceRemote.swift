@@ -52,8 +52,8 @@ enum DeviceRemote: Sendable {
             try await client.launchApp(appId, params: params)
             return true
         case .appleTV(let session):
-            guard let url = appleTVLaunchURL(link) else { return false }
-            try await session.open(url)
+            guard let target = appleTVLaunchTarget(link) else { return false }
+            try await session.openLaunchTarget(target)
             return true
         }
     }

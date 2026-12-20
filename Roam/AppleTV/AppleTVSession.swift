@@ -208,6 +208,21 @@ final class AppleTVSession {
         }
     }
 
+    /// Falls back to launching the app when the TV refuses the URL, which it
+    /// answers with a protocol error and keeps the connection up.
+    func openLaunchTarget(_ target: AppleTVLaunchTarget) async throws {
+        if let url = target.url {
+            do {
+                try await open(url)
+                return
+            } catch AppleTVError.protocolError where target.bundleID != nil {
+                Log.connection.notice("Apple TV refused \(url, privacy: .public), launching the app instead")
+            }
+        }
+        guard let bundleID = target.bundleID else { throw AppleTVError.protocolError("No way to open this link") }
+        try await launchApp(bundleID)
+    }
+
     func open(_ url: URL) async throws {
         let client = try connectedClient()
         do {

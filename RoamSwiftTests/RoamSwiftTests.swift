@@ -254,19 +254,35 @@ struct PastedUrlTests {
         #expect(parse("https://notyoutube.com/watch?v=dQw4w9WgXcQ") == nil)
     }
 
-    @Test func appleTVLaunchURLs() {
+    @Test func appleTVLaunchTargets() {
+        func url(_ link: String) -> String? { Roam.appleTVLaunchTarget(link)?.url?.absoluteString }
+        func app(_ link: String) -> String? { Roam.appleTVLaunchTarget(link)?.bundleID }
         let watch = "youtube://www.youtube.com/watch?v=dQw4w9WgXcQ"
-        #expect(appleTVLaunchURL("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42")?.absoluteString == watch)
-        #expect(appleTVLaunchURL(" https://youtu.be/dQw4w9WgXcQ?si=abc\n")?.absoluteString == watch)
-        #expect(appleTVLaunchURL("https://m.youtube.com/shorts/dQw4w9WgXcQ")?.absoluteString == watch)
-        #expect(appleTVLaunchURL("https://www.youtube.com/@channel")?.absoluteString == "youtube://www.youtube.com/@channel")
-        #expect(appleTVLaunchURL("https://www.netflix.com/title/80057281")?.absoluteString == "nflx://www.netflix.com/title/80057281")
-        #expect(appleTVLaunchURL("https://play.max.com/video/watch/abc")?.absoluteString == "hbomax://play.max.com/video/watch/abc")
-        #expect(appleTVLaunchURL("https://www.hulu.com/watch/abc")?.absoluteString == "hulu://www.hulu.com/watch/abc")
-        #expect(appleTVLaunchURL("https://www.primevideo.com/detail/abc")?.absoluteString == "aiv://www.primevideo.com/detail/abc")
-        #expect(appleTVLaunchURL("https://tv.youtube.com/watch/AbC")?.absoluteString == "https://tv.youtube.com/watch/AbC")
-        #expect(appleTVLaunchURL("https://tv.apple.com/show/x")?.absoluteString == "https://tv.apple.com/show/x")
-        #expect(appleTVLaunchURL("not a link") == nil)
+        #expect(url("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42") == watch)
+        #expect(url(" https://youtu.be/dQw4w9WgXcQ?si=abc\n") == watch)
+        #expect(url("https://m.youtube.com/shorts/dQw4w9WgXcQ") == watch)
+        #expect(url("https://www.youtube.com/@channel") == "youtube://www.youtube.com/@channel")
+        #expect(app("https://www.youtube.com/@channel") == "com.google.ios.youtube")
+        #expect(url("https://www.netflix.com/title/80057281") == "nflx://www.netflix.com/title/80057281")
+        #expect(url("https://play.max.com/video/watch/abc") == "hbomax://play.max.com/video/watch/abc")
+        #expect(url("https://www.disneyplus.com/video/abc") == "https://www.disneyplus.com/video/abc")
+        let hulu = "0f0b3c8e-6a8d-4d2a-9a3e-4c1f6b0e2d11"
+        #expect(url("https://www.hulu.com/watch/\(hulu)") == "hulu://watch/\(hulu)")
+        #expect(url("https://www.hulu.com/series/the-bear-\(hulu)") == "hulu://series/\(hulu)")
+        #expect(url("https://www.hulu.com/hub/movies") == "hulu://")
+        let gti = "amzn1.dv.gti.0ab1c2d3-e4f5-6789-0abc-def123456789"
+        #expect(url("https://www.primevideo.com/detail/\(gti)")?.hasPrefix("aiv://aiv/watch?gti=\(gti)&territory=") == true)
+        #expect(url("https://www.amazon.com/gp/video/detail/B0ABC") == "aiv://")
+        #expect(url("https://watch.plex.tv/movie/heat") == "plex://")
+        #expect(url("https://tubitv.com/movies/100/x") == nil)
+        #expect(app("https://tubitv.com/movies/100/x") == "com.adrise.tubitv")
+        #expect(url("https://tv.youtube.com/watch/AbC") == nil)
+        #expect(app("https://tv.youtube.com/watch/AbC") == "com.google.ios.youtubeunplugged")
+        #expect(url("https://www.paramountplus.com/movies/x/1") == "pplus://www.paramountplus.com/movies/x/1")
+        #expect(url("https://tv.apple.com/show/x") == "https://tv.apple.com/show/x")
+        #expect(url("https://example.com/x") == "https://example.com/x")
+        #expect(app("https://example.com/x") == nil)
+        #expect(Roam.appleTVLaunchTarget("not a link") == nil)
     }
 
     @Test func youTubeTV() {

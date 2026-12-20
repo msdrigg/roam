@@ -370,47 +370,86 @@ private func parsePlexUrl(_ url: URL, host: String) -> (String, [String: String]
     return (appId, ["contentId": path[kind + 1], "mediaType": mediaType])
 }
 
-/// The URL an Apple TV should open for a pasted link. tvOS has no browser, so
-/// `_launchApp` fails with "Open URL failed" for https links and opens only app
-/// URL schemes. Links for apps whose scheme opens there are rewritten to it.
-public func appleTVLaunchURL(_ input: String) -> URL? {
-    let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard let url = URL(string: trimmed), url.scheme != nil else { return nil }
-    guard let host = url.host,
-        var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
-    else { return url }
-
-    let isYouTube =
-        (hostMatches(host, "youtube.com") || hostMatches(host, "youtu.be"))
-        && !hostMatches(host, "tv.youtube.com") && !hostMatches(host, "music.youtube.com")
-    if isYouTube {
-        if let (_, params) = parseYouTubeUrl(url, host: host), let videoId = params["contentId"] {
-            var watch = URLComponents()
-            watch.scheme = "youtube"
-            watch.host = "www.youtube.com"
-            watch.path = "/watch"
-            watch.queryItems = [URLQueryItem(name: "v", value: videoId)]
-            return watch.url
-        }
-        components.scheme = "youtube"
-        return components.url
-    }
-    if let scheme = appleTVAppSchemes.first(where: { entry in entry.domains.contains { hostMatches(host, $0) } })?.scheme {
-        components.scheme = scheme
-        return components.url
-    }
-    return url
+/// What an Apple TV does with a pasted link: open `url`, and launch `bundleID`
+/// when there is no URL or the TV refuses it.
+public struct AppleTVLaunchTarget: Equatable, Sendable {
+    public let url: URL?
+    public let bundleID: String?
 }
 
-/// Schemes confirmed to open their app on tvOS 27 through `_launchApp`.
-/// tv.apple.com needs no entry: the TV app claims its https links.
-private let appleTVAppSchemes: [(domains: [String], scheme: String)] = [
-    (["netflix.com"], "nflx"),
-    (["hbomax.com", "max.com"], "hbomax"),
-    (["disneyplus.com"], "disneyplus"),
-    (["hulu.com"], "hulu"),
-    (["primevideo.com", "watch.amazon.com"], "aiv"),
-]
+/// tvOS has no browser, so `_launchApp` fails with "Open URL failed" for an
+/// https link unless an installed app claims it as a universal link. Formats
+/// below were checked against an Apple TV on tvOS 27; Paramount+ and Peacock
+/// come from published tvOS links and were not installed there.
+public func appleTVLaunchTarget(_ input: String) -> AppleTVLaunchTarget? {
+    let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard let url = URL(string: trimmed), url.scheme != nil else { return nil }
+    guard let host = url.host?.lowercased() else { return AppleTVLaunchTarget(url: url, bundleID: nil) }
+    let path = pathSegments(url)
+
+    func swapped(_ scheme: String) -> URL? {
+        var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        components?.scheme = scheme
+        return components?.url
+    }
+
+    if hostMatches(host, "tv.youtube.com") {
+        // The tvOS YouTube TV app takes no deep links.
+        return AppleTVLaunchTarget(url: nil, bundleID: "com.google.ios.youtubeunplugged")
+    }
+    if hostMatches(host, "youtube.com") || hostMatches(host, "youtu.be") {
+        guard !hostMatches(host, "music.youtube.com") else { return AppleTVLaunchTarget(url: url, bundleID: nil) }
+        let videoId = parseYouTubeUrl(url, host: host)?.1["contentId"]
+        let link = videoId.flatMap { URL(string: "youtube://www.youtube.com/watch?v=\($0)") } ?? swapped("youtube")
+        return AppleTVLaunchTarget(url: link, bundleID: "com.google.ios.youtube")
+    }
+    if hostMatches(host, "netflix.com") {
+        return AppleTVLaunchTarget(url: swapped("nflx"), bundleID: "com.netflix.Netflix")
+    }
+    if hostMatches(host, "hbomax.com") || hostMatches(host, "max.com") {
+        return AppleTVLaunchTarget(url: swapped("hbomax"), bundleID: "com.wbd.stream")
+    }
+    if hostMatches(host, "disneyplus.com") {
+        return AppleTVLaunchTarget(url: url, bundleID: "com.disney.disneyplus")
+    }
+    if hostMatches(host, "hulu.com") {
+        return AppleTVLaunchTarget(url: huluAppURL(path), bundleID: "com.hulu.plus")
+    }
+    if hostMatches(host, "primevideo.com") || hostMatches(host, "watch.amazon.com")
+        || (hostMatches(host, "amazon.com") && path.starts(with: ["gp", "video"]))
+    {
+        let gti = path.first { $0.hasPrefix("amzn1.dv.gti.") } ?? queryValue(url, "gti")
+        let region = Locale.current.region?.identifier ?? "US"
+        let link = gti.flatMap { URL(string: "aiv://aiv/watch?gti=\($0)&territory=\(region)&time=auto") }
+        return AppleTVLaunchTarget(url: link ?? URL(string: "aiv://"), bundleID: "com.amazon.aiv.AIVApp")
+    }
+    if hostMatches(host, "plex.tv") {
+        // Web links carry no server or rating key, which plex://play needs.
+        return AppleTVLaunchTarget(url: URL(string: "plex://"), bundleID: "com.plexapp.plex")
+    }
+    if hostMatches(host, "tubitv.com") {
+        return AppleTVLaunchTarget(url: nil, bundleID: "com.adrise.tubitv")
+    }
+    if hostMatches(host, "tv.apple.com") {
+        return AppleTVLaunchTarget(url: url, bundleID: "com.apple.TVWatchList")
+    }
+    if hostMatches(host, "paramountplus.com") {
+        return AppleTVLaunchTarget(url: swapped("pplus"), bundleID: nil)
+    }
+    return AppleTVLaunchTarget(url: url, bundleID: nil)
+}
+
+/// hulu.com/watch/<uuid> and hulu.com/series/<slug>-<uuid>; the app takes
+/// hulu://watch/<uuid> and hulu://series/<uuid>.
+private func huluAppURL(_ path: [String]) -> URL? {
+    guard path.count >= 2, let kind = ["watch", "series"].first(where: { $0 == path[0] }) else {
+        return URL(string: "hulu://")
+    }
+    let id = path[1]
+    let uuid = id.count > 36 ? String(id.suffix(36)) : id
+    guard UUID(uuidString: uuid) != nil else { return URL(string: "hulu://") }
+    return URL(string: "hulu://\(kind)/\(uuid.lowercased())")
+}
 
 private func hostMatches(_ host: String, _ domain: String) -> Bool {
     let host = host.lowercased()
