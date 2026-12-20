@@ -407,8 +407,10 @@ public func appleTVLaunchTarget(_ input: String) -> AppleTVLaunchTarget? {
         return AppleTVLaunchTarget(url: swapped("nflx"), bundleID: "com.netflix.Netflix")
     }
     if hostMatches(host, "hbomax.com") || hostMatches(host, "max.com") {
-        // The old HBO Max app (com.hbo.hbonow) claims hbomax://; the current one only wbdstreaming://.
-        return AppleTVLaunchTarget(url: swapped("wbdstreaming"), bundleID: "com.wbd.stream")
+        // The app opens /video/* web links itself. Elsewhere use its scheme:
+        // hbomax:// belongs to the old app (com.hbo.hbonow), wbdstreaming:// to this one.
+        let link = path.first == "video" ? url : swapped("wbdstreaming")
+        return AppleTVLaunchTarget(url: link, bundleID: "com.wbd.stream")
     }
     if hostMatches(host, "disneyplus.com") {
         return AppleTVLaunchTarget(url: url, bundleID: "com.disney.disneyplus")
