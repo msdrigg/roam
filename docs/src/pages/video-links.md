@@ -42,7 +42,8 @@ An Apple TV has no web browser, so it cannot open ordinary web (https) links. Ro
 -   **YouTube**: opens the video in the YouTube app.
 -   **Netflix**, **Hulu**, **Prime Video** and **Disney+**: open the link in that app.
 -   **HBO Max (Max)**, **Plex**, **Paramount+**, **Peacock** and **Sling**: open the app. It may not go straight to the show or movie.
--   **Tubi** and **YouTube TV**: open the app on its home screen, because these Apple TV apps do not accept links.
+-   **YouTube TV**: opens the link in the app, or the app's home screen if it does not accept the link.
+-   **Tubi**: opens the app on its home screen, because the Apple TV app does not accept links.
 -   **Apple TV app** links (tv.apple.com): open in the TV app.
 
 The app has to be installed on the Apple TV. Links from other sites, such as Twitch or Spotify, do not open on an Apple TV, and Roam shows an error instead.

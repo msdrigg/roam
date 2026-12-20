@@ -394,8 +394,10 @@ public func appleTVLaunchTarget(_ input: String) -> AppleTVLaunchTarget? {
     }
 
     if hostMatches(host, "tv.youtube.com") {
-        // The tvOS YouTube TV app takes no deep links.
-        return AppleTVLaunchTarget(url: nil, bundleID: "com.google.ios.youtubeunplugged")
+        // youtubetv://watch/<id> is the iOS format; untested on tvOS, so launching the app is the fallback.
+        let videoId = parseYouTubeTVUrl(url, host: host)?.1["contentId"]
+        let link = videoId.flatMap { URL(string: "youtubetv://watch/\($0)") } ?? URL(string: "youtubetv://")
+        return AppleTVLaunchTarget(url: link, bundleID: "com.google.ios.youtubeunplugged")
     }
     if hostMatches(host, "youtube.com") || hostMatches(host, "youtu.be") {
         guard !hostMatches(host, "music.youtube.com") else { return AppleTVLaunchTarget(url: url, bundleID: nil) }
