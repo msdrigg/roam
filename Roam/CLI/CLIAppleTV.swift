@@ -22,11 +22,11 @@ struct CLIAppleTV {
         case "launch":
             return try await launch(args.joined(separator: " "))
         case "open":
-            guard let raw = args.first, let url = URL(string: raw), url.scheme != nil else {
+            guard let raw = args.first, let url = appleTVLaunchURL(raw) else {
                 throw CLIError.usage("open <url>")
             }
             try await run { try await $0.open(url) }
-            return .done("Opened \(raw)", ["url": .string(raw)])
+            return .done("Opened \(url.absoluteString)", ["url": .string(url.absoluteString)])
         case "apps", "channels":
             return try await apps()
         case "volume", "vol":

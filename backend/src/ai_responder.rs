@@ -155,7 +155,7 @@ async fn rename_thread_if_needed(
     thread: &Thread,
     now: DateTime<Utc>,
 ) -> anyhow::Result<()> {
-    if thread_name_has_ai_tag(&thread.name) {
+    if thread_name_is_tagged(&thread.name) {
         return Ok(());
     }
 
@@ -1575,6 +1575,13 @@ fn is_no_response_evaluation_message(content: &str) -> bool {
         && content.contains(NO_RESPONSE_EVALUATED_MARKER)
 }
 
+/// Any leading `[...]` tag, including ones set by hand such as
+/// `[Scott Dev iPhone]`, keeps the auto-titler from renaming the thread.
+fn thread_name_is_tagged(name: &str) -> bool {
+    let name = name.trim();
+    name.starts_with('[') && name.contains(']')
+}
+
 fn thread_name_has_ai_tag(name: &str) -> bool {
     let name = name.trim();
     ["[Bug]", "[Feature]", "[Question]", "[Friendly]", "[Dead]"]
@@ -2160,6 +2167,9 @@ mod tests {
         assert!(thread_name_has_ai_tag("[Bug] [iOS] Cannot connect"));
         assert!(thread_name_has_ai_tag("[Dead] Diagnostics"));
         assert!(!thread_name_has_ai_tag("New message from device"));
+        assert!(thread_name_is_tagged("[Scott Dev iPhone]"));
+        assert!(thread_name_is_tagged("[Bug] [iOS] Cannot connect"));
+        assert!(!thread_name_is_tagged("New message from device"));
 
         let long_title = format!(
             "\"[Question] [macOS] {}\"",

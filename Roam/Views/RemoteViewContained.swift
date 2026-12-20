@@ -819,6 +819,7 @@
                         }
                     } catch {
                         Log.connection.error("Error opening pasted url: \(error, privacy: .public)")
+                        errorTrigger += 1
                     }
                 }
             }

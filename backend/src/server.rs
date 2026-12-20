@@ -24,7 +24,7 @@ use axum::{
     extract::{DefaultBodyLimit, Multipart, Path, Query, State},
     http::{HeaderName, Request, StatusCode, header},
     response::{IntoResponse, Response},
-    routing::post,
+    routing::{patch, post},
 };
 use axum::{Router, routing::get, serve::ListenerExt};
 use base64::{Engine, prelude::BASE64_STANDARD};
@@ -182,6 +182,10 @@ fn router(app_context: AppContext) -> Router {
         // Discord proxy. Lets the crash key read threads, messages and
         // attachments without ever handling a bot token.
         .route("/v2/discord/threads", get(list_discord_threads))
+        .route(
+            "/v2/discord/threads/{thread_id}",
+            patch(rename_discord_thread),
+        )
         .route(
             "/v2/discord/threads/{thread_id}/messages",
             get(list_discord_messages).post(post_discord_message),
@@ -2757,6 +2761,30 @@ pub struct PostMessageRequest {
     reply_to_message_id: Option<String>,
     #[serde(default)]
     notify: Option<bool>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct RenameThreadRequest {
+    name: String,
+}
+
+async fn rename_discord_thread(
+    State(app_context): State<AppContext>,
+    Path(thread_id): Path<i64>,
+    Json(req): Json<RenameThreadRequest>,
+) -> Result<StatusCode, ApiError> {
+    let name = req.name.trim();
+    // Discord rejects thread names outside 1 to 100 characters.
+    if name.is_empty() || name.chars().count() > 100 {
+        return Err(ApiError::BadRequest(
+            "name must be 1 to 100 characters".to_string(),
+        ));
+    }
+    app_context
+        .discord_client()
+        .update_thread_name(thread_id, name)
+        .await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 async fn post_discord_message(

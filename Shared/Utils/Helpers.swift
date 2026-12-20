@@ -370,6 +370,48 @@ private func parsePlexUrl(_ url: URL, host: String) -> (String, [String: String]
     return (appId, ["contentId": path[kind + 1], "mediaType": mediaType])
 }
 
+/// The URL an Apple TV should open for a pasted link. tvOS has no browser, so
+/// `_launchApp` fails with "Open URL failed" for https links and opens only app
+/// URL schemes. Links for apps whose scheme opens there are rewritten to it.
+public func appleTVLaunchURL(_ input: String) -> URL? {
+    let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard let url = URL(string: trimmed), url.scheme != nil else { return nil }
+    guard let host = url.host,
+        var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+    else { return url }
+
+    let isYouTube =
+        (hostMatches(host, "youtube.com") || hostMatches(host, "youtu.be"))
+        && !hostMatches(host, "tv.youtube.com") && !hostMatches(host, "music.youtube.com")
+    if isYouTube {
+        if let (_, params) = parseYouTubeUrl(url, host: host), let videoId = params["contentId"] {
+            var watch = URLComponents()
+            watch.scheme = "youtube"
+            watch.host = "www.youtube.com"
+            watch.path = "/watch"
+            watch.queryItems = [URLQueryItem(name: "v", value: videoId)]
+            return watch.url
+        }
+        components.scheme = "youtube"
+        return components.url
+    }
+    if let scheme = appleTVAppSchemes.first(where: { entry in entry.domains.contains { hostMatches(host, $0) } })?.scheme {
+        components.scheme = scheme
+        return components.url
+    }
+    return url
+}
+
+/// Schemes confirmed to open their app on tvOS 27 through `_launchApp`.
+/// tv.apple.com needs no entry: the TV app claims its https links.
+private let appleTVAppSchemes: [(domains: [String], scheme: String)] = [
+    (["netflix.com"], "nflx"),
+    (["hbomax.com", "max.com"], "hbomax"),
+    (["disneyplus.com"], "disneyplus"),
+    (["hulu.com"], "hulu"),
+    (["primevideo.com", "watch.amazon.com"], "aiv"),
+]
+
 private func hostMatches(_ host: String, _ domain: String) -> Bool {
     let host = host.lowercased()
     return host == domain || host.hasSuffix("." + domain)

@@ -254,6 +254,21 @@ struct PastedUrlTests {
         #expect(parse("https://notyoutube.com/watch?v=dQw4w9WgXcQ") == nil)
     }
 
+    @Test func appleTVLaunchURLs() {
+        let watch = "youtube://www.youtube.com/watch?v=dQw4w9WgXcQ"
+        #expect(appleTVLaunchURL("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42")?.absoluteString == watch)
+        #expect(appleTVLaunchURL(" https://youtu.be/dQw4w9WgXcQ?si=abc\n")?.absoluteString == watch)
+        #expect(appleTVLaunchURL("https://m.youtube.com/shorts/dQw4w9WgXcQ")?.absoluteString == watch)
+        #expect(appleTVLaunchURL("https://www.youtube.com/@channel")?.absoluteString == "youtube://www.youtube.com/@channel")
+        #expect(appleTVLaunchURL("https://www.netflix.com/title/80057281")?.absoluteString == "nflx://www.netflix.com/title/80057281")
+        #expect(appleTVLaunchURL("https://play.max.com/video/watch/abc")?.absoluteString == "hbomax://play.max.com/video/watch/abc")
+        #expect(appleTVLaunchURL("https://www.hulu.com/watch/abc")?.absoluteString == "hulu://www.hulu.com/watch/abc")
+        #expect(appleTVLaunchURL("https://www.primevideo.com/detail/abc")?.absoluteString == "aiv://www.primevideo.com/detail/abc")
+        #expect(appleTVLaunchURL("https://tv.youtube.com/watch/AbC")?.absoluteString == "https://tv.youtube.com/watch/AbC")
+        #expect(appleTVLaunchURL("https://tv.apple.com/show/x")?.absoluteString == "https://tv.apple.com/show/x")
+        #expect(appleTVLaunchURL("not a link") == nil)
+    }
+
     @Test func youTubeTV() {
         #expect(parse("https://tv.youtube.com/watch/AbCdEfGhIjK?vp=0gEEEgIwAQ") == ["195316", "AbCdEfGhIjK", "episode"])
         #expect(parse("https://tv.youtube.com/browse/UC123") == ["195316", "", ""])

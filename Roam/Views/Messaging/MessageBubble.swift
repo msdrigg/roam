@@ -151,21 +151,22 @@ struct MessageBubble: View {
     /// Stands in for the generic file bubble, which would show "JSON" and offer
     /// a download of a log file the user has no use for.
     private var diagnosticsBubble: some View {
-        Label {
-            Text("Shared Diagnostics")
-                .font(.body.bold())
-        } icon: {
-            Image(systemName: "stethoscope")
-        }
-        .foregroundStyle(foregroundColor)
-        .padding(.vertical, 10)
-        .padding(.horizontal, 12)
-        .padding(.bottom, message.showSending || message.sendFailed ? 14 : 0)
-        .background(color)
-        .overlay(alignment: .bottomTrailing) {
+        VStack(alignment: .trailing, spacing: 0) {
+            Label {
+                Text("Shared Diagnostics")
+                    .font(.body.bold())
+            } icon: {
+                Image(systemName: "stethoscope")
+            }
+            .foregroundStyle(foregroundColor)
+            .padding(.top, 10)
+            .padding(.horizontal, 12)
+            .padding(.bottom, 2)
+
             MessageMetadataOverlay(message: message, onRetry: onRetry)
                 .foregroundStyle(Color.secondary)
         }
+        .background(color)
     }
 
     /// Sits under the unlock bubble, aligned with it, so it reads as part of
@@ -482,6 +483,26 @@ extension Message {
         )
         m.lastSendAttempt = .now
         return m
+    }
+
+    #Preview("Shared Diagnostics") {
+        MessageBubble(
+            message: Message(
+                id: "124",
+                message: "",
+                author: .me,
+                attachments: [
+                    Message.SentAttachment(
+                        id: "diag",
+                        dataHash: "nil",
+                        dataSize: 0,
+                        filename: DiagnosticsImport.diagnosticsFilename,
+                        mimetype: "application/json"
+                    )
+                ]
+            ), previous: nil
+        )
+        .padding()
     }
 
     #Preview("Messaging Bubble") {
