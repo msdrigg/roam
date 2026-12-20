@@ -379,8 +379,8 @@ public struct AppleTVLaunchTarget: Equatable, Sendable {
 
 /// tvOS has no browser, so `_launchApp` fails with "Open URL failed" for an
 /// https link unless an installed app claims it as a universal link. Formats
-/// below were checked against an Apple TV on tvOS 27; Paramount+ and Peacock
-/// come from published tvOS links and were not installed there.
+/// below were checked against an Apple TV on tvOS 27, and schemes against each
+/// app's Info.plist. Paramount+, Peacock and Sling were not installed there.
 public func appleTVLaunchTarget(_ input: String) -> AppleTVLaunchTarget? {
     let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
     guard let url = URL(string: trimmed), url.scheme != nil else { return nil }
@@ -407,7 +407,8 @@ public func appleTVLaunchTarget(_ input: String) -> AppleTVLaunchTarget? {
         return AppleTVLaunchTarget(url: swapped("nflx"), bundleID: "com.netflix.Netflix")
     }
     if hostMatches(host, "hbomax.com") || hostMatches(host, "max.com") {
-        return AppleTVLaunchTarget(url: swapped("hbomax"), bundleID: "com.wbd.stream")
+        // The old HBO Max app (com.hbo.hbonow) claims hbomax://; the current one only wbdstreaming://.
+        return AppleTVLaunchTarget(url: swapped("wbdstreaming"), bundleID: "com.wbd.stream")
     }
     if hostMatches(host, "disneyplus.com") {
         return AppleTVLaunchTarget(url: url, bundleID: "com.disney.disneyplus")
@@ -434,7 +435,13 @@ public func appleTVLaunchTarget(_ input: String) -> AppleTVLaunchTarget? {
         return AppleTVLaunchTarget(url: url, bundleID: "com.apple.TVWatchList")
     }
     if hostMatches(host, "paramountplus.com") {
-        return AppleTVLaunchTarget(url: swapped("pplus"), bundleID: nil)
+        return AppleTVLaunchTarget(url: swapped("pplus"), bundleID: "com.cbsvideo.app")
+    }
+    if hostMatches(host, "peacocktv.com") {
+        return AppleTVLaunchTarget(url: url, bundleID: "com.peacocktv.peacock")
+    }
+    if hostMatches(host, "sling.com") {
+        return AppleTVLaunchTarget(url: swapped("slingtv"), bundleID: "com.dishdigital.sling")
     }
     return AppleTVLaunchTarget(url: url, bundleID: nil)
 }

@@ -60,7 +60,7 @@ Roam offers everything you want and nothing you don't
     -   On iPhone and iPad, copy a video link, then pinch out with three fingers on the remote (the system paste gesture), or drag a link onto the remote.
     -   On iPad, drag a link onto the remote.
     -   On a Roku, supported services include YouTube, YouTube TV, Amazon Prime Video, Netflix, Disney+, Hulu, Max, Paramount+, Peacock, Tubi, Sling, The Roku Channel, the Apple TV app and Plex.
-    -   On an Apple TV, links open in the matching app: YouTube, Netflix, Hulu, Prime Video, Disney+, HBO Max, Plex, Paramount+, Tubi, YouTube TV and the Apple TV app. The Apple TV has no web browser, so links from other sites do not open.
+    -   On an Apple TV, links open in the matching app: YouTube, Netflix, Hulu, Prime Video, Disney+, HBO Max, Plex, Paramount+, Peacock, Sling, Tubi, YouTube TV and the Apple TV app. The Apple TV has no web browser, so links from other sites do not open.
     -   If a TV text field is focused, ⌘V types the clipboard text into that field instead of opening a link.
     -   [More about opening video links](/video-links)
 -   Headphones mode/private listening

@@ -41,7 +41,7 @@ An Apple TV has no web browser, so it cannot open ordinary web (https) links. Ro
 
 -   **YouTube**: opens the video in the YouTube app.
 -   **Netflix**, **Hulu**, **Prime Video** and **Disney+**: open the link in that app.
--   **HBO Max (Max)**, **Plex** and **Paramount+**: open the app. It may not go straight to the show or movie.
+-   **HBO Max (Max)**, **Plex**, **Paramount+**, **Peacock** and **Sling**: open the app. It may not go straight to the show or movie.
 -   **Tubi** and **YouTube TV**: open the app on its home screen, because these Apple TV apps do not accept links.
 -   **Apple TV app** links (tv.apple.com): open in the TV app.
 

@@ -264,7 +264,9 @@ struct PastedUrlTests {
         #expect(url("https://www.youtube.com/@channel") == "youtube://www.youtube.com/@channel")
         #expect(app("https://www.youtube.com/@channel") == "com.google.ios.youtube")
         #expect(url("https://www.netflix.com/title/80057281") == "nflx://www.netflix.com/title/80057281")
-        #expect(url("https://play.max.com/video/watch/abc") == "hbomax://play.max.com/video/watch/abc")
+        #expect(url("https://play.max.com/video/watch/abc") == "wbdstreaming://play.max.com/video/watch/abc")
+        #expect(url("https://watch.sling.com/1/asset/x") == "slingtv://watch.sling.com/1/asset/x")
+        #expect(app("https://www.peacocktv.com/watch/x") == "com.peacocktv.peacock")
         #expect(url("https://www.disneyplus.com/video/abc") == "https://www.disneyplus.com/video/abc")
         let hulu = "0f0b3c8e-6a8d-4d2a-9a3e-4c1f6b0e2d11"
         #expect(url("https://www.hulu.com/watch/\(hulu)") == "hulu://watch/\(hulu)")
