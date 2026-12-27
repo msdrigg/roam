@@ -11,7 +11,8 @@ import Overview from "@site/src/components/Overview"
 </head>
 
 <Overview
-    intro="Un control remoto gratis para Roku y Apple TV. Controla tu TV desde tus dispositivos Apple, sin anuncios ni suscripciones."
+    headline="Un control remoto gratis para Roku y Apple TV"
+    intro="Controla tu TV desde tus dispositivos Apple, sin anuncios ni suscripciones."
     support="Ayuda y soporte"
     manual="Agregar una TV manualmente"
     issues="Problemas comunes"

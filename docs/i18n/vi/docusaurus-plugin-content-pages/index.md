@@ -11,7 +11,8 @@ import Overview from "@site/src/components/Overview"
 </head>
 
 <Overview
-    intro="Điều khiển miễn phí cho Roku và Apple TV. Điều khiển TV từ các thiết bị Apple mà không có quảng cáo hay phí thuê bao."
+    headline="Điều khiển miễn phí cho Roku và Apple TV"
+    intro="Điều khiển TV từ các thiết bị Apple mà không có quảng cáo hay phí thuê bao."
     support="Trợ giúp và hỗ trợ"
     manual="Thêm TV theo cách thủ công"
     issues="Các Vấn Đề Thường Gặp"

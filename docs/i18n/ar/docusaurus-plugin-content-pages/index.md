@@ -11,7 +11,8 @@ import Overview from "@site/src/components/Overview"
 </head>
 
 <Overview
-    intro="جهاز تحكم مجاني لأجهزة Roku وApple TV. تحكّم في تلفازك من أجهزة Apple بلا إعلانات أو اشتراكات."
+    headline="جهاز تحكم مجاني لأجهزة Roku وApple TV"
+    intro="تحكّم في تلفازك من أجهزة Apple بلا إعلانات أو اشتراكات."
     support="المساعدة والدعم"
     manual="إضافة تلفاز يدويًا"
     issues="المشاكل الشائعة"
