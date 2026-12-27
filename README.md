@@ -134,7 +134,7 @@ Roam is now **source available**, not open source. It is licensed under the
     **scott@msd3.io**.
 *   **The protocol code is free to use, even commercially.** If you want to use
     any of Roam's protocol code (the code that talks to Roku devices), email
-    **roam-support@msd3.io** and I will give you written permission to use it for free,
+    **roam@scottdriggers.com** and I will give you written permission to use it for free,
     including in commercial projects.
 
 Third party components bundled with Roam remain under their own licenses. The

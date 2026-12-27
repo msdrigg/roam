@@ -30435,84 +30435,84 @@
                 }
             }
         },
-        "Please contact roam-support@msd3.io so we can help recover your saved devices.": {
+        "Please contact roam@scottdriggers.com so we can help recover your saved devices.": {
             "localizations": {
                 "ar": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "يرجى التواصل مع roam-support@msd3.io حتى نتمكن من مساعدتك في استعادة أجهزتك المحفوظة."
+                        "value": "يرجى التواصل مع roam@scottdriggers.com حتى نتمكن من مساعدتك في استعادة أجهزتك المحفوظة."
                     }
                 },
                 "de": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Bitte kontaktieren Sie roam-support@msd3.io, damit wir Ihnen bei der Wiederherstellung Ihrer gespeicherten Geräte helfen können."
+                        "value": "Bitte kontaktieren Sie roam@scottdriggers.com, damit wir Ihnen bei der Wiederherstellung Ihrer gespeicherten Geräte helfen können."
                     }
                 },
                 "es": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Ponte en contacto con roam-support@msd3.io para que podamos ayudarte a recuperar tus dispositivos guardados."
+                        "value": "Ponte en contacto con roam@scottdriggers.com para que podamos ayudarte a recuperar tus dispositivos guardados."
                     }
                 },
                 "es-419": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Comunícate con roam-support@msd3.io para que podamos ayudarte a recuperar tus dispositivos guardados."
+                        "value": "Comunícate con roam@scottdriggers.com para que podamos ayudarte a recuperar tus dispositivos guardados."
                     }
                 },
                 "fil": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Mangyaring makipag-ugnayan sa roam-support@msd3.io upang matulungan ka naming mabawi ang iyong mga naka-save na device."
+                        "value": "Mangyaring makipag-ugnayan sa roam@scottdriggers.com upang matulungan ka naming mabawi ang iyong mga naka-save na device."
                     }
                 },
                 "fr": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Veuillez contacter roam-support@msd3.io afin que nous puissions vous aider à récupérer vos appareils enregistrés."
+                        "value": "Veuillez contacter roam@scottdriggers.com afin que nous puissions vous aider à récupérer vos appareils enregistrés."
                     }
                 },
                 "fr-CA": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Veuillez communiquer avec roam-support@msd3.io afin que nous puissions vous aider à récupérer vos appareils enregistrés."
+                        "value": "Veuillez communiquer avec roam@scottdriggers.com afin que nous puissions vous aider à récupérer vos appareils enregistrés."
                     }
                 },
                 "it": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Contatta roam-support@msd3.io così possiamo aiutarti a recuperare i tuoi dispositivi salvati."
+                        "value": "Contatta roam@scottdriggers.com così possiamo aiutarti a recuperare i tuoi dispositivi salvati."
                     }
                 },
                 "pa": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "ਕਿਰਪਾ ਕਰਕੇ roam-support@msd3.io ਨਾਲ ਸੰਪਰਕ ਕਰੋ ਤਾਂ ਜੋ ਅਸੀਂ ਤੁਹਾਡੇ ਸੇਵ ਕੀਤੇ ਡਿਵਾਈਸਾਂ ਨੂੰ ਮੁੜ ਪ੍ਰਾਪਤ ਕਰਨ ਵਿੱਚ ਮਦਦ ਕਰ ਸਕੀਏ।"
+                        "value": "ਕਿਰਪਾ ਕਰਕੇ roam@scottdriggers.com ਨਾਲ ਸੰਪਰਕ ਕਰੋ ਤਾਂ ਜੋ ਅਸੀਂ ਤੁਹਾਡੇ ਸੇਵ ਕੀਤੇ ਡਿਵਾਈਸਾਂ ਨੂੰ ਮੁੜ ਪ੍ਰਾਪਤ ਕਰਨ ਵਿੱਚ ਮਦਦ ਕਰ ਸਕੀਏ।"
                     }
                 },
                 "pt-BR": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Entre em contato com roam-support@msd3.io para que possamos ajudar a recuperar seus dispositivos salvos."
+                        "value": "Entre em contato com roam@scottdriggers.com para que possamos ajudar a recuperar seus dispositivos salvos."
                     }
                 },
                 "pt-PT": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Por favor, contacte roam-support@msd3.io para que possamos ajudar a recuperar os seus dispositivos guardados."
+                        "value": "Por favor, contacte roam@scottdriggers.com para que possamos ajudar a recuperar os seus dispositivos guardados."
                     }
                 },
                 "vi": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Vui lòng liên hệ roam-support@msd3.io để chúng tôi có thể giúp khôi phục các thiết bị đã lưu của bạn."
+                        "value": "Vui lòng liên hệ roam@scottdriggers.com để chúng tôi có thể giúp khôi phục các thiết bị đã lưu của bạn."
                     }
                 },
                 "zh-Hans": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "请联系 roam-support@msd3.io，以便我们帮助恢复您已保存的设备。"
+                        "value": "请联系 roam@scottdriggers.com，以便我们帮助恢复您已保存的设备。"
                     }
                 }
             }
@@ -35657,85 +35657,85 @@
                 }
             }
         },
-        "roam-support@msd3.io": {
+        "roam@scottdriggers.com": {
             "comment": "Support email (not localizable)",
             "localizations": {
                 "ar": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "roam-support@msd3.io"
+                        "value": "roam@scottdriggers.com"
                     }
                 },
                 "de": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "roam-support@msd3.io"
+                        "value": "roam@scottdriggers.com"
                     }
                 },
                 "es": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "roam-support@msd3.io"
+                        "value": "roam@scottdriggers.com"
                     }
                 },
                 "es-419": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "roam-support@msd3.io"
+                        "value": "roam@scottdriggers.com"
                     }
                 },
                 "fil": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "roam-support@msd3.io"
+                        "value": "roam@scottdriggers.com"
                     }
                 },
                 "fr": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "roam-support@msd3.io"
+                        "value": "roam@scottdriggers.com"
                     }
                 },
                 "fr-CA": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "roam-support@msd3.io"
+                        "value": "roam@scottdriggers.com"
                     }
                 },
                 "it": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "roam-support@msd3.io"
+                        "value": "roam@scottdriggers.com"
                     }
                 },
                 "pa": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "roam-support@msd3.io"
+                        "value": "roam@scottdriggers.com"
                     }
                 },
                 "pt-BR": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "roam-support@msd3.io"
+                        "value": "roam@scottdriggers.com"
                     }
                 },
                 "pt-PT": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "roam-support@msd3.io"
+                        "value": "roam@scottdriggers.com"
                     }
                 },
                 "vi": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "roam-support@msd3.io"
+                        "value": "roam@scottdriggers.com"
                     }
                 },
                 "zh-Hans": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "roam-support@msd3.io"
+                        "value": "roam@scottdriggers.com"
                     }
                 }
             }
@@ -42116,167 +42116,167 @@
                 }
             }
         },
-        "This is a bug. Please reach out to roam-support@msd3.io for help": {
+        "This is a bug. Please reach out to roam@scottdriggers.com for help": {
             "localizations": {
                 "ar": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "هذا خطأ برمجي. يُرجى التواصل مع roam-support@msd3.io للحصول على المساعدة"
+                        "value": "هذا خطأ برمجي. يُرجى التواصل مع roam@scottdriggers.com للحصول على المساعدة"
                     }
                 },
                 "de": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Das ist ein Fehler. Bitte wenden Sie sich an roam-support@msd3.io, um Hilfe zu erhalten"
+                        "value": "Das ist ein Fehler. Bitte wenden Sie sich an roam@scottdriggers.com, um Hilfe zu erhalten"
                     }
                 },
                 "es": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Esto es un error. Ponte en contacto con roam-support@msd3.io para obtener ayuda"
+                        "value": "Esto es un error. Ponte en contacto con roam@scottdriggers.com para obtener ayuda"
                     }
                 },
                 "es-419": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Esto es un error. Comunícate con roam-support@msd3.io para obtener ayuda"
+                        "value": "Esto es un error. Comunícate con roam@scottdriggers.com para obtener ayuda"
                     }
                 },
                 "fil": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Isa itong bug. Mangyaring makipag-ugnayan sa roam-support@msd3.io para sa tulong"
+                        "value": "Isa itong bug. Mangyaring makipag-ugnayan sa roam@scottdriggers.com para sa tulong"
                     }
                 },
                 "fr": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Ceci est un bug. Veuillez contacter roam-support@msd3.io pour obtenir de l’aide"
+                        "value": "Ceci est un bug. Veuillez contacter roam@scottdriggers.com pour obtenir de l’aide"
                     }
                 },
                 "fr-CA": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Ceci est un bogue. Veuillez communiquer avec roam-support@msd3.io pour obtenir de l’aide"
+                        "value": "Ceci est un bogue. Veuillez communiquer avec roam@scottdriggers.com pour obtenir de l’aide"
                     }
                 },
                 "it": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Si tratta di un bug. Contatta roam-support@msd3.io per ricevere assistenza"
+                        "value": "Si tratta di un bug. Contatta roam@scottdriggers.com per ricevere assistenza"
                     }
                 },
                 "pa": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "ਇਹ ਇੱਕ ਬੱਗ ਹੈ। ਮਦਦ ਲਈ ਕਿਰਪਾ ਕਰਕੇ roam-support@msd3.io ਨਾਲ ਸੰਪਰਕ ਕਰੋ"
+                        "value": "ਇਹ ਇੱਕ ਬੱਗ ਹੈ। ਮਦਦ ਲਈ ਕਿਰਪਾ ਕਰਕੇ roam@scottdriggers.com ਨਾਲ ਸੰਪਰਕ ਕਰੋ"
                     }
                 },
                 "pt-BR": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Isso é um bug. Entre em contato com roam-support@msd3.io para obter ajuda"
+                        "value": "Isso é um bug. Entre em contato com roam@scottdriggers.com para obter ajuda"
                     }
                 },
                 "pt-PT": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Isto é um erro. Contacte roam-support@msd3.io para obter ajuda"
+                        "value": "Isto é um erro. Contacte roam@scottdriggers.com para obter ajuda"
                     }
                 },
                 "vi": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Đây là lỗi. Vui lòng liên hệ roam-support@msd3.io để được trợ giúp"
+                        "value": "Đây là lỗi. Vui lòng liên hệ roam@scottdriggers.com để được trợ giúp"
                     }
                 },
                 "zh-Hans": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "这是一个错误。请联系 roam-support@msd3.io 获取帮助"
+                        "value": "这是一个错误。请联系 roam@scottdriggers.com 获取帮助"
                     }
                 }
             }
         },
-        "This is a bug. Please reach out to roam-support@msd3.io for help.": {
+        "This is a bug. Please reach out to roam@scottdriggers.com for help.": {
             "extractionState": "stale",
             "localizations": {
                 "ar": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "هذا خطأ. يرجى التواصل مع roam-support@msd3.io للحصول على المساعدة."
+                        "value": "هذا خطأ. يرجى التواصل مع roam@scottdriggers.com للحصول على المساعدة."
                     }
                 },
                 "de": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Dies ist ein Fehler. Bitte wenden Sie sich für Hilfe an roam-support@msd3.io."
+                        "value": "Dies ist ein Fehler. Bitte wenden Sie sich für Hilfe an roam@scottdriggers.com."
                     }
                 },
                 "es": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Este es un error. Por favor, ponte en contacto con roam-support@msd3.io para obtener ayuda."
+                        "value": "Este es un error. Por favor, ponte en contacto con roam@scottdriggers.com para obtener ayuda."
                     }
                 },
                 "es-419": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Este es un error. Por favor, contacta a roam-support@msd3.io para obtener ayuda."
+                        "value": "Este es un error. Por favor, contacta a roam@scottdriggers.com para obtener ayuda."
                     }
                 },
                 "fil": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Ito ay isang bug. Mangyaring makipag-ugnay sa roam-support@msd3.io para sa tulong."
+                        "value": "Ito ay isang bug. Mangyaring makipag-ugnay sa roam@scottdriggers.com para sa tulong."
                     }
                 },
                 "fr": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "C'est un bug. Veuillez contacter roam-support@msd3.io pour obtenir de l'aide."
+                        "value": "C'est un bug. Veuillez contacter roam@scottdriggers.com pour obtenir de l'aide."
                     }
                 },
                 "fr-CA": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Il s'agit d'un bug. Veuillez contacter roam-support@msd3.io pour obtenir de l'aide."
+                        "value": "Il s'agit d'un bug. Veuillez contacter roam@scottdriggers.com pour obtenir de l'aide."
                     }
                 },
                 "it": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Questo è un bug. Contatta roam-support@msd3.io per aiuto."
+                        "value": "Questo è un bug. Contatta roam@scottdriggers.com per aiuto."
                     }
                 },
                 "pa": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "ਇਹ ਇਕ ਬਗ ਹੈ। ਕਿਰਪਾ ਕਰਕੇ roam-support@msd3.io ਤੇ ਸਹਾਇਤਾ ਲਈ ਸੰਪਰਕ ਕਰੋ।"
+                        "value": "ਇਹ ਇਕ ਬਗ ਹੈ। ਕਿਰਪਾ ਕਰਕੇ roam@scottdriggers.com ਤੇ ਸਹਾਇਤਾ ਲਈ ਸੰਪਰਕ ਕਰੋ।"
                     }
                 },
                 "pt-BR": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Isso é um bug. Por favor, contate roam-support@msd3.io para obter ajuda."
+                        "value": "Isso é um bug. Por favor, contate roam@scottdriggers.com para obter ajuda."
                     }
                 },
                 "pt-PT": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Isto é um bug. Por favor, contacte roam-support@msd3.io para obter ajuda."
+                        "value": "Isto é um bug. Por favor, contacte roam@scottdriggers.com para obter ajuda."
                     }
                 },
                 "vi": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Đây là một lỗi. Vui lòng liên hệ với roam-support@msd3.io để được giúp đỡ."
+                        "value": "Đây là một lỗi. Vui lòng liên hệ với roam@scottdriggers.com để được giúp đỡ."
                     }
                 },
                 "zh-Hans": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "这是一个错误。请联系roam-support@msd3.io寻求帮助。"
+                        "value": "这是一个错误。请联系roam@scottdriggers.com寻求帮助。"
                     }
                 }
             }

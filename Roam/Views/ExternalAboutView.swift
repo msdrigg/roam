@@ -36,7 +36,7 @@
                     VStack(alignment: .leading, spacing: 5) {
                         Text("Made with ❤️ by Scott Driggers", comment: "Text description within the About View for the app")
 
-                        Link(String(localized: "roam-support@msd3.io", comment: "Support email (not localizable)"), destination: URL(string: "mailto:roam-support@msd3.io")!)
+                        Link(String(localized: "roam@scottdriggers.com", comment: "Support email (not localizable)"), destination: URL(string: "mailto:roam@scottdriggers.com")!)
                     }
                     .font(.footnote)
 

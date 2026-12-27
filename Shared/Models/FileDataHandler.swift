@@ -120,7 +120,7 @@ enum DataHandlerError: Error, LocalizedError {
     var recoverySuggestion: String? {
         switch self {
         case .noContainerURL:
-            return String(localized: "This is a bug. Please reach out to roam-support@msd3.io for help")
+            return String(localized: "This is a bug. Please reach out to roam@scottdriggers.com for help")
         case .noSpaceOnDisk:
             return String(localized: "Please delete some files to clear up some space and try again")
         case .suspending:
@@ -134,7 +134,7 @@ enum DataHandlerError: Error, LocalizedError {
         case .databasePermissionDenied:
             return String(localized: "Please check that Roam has access to its app group storage, then try again.")
         case .databaseCorrupt:
-            return String(localized: "Please contact roam-support@msd3.io so we can help recover your saved devices.")
+            return String(localized: "Please contact roam@scottdriggers.com so we can help recover your saved devices.")
         case .unknown:
             return String(localized: "Please close and re-open the app and then try again.")
         case .rootError(let error):

@@ -84,7 +84,7 @@ Feedback and diagnostics:
 - For bugs, ask the user to open Roam settings and use Send feedback so the app can generate a diagnostic report.
 - Shared diagnostics are often sent accidentally, especially repeated diagnostic shares. If a user only shared diagnostics and did not describe a problem, most often ignore the diagnostic share instead of asking follow-up questions or escalating.
 - If the app is crashing, ask them to enable Apple analytics sharing in Settings -> Privacy & Security -> Analytics & Improvements, including Share iPhone & Watch Analytics and Share With App Developers.
-- For feature requests, users can email roam-support@msd3.io, chat in Roam from Settings -> Chat with the Developer, or join the Roam Discord.
+- For feature requests, users can email roam@scottdriggers.com, chat in Roam from Settings -> Chat with the Developer, or join the Roam Discord.
 
 Privacy:
 
