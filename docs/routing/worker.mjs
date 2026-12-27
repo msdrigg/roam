@@ -32,15 +32,33 @@ export default {
         // Pages publishes each locale at the root of the Roam project.
         const path = url.pathname.slice("/roam".length);
         const upstream = "https://" + (env.PAGES_HOST || "roam-22h.pages.dev");
+        const headers = new Headers();
+        for (const name of ["If-None-Match", "If-Modified-Since"]) {
+            const value = request.headers.get(name);
+            if (value) headers.set(name, value);
+        }
         const response = await fetch(upstream + path + url.search, {
             method: request.method,
             redirect: "manual",
+            headers,
         });
         const location = response.headers.get("Location");
         if (location) {
             const target = new URL(location, upstream + path);
             if (target.origin === upstream) {
                 return Response.redirect(site + target.pathname + target.search, response.status);
+            }
+        }
+        if ((response.status === 200 || response.status === 304) &&
+            !response.headers.get("Content-Type")?.startsWith("text/html")) {
+            const versioned = /\/assets\/(js|css)\/[^/]+\.[a-f0-9]{8,}\.(js|css)$/.test(path);
+            const image = /\/img\/.+\.(avif|webp|png|svg|ico)$/.test(path);
+            if (versioned || image) {
+                const asset = new Response(response.body, response);
+                asset.headers.set("Cache-Control", versioned
+                    ? "public, max-age=31536000, immutable"
+                    : "public, max-age=14400, must-revalidate");
+                return asset;
             }
         }
         return response;

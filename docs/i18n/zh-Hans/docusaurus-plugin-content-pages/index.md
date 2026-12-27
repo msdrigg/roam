@@ -11,8 +11,8 @@ import Overview from "@site/src/components/Overview"
 </head>
 
 <Overview
-    headline="适用于 Roku 和 Apple TV 的免费遥控器"
-    intro="用你的 Apple 设备控制电视，无广告，无需订阅。"
+    headline="适用于 Roku 和 Apple TV 的 Roam"
+    intro="免费遥控器，无广告，无需订阅。"
     support="帮助与支持"
     manual="手动添加电视"
     issues="常见问题"

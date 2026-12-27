@@ -4,11 +4,11 @@
     "private": true,
     "scripts": {
         "docusaurus": "docusaurus",
-        "start": "docusaurus start",
-        "dev": "docusaurus start",
-        "build": "docusaurus build",
+        "start": "node scripts/images.mjs && docusaurus start",
+        "dev": "bun run start",
+        "build": "node scripts/images.mjs && docusaurus build",
         "swizzle": "docusaurus swizzle",
-        "deploy": "docusaurus deploy",
+        "deploy": "node scripts/images.mjs && docusaurus deploy",
         "clear": "docusaurus clear",
         "serve": "docusaurus serve",
         "write-translations": "docusaurus write-translations",
@@ -26,10 +26,12 @@
         "react-dom": "^19.3.1"
     },
     "devDependencies": {
+        "@docusaurus/faster": "3.10.2",
         "@docusaurus/module-type-aliases": "^3.10.2",
         "@docusaurus/tsconfig": "^3.10.2",
         "@docusaurus/types": "^3.10.2",
         "@types/react": "^19.3.3",
+        "sharp": "0.35.6",
         "typescript": "^7.0.2"
     },
     "resolutions": {

@@ -119,67 +119,52 @@ article a {
 }
 
 .overview {
-    padding-top: 12px;
-    text-align: center;
-    text-wrap: balance;
-    background: radial-gradient(ellipse 48% 32% at 50% 68%, #47346d70, transparent);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px 24px;
+    padding-top: 10px;
 }
 
 article:has(.overview) :is(h1, h2) {
     font-family: var(--ifm-font-family-base);
-    font-weight: 650;
+    font-weight: 500;
+    letter-spacing: -.02em;
 }
 
 article .overview h1 {
-    margin: 0 auto;
-    max-width: 19ch;
-    font-size: clamp(32px, 8.75vw, 58px);
-    line-height: 1.08;
-    letter-spacing: -.035em;
+    margin: 0;
+    font-size: clamp(25px, 4vw, 32px);
 }
 
 .overview p {
-    font-size: clamp(16px, 2.2vw, 18px);
     color: var(--soft);
-    margin: 16px auto 22px;
-}
-
-.overview-links {
-    justify-content: center;
-    gap: 12px;
+    margin: 6px 0 0;
 }
 
 .overview-links a {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 44px;
-    padding-inline: 18px;
-    border-radius: 12px;
-    font-weight: 600;
-    color: var(--ifm-font-color-base);
-    background: var(--ifm-background-surface-color);
+    padding-block: 10px;
 }
 
-.overview-links a:first-child {
-    background: var(--ifm-color-primary);
-    color: var(--ifm-background-color);
-}
-
-.overview-links a:hover {
-    text-decoration: none;
-    filter: brightness(1.12);
+.overview picture {
+    width: 100%;
+    margin-top: 12px;
 }
 
 .overview-preview {
     display: block;
     width: min(100%, 580px);
     height: auto;
-    margin: 18px auto 0;
+    margin-inline: auto;
+}
+
+article:has(.overview) h2 {
+    font-size: 24px;
 }
 
 article .support h2 {
-    margin-top: 24px;
+    margin-top: 16px;
 }
 
 .support ul {
@@ -247,10 +232,6 @@ article .support h2 {
 
     .support ul {
         grid-template-columns: 1fr;
-    }
-
-    .overview-links a {
-        padding-inline: 14px;
     }
 }
 

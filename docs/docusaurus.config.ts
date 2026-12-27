@@ -10,6 +10,15 @@ const config: Config = {
     url: "https://scottdriggers.com",
     baseUrl: "/roam/",
     trailingSlash: true,
+    future: {
+        faster: {
+            rspackBundler: true,
+            rspackPersistentCache: true,
+            swcJsLoader: true,
+            swcJsMinimizer: true,
+            mdxCrossCompilerCache: true,
+        },
+    },
 
     onBrokenLinks: "throw",
     markdown: { hooks: { onBrokenMarkdownLinks: "warn" } },
@@ -55,7 +64,9 @@ const config: Config = {
             title: "Roam",
             logo: {
                 alt: "Roam App Icon",
-                src: "img/roam-icon.png",
+                src: "img/optimized/roam.webp",
+                width: 32,
+                height: 32,
                 style: {
                     borderRadius: "20%",
                 },

@@ -11,8 +11,8 @@ import Overview from "@site/src/components/Overview"
 </head>
 
 <Overview
-    headline="Un telecomando gratuito per Roku e Apple TV"
-    intro="Controlla la TV dai tuoi dispositivi Apple, senza pubblicità né abbonamenti."
+    headline="Roam per Roku e Apple TV"
+    intro="Un telecomando gratuito, senza pubblicità né abbonamenti."
     support="Aiuto e assistenza"
     manual="Aggiungi una TV manualmente"
     issues="Problemi comuni"

@@ -11,8 +11,8 @@ import Overview from "@site/src/components/Overview"
 </head>
 
 <Overview
-    headline="Libreng remote para sa Roku at Apple TV"
-    intro="Kontrolin ang TV gamit ang mga Apple device mo, nang walang ad o subscription."
+    headline="Roam para sa Roku at Apple TV"
+    intro="Libreng remote na walang ad o subscription."
     support="Tulong at suporta"
     manual="Manu-manong magdagdag ng TV"
     issues="Mga Karaniwang Isyu"

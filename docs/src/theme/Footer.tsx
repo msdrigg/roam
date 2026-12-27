@@ -7,7 +7,7 @@ export default function Footer() {
             <span>© {new Date().getFullYear()} Scott Driggers</span>
             <nav>
                 <a href="https://scottdriggers.com/">
-                    <img src={images + "scott-avatar.png"} alt="" width={20} height={20} />
+                    <img src={images + "optimized/scott.webp"} alt="" width={20} height={20} loading="lazy" />
                     Scott Driggers
                 </a>
                 <a href="https://github.com/msdrigg/roam">

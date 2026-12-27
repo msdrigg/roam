@@ -11,8 +11,8 @@ import Overview from "@site/src/components/Overview"
 </head>
 
 <Overview
-    headline="Roku ਅਤੇ Apple TV ਲਈ ਮੁਫ਼ਤ ਰਿਮੋਟ"
-    intro="ਬਿਨਾਂ ਇਸ਼ਤਿਹਾਰਾਂ ਜਾਂ ਗਾਹਕੀ ਦੇ ਆਪਣੇ Apple ਡਿਵਾਈਸਾਂ ਤੋਂ ਟੀਵੀ ਕੰਟਰੋਲ ਕਰੋ।"
+    headline="Roku ਅਤੇ Apple TV ਲਈ Roam"
+    intro="ਮੁਫ਼ਤ ਰਿਮੋਟ, ਬਿਨਾਂ ਇਸ਼ਤਿਹਾਰਾਂ ਜਾਂ ਗਾਹਕੀ ਦੇ।"
     support="ਮਦਦ ਅਤੇ ਸਹਾਇਤਾ"
     manual="ਟੀਵੀ ਹੱਥੀਂ ਸ਼ਾਮਲ ਕਰੋ"
     issues="ਆਮ ਸਮੱਸਿਆਵਾਂ"
