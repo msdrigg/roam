@@ -57,4 +57,4 @@ Esta política está em vigor a partir de 2023-10-31
 
 ## Contacte-nos
 
-Se tiver alguma questão ou sugestão relativamente à minha Política de Privacidade, não hesite em contactar-me através de roam-support@msd3.io.
+Se tiver alguma questão ou sugestão relativamente à minha Política de Privacidade, não hesite em contactar-me através de [roam@scottdriggers.com](mailto:roam@scottdriggers.com).

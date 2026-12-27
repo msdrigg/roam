@@ -48,14 +48,14 @@ import Overview from "@site/src/components/Overview"
 -   Roam không hoạt động đúng trên Apple Watch của tôi
     -   Vui lòng vào **Cài đặt -> Hệ thống -> Cài đặt hệ thống nâng cao -> Điều khiển qua ứng dụng di động** và đảm bảo đã đặt thành **Permissive**
 -   Tại sao chế độ tai nghe (nghe riêng tư) không hoạt động trên TV của tôi?
-    -   Chế độ tai nghe hiện không hoạt động trên một số TV. Nếu tai nghe không hoạt động với Roam nhưng lại hoạt động với ứng dụng Roku chính thức, hãy chia sẻ tên model Roku của bạn cùng các thông tin liên quan qua email [roam-support@msd3.io](mailto:roam-support@msd3.io). Báo cáo của bạn sẽ giúp tôi xác định vị trí lỗi để khắc phục.
+    -   Chế độ tai nghe hiện không hoạt động trên một số TV. Nếu tai nghe không hoạt động với Roam nhưng lại hoạt động với ứng dụng Roku chính thức, hãy chia sẻ tên model Roku của bạn cùng các thông tin liên quan qua email [roam@scottdriggers.com](mailto:roam@scottdriggers.com). Báo cáo của bạn sẽ giúp tôi xác định vị trí lỗi để khắc phục.
 -   Nếu tôi gặp vấn đề khác hoặc muốn góp ý thì làm sao?
     -   Nếu là lỗi, tốt nhất bạn nên gửi phản hồi ngay từ ứng dụng
         -   Vào ứng dụng Roam và mở trang cài đặt
-        -   Nhấn "Gửi phản hồi". Hệ thống sẽ tạo báo cáo chẩn đoán để chia sẻ với bộ phận hỗ trợ Roam (roam-support@msd3.io)
+        -   Nhấn "Gửi phản hồi". Hệ thống sẽ tạo báo cáo chẩn đoán để chia sẻ với bộ phận hỗ trợ Roam ([roam@scottdriggers.com](mailto:roam@scottdriggers.com))
         -   Nếu ứng dụng bị lỗi treo, hãy đảm bảo bạn đã bật thống kê trong Cài Đặt -> Quyền riêng tư & Bảo mật -> Phân tích & Cải tiến
             -   Bật "Chia sẻ Phân tích iPhone & Watch", rồi bật "Chia sẻ với Nhà phát triển Ứng dụng" để Apple gửi báo cáo cho tôi khi ứng dụng bị lỗi
-    -   Nếu là yêu cầu tính năng mới, bạn có thể gửi email ([roam-support@msd3.io](mailto:roam-support@msd3.io)), trò chuyện trực tiếp với tôi trong ứng dụng Roam (Cài đặt -> Trò chuyện với Nhà phát triển), hoặc tham gia [Roam Discord](https://discord.gg/FqaTNRccbG).
+    -   Nếu là yêu cầu tính năng mới, bạn có thể gửi email ([roam@scottdriggers.com](mailto:roam@scottdriggers.com)), trò chuyện trực tiếp với tôi trong ứng dụng Roam (Cài đặt -> Trò chuyện với Nhà phát triển), hoặc tham gia [Roam Discord](https://discord.gg/FqaTNRccbG).
 -   Tại sao đôi khi các phím mũi tên không hoạt động trên iPad?
     -   Lý do là vì iPadOS đôi khi kiểm soát các phím mũi tên để điều hướng các nút trên màn hình trước khi Roam nhận diện được
     -   Bạn có thể khắc phục bằng cách vào Cài đặt -> Trợ năng -> Bàn phím và tắt "Truy cập bàn phím đầy đủ" hoặc vào Cài đặt -> Trợ năng -> Bàn phím -> Truy cập bàn phím đầy đủ -> Lệnh -> Cơ bản và tắt các lệnh "Di chuyển lên", "Di chuyển xuống", "Di chuyển sang trái", "Di chuyển sang phải"
@@ -77,7 +77,7 @@ import Overview from "@site/src/components/Overview"
 
 ## Tài nguyên khác
 
-Nếu bạn có bất kỳ thắc mắc hay vấn đề nào, vui lòng liên hệ tôi tại: [roam-support@msd3.io](mailto:roam-support@msd3.io). Bạn cũng có thể trò chuyện trực tiếp với tôi trong ứng dụng Roam (Cài đặt -> Trò chuyện với Nhà phát triển) hoặc tham gia [Roam Discord](https://discord.gg/FqaTNRccbG).
+Nếu bạn có bất kỳ thắc mắc hay vấn đề nào, vui lòng liên hệ tôi tại: [roam@scottdriggers.com](mailto:roam@scottdriggers.com). Bạn cũng có thể trò chuyện trực tiếp với tôi trong ứng dụng Roam (Cài đặt -> Trò chuyện với Nhà phát triển) hoặc tham gia [Roam Discord](https://discord.gg/FqaTNRccbG).
 
 -   [Chính sách quyền riêng tư](/privacy)
 -   [Kho mã nguồn trên GitHub](https://github.com/msdrigg/roam)
@@ -85,5 +85,5 @@ Nếu bạn có bất kỳ thắc mắc hay vấn đề nào, vui lòng liên h�
 -   [Tải trên App Store](https://apps.apple.com/app/id6469834197)
 -   [Lộ trình phát triển](/upcoming-work)
 -   [Nhật ký cập nhật](/changes)
--   [Danh sách thiết bị Roku đã kiểm tra](/tested-tvs)
+-   [Thiết bị đã kiểm tra](/tested-tvs)
 -   [Ủng hộ tôi một ly cà phê](/coffee)

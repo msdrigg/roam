@@ -57,4 +57,4 @@ Cette politique est en vigueur depuis le 31-10-2023
 
 ## Nous contacter
 
-Si vous avez des questions ou des suggestions concernant ma Politique de confidentialité, n'hésitez pas à me contacter à l'adresse roam-support@msd3.io.
+Si vous avez des questions ou des suggestions concernant ma Politique de confidentialité, n'hésitez pas à me contacter à l'adresse [roam@scottdriggers.com](mailto:roam@scottdriggers.com).

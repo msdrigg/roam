@@ -1,4 +1,7 @@
 {
+    "roam.back": {
+        "message": "رجوع"
+    },
     "theme.ErrorPageContent.title": {
         "message": "تعذر تحميل هذه الصفحة."
     },

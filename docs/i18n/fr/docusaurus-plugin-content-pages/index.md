@@ -48,14 +48,14 @@ import Overview from "@site/src/components/Overview"
 -   Roam ne fonctionne pas correctement sur mon Apple Watch
     -   Rendez-vous dans **Réglages -> Système -> Paramètres système avancés -> Contrôle par applications mobiles** et vérifiez que l’option est réglée sur **Permissif**
 -   Pourquoi le mode écouteurs (appelé aussi écoute privée) ne fonctionne pas sur ma TV ?
-    -   Le mode écouteurs ne fonctionne pas encore sur certains téléviseurs. Si ce mode fonctionne avec l’application Roku officielle mais pas avec Roam, merci de communiquer le modèle exact de votre Roku ainsi que tout renseignement pertinent par email à [roam-support@msd3.io](mailto:roam-support@msd3.io). Votre retour m’aidera à repérer l’origine du problème pour le corriger.
+    -   Le mode écouteurs ne fonctionne pas encore sur certains téléviseurs. Si ce mode fonctionne avec l’application Roku officielle mais pas avec Roam, merci de communiquer le modèle exact de votre Roku ainsi que tout renseignement pertinent par email à [roam@scottdriggers.com](mailto:roam@scottdriggers.com). Votre retour m’aidera à repérer l’origine du problème pour le corriger.
 -   Que faire si j’ai un autre problème ou si je souhaite simplement donner mon avis ?
     -   S’il s’agit d’un bug, il est préférable de lancer un rapport de feedback directement depuis l’application :
         -   Ouvrez l’application Roam et allez sur la page des réglages
-        -   Cliquez sur "Envoyer des retours". Cela générera un rapport de diagnostic à partager avec le support (roam-support@msd3.io)
+        -   Cliquez sur "Envoyer des retours". Cela générera un rapport de diagnostic à partager avec le support ([roam@scottdriggers.com](mailto:roam@scottdriggers.com))
         -   Si votre appli plante, assurez-vous aussi que les analyses sont activées dans Réglages -> Confidentialité & sécurité -> Analyses et améliorations
             -   Activez "Partager les analyses d’iPhone & Watch" puis "Partager avec les développeurs d’applications" pour qu’Apple me signale les crashs de votre application
-    -   Pour une demande de fonctionnalité, vous pouvez envoyer un email (roam-support@msd3.io), discuter directement avec moi dans l’app Roam (Réglages -> Discuter avec le développeur) ou rejoindre le [Roam Discord](https://discord.gg/FqaTNRccbG).
+    -   Pour une demande de fonctionnalité, vous pouvez envoyer un email ([roam@scottdriggers.com](mailto:roam@scottdriggers.com)), discuter directement avec moi dans l’app Roam (Réglages -> Discuter avec le développeur) ou rejoindre le [Roam Discord](https://discord.gg/FqaTNRccbG).
 -   Pourquoi les flèches directionnelles ne fonctionnent-elles pas toujours sur iPad ?
     -   Cela vient du fait qu’iPadOS intercepte parfois les flèches du clavier et les utilise pour naviguer dans les boutons d’écran avant qu’elles ne soient détectées par Roam
     -   Vous pouvez contourner ce problème en allant dans Réglages -> Accessibilité -> Claviers et en désactivant "Accès clavier complet" ou en allant dans Réglages -> Accessibilité -> Claviers -> Accès clavier complet -> Commandes -> Basique et en désactivant les commandes "Déplacer vers le haut", "Déplacer vers le bas", "Déplacer vers la gauche" et "Déplacer vers la droite"
@@ -77,7 +77,7 @@ import Overview from "@site/src/components/Overview"
 
 ## Autres ressources
 
-Pour toute question ou problème, contactez-moi à : [roam-support@msd3.io](mailto:roam-support@msd3.io). Vous pouvez aussi discuter directement avec moi dans l’app Roam (Réglages -> Discuter avec le développeur) ou rejoindre le [Roam Discord](https://discord.gg/FqaTNRccbG).
+Pour toute question ou problème, contactez-moi à : [roam@scottdriggers.com](mailto:roam@scottdriggers.com). Vous pouvez aussi discuter directement avec moi dans l’app Roam (Réglages -> Discuter avec le développeur) ou rejoindre le [Roam Discord](https://discord.gg/FqaTNRccbG).
 
 -   [Politique de confidentialité](/privacy)
 -   [Dépôt principal sur GitHub](https://github.com/msdrigg/roam)
@@ -85,5 +85,5 @@ Pour toute question ou problème, contactez-moi à : [roam-support@msd3.io](mail
 -   [Télécharger sur l’App Store](https://apps.apple.com/app/id6469834197)
 -   [Feuille de route](/upcoming-work)
 -   [Historique des changements](/changes)
--   [Appareils Roku testés](/tested-tvs)
+-   [Appareils testés](/tested-tvs)
 -   [Offrez-moi un café](/coffee)

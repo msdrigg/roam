@@ -48,14 +48,14 @@ import Overview from "@site/src/components/Overview"
 -   O Roam não está a funcionar corretamente no meu Apple Watch
     -   Vá por favor a **Definições -> Sistema -> Definições Avançadas do Sistema -> Controlo por apps móveis** e confirme que está selecionada a opção **Permissivo**
 -   Porque é que o modo auscultadores (escuta privada) não funciona na minha TV?
-    -   O modo auscultadores atualmente não funciona em algumas TVs. Se não funcionar com o Roam mas funcionar com a aplicação oficial da Roku, por favor envie um email com o modelo do seu Roku e qualquer informação relevante para [roam-support@msd3.io](mailto:roam-support@msd3.io). O seu feedback ajudará a encontrar soluções para corrigir este erro.
+    -   O modo auscultadores atualmente não funciona em algumas TVs. Se não funcionar com o Roam mas funcionar com a aplicação oficial da Roku, por favor envie um email com o modelo do seu Roku e qualquer informação relevante para [roam@scottdriggers.com](mailto:roam@scottdriggers.com). O seu feedback ajudará a encontrar soluções para corrigir este erro.
 -   E se tiver outro problema ou quiser enviar feedback?
     -   Se for um erro, o melhor é iniciar um relatório de feedback a partir da aplicação:
         -   Entre na aplicação Roam e vá à página de definições
-        -   Carregue em "Enviar feedback". Isto vai gerar um relatório de diagnóstico que pode ser partilhado com o suporte Roam (roam-support@msd3.io)
+        -   Carregue em "Enviar feedback". Isto vai gerar um relatório de diagnóstico que pode ser partilhado com o suporte Roam ([roam@scottdriggers.com](mailto:roam@scottdriggers.com))
         -   Se a app estiver a fechar inesperadamente, confirme também que a análise está ligada em Definições -> Privacidade & Segurança -> Análise & Melhorias
             -   Ative "Partilhar Análise do iPhone & Watch" e depois "Partilhar com Programadores de Apps" para que a Apple me envie relatórios quando a aplicação for encerrada inesperadamente
-    -   Se for um pedido de nova funcionalidade, pode enviar email (roam-support@msd3.io), falar diretamente comigo através do chat da app Roam (Definições -> Chat com o Programador) ou juntar-se ao [Roam Discord](https://discord.gg/FqaTNRccbG).
+    -   Se for um pedido de nova funcionalidade, pode enviar email ([roam@scottdriggers.com](mailto:roam@scottdriggers.com)), falar diretamente comigo através do chat da app Roam (Definições -> Chat com o Programador) ou juntar-se ao [Roam Discord](https://discord.gg/FqaTNRccbG).
 -   Porque é que, por vezes, as teclas de seta não funcionam no iPad?
     -   Isto acontece porque o iPadOS, por vezes, assume o controlo das teclas de seta para navegação no ecrã antes que as possamos detetar
     -   Para contornar isto, vá a Definições -> Acessibilidade -> Teclados e desligue o "Acesso Total ao Teclado" ou, em alternativa, vá a Definições -> Acessibilidade -> Teclados -> Acesso Total ao Teclado -> Comandos -> Básico e desative os comandos "Mover para Cima", "Mover para Baixo", "Mover para a Esquerda" e "Mover para a Direita"
@@ -77,7 +77,7 @@ import Overview from "@site/src/components/Overview"
 
 ## Outros Recursos
 
-Se tiver alguma dúvida ou problema, por favor contacte-me para: [roam-support@msd3.io](mailto:roam-support@msd3.io). Também pode falar comigo diretamente na aplicação Roam (Definições -> Chat com o Programador) ou juntar-se ao [Roam Discord](https://discord.gg/FqaTNRccbG).
+Se tiver alguma dúvida ou problema, por favor contacte-me para: [roam@scottdriggers.com](mailto:roam@scottdriggers.com). Também pode falar comigo diretamente na aplicação Roam (Definições -> Chat com o Programador) ou juntar-se ao [Roam Discord](https://discord.gg/FqaTNRccbG).
 
 -   [Política de Privacidade](/privacy)
 -   [Repositório core no GitHub](https://github.com/msdrigg/roam)
@@ -85,5 +85,5 @@ Se tiver alguma dúvida ou problema, por favor contacte-me para: [roam-support@m
 -   [Descarregar na App Store](https://apps.apple.com/app/id6469834197)
 -   [Roteiro](/upcoming-work)
 -   [Registo de Alterações](/changes)
--   [Dispositivos Roku testados](/tested-tvs)
+-   [Dispositivos testados](/tested-tvs)
 -   [Ofereça-me um café](/coffee)

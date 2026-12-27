@@ -48,14 +48,14 @@ import Overview from "@site/src/components/Overview"
 -   Roam non funziona correttamente sul mio Apple Watch
     -   Vai in **Impostazioni -> Sistema -> Impostazioni di sistema avanzate -> Controllo tramite app mobili** e assicurati che sia impostato su **Permissivo**
 -   Perché la modalità cuffie (ascolto privato) non funziona sulla mia TV?
-    -   Al momento la modalità cuffie non funziona su alcune TV. Se non funziona con Roam, ma funziona con l’app ufficiale Roku, ti prego di inviare il modello della tua Roku e qualsiasi altra informazione utile via email a [roam-support@msd3.io](mailto:roam-support@msd3.io). La tua segnalazione mi aiuterà a risolvere questo bug.
+    -   Al momento la modalità cuffie non funziona su alcune TV. Se non funziona con Roam, ma funziona con l’app ufficiale Roku, ti prego di inviare il modello della tua Roku e qualsiasi altra informazione utile via email a [roam@scottdriggers.com](mailto:roam@scottdriggers.com). La tua segnalazione mi aiuterà a risolvere questo bug.
 -   Se ho un altro problema o voglio semplicemente dare un feedback?
     -   Se si tratta di un bug, il modo migliore è avviare una segnalazione feedback dall’applicazione
         -   Entra nell’app Roam e apri la pagina impostazioni
-        -   Fai clic su "Invia feedback". Questo genererà un report diagnostico condivisibile con il supporto Roam (roam-support@msd3.io)
+        -   Fai clic su "Invia feedback". Questo genererà un report diagnostico condivisibile con il supporto Roam ([roam@scottdriggers.com](mailto:roam@scottdriggers.com))
         -   Se la tua app si blocca, assicurati anche che le analisi siano attive in Impostazioni -> Privacy e Sicurezza -> Analisi e miglioramenti
             -   Attiva "Condividi analisi iPhone & Watch" e poi "Condividi con gli sviluppatori" così Apple mi segnalerà se l’app si arresta in modo anomalo
-    -   Se si tratta di una richiesta di nuova funzionalità, puoi inviare una email (roam-support@msd3.io), scrivermi direttamente in chat nell’app Roam (Impostazioni -> Chatta con lo sviluppatore) oppure unirti al [Roam Discord](https://discord.gg/FqaTNRccbG).
+    -   Se si tratta di una richiesta di nuova funzionalità, puoi inviare una email ([roam@scottdriggers.com](mailto:roam@scottdriggers.com)), scrivermi direttamente in chat nell’app Roam (Impostazioni -> Chatta con lo sviluppatore) oppure unirti al [Roam Discord](https://discord.gg/FqaTNRccbG).
 -   Perché i tasti freccia a volte non funzionano su iPad?
     -   Questo succede perché iPadOS a volte intercetta i tasti freccia per navigare tra i pulsanti a schermo prima che l’app possa rilevarli
     -   Puoi risolvere andando su Impostazioni -> Accessibilità -> Tastiere e disattivando "Accesso completo alla tastiera" oppure andando su Impostazioni -> Accessibilità -> Tastiere -> Accesso completo alla tastiera -> Comandi -> Base e disattivando i comandi “Sposta in su”, “Sposta in giù”, “Sposta a sinistra” e “Sposta a destra”
@@ -77,7 +77,7 @@ import Overview from "@site/src/components/Overview"
 
 ## Altre risorse
 
-Se hai domande o problemi, contattami a: [roam-support@msd3.io](mailto:roam-support@msd3.io). Puoi anche scrivermi direttamente in chat nell’app Roam (Impostazioni -> Chatta con lo sviluppatore) o unirti al [Roam Discord](https://discord.gg/FqaTNRccbG).
+Se hai domande o problemi, contattami a: [roam@scottdriggers.com](mailto:roam@scottdriggers.com). Puoi anche scrivermi direttamente in chat nell’app Roam (Impostazioni -> Chatta con lo sviluppatore) o unirti al [Roam Discord](https://discord.gg/FqaTNRccbG).
 
 -   [Informativa sulla privacy](/privacy)
 -   [Repository principale su GitHub](https://github.com/msdrigg/roam)
@@ -85,5 +85,5 @@ Se hai domande o problemi, contattami a: [roam-support@msd3.io](mailto:roam-supp
 -   [Scarica dall'app store](https://apps.apple.com/app/id6469834197)
 -   [Roadmap](/upcoming-work)
 -   [Changelog](/changes)
--   [Dispositivi Roku testati](/tested-tvs)
+-   [Dispositivi testati](/tested-tvs)
 -   [Offrimi un caffè](/coffee)

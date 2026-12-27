@@ -1,4 +1,7 @@
 {
+    "roam.back": {
+        "message": "Voltar"
+    },
     "theme.ErrorPageContent.title": {
         "message": "Esta página travou."
     },

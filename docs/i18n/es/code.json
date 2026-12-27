@@ -1,4 +1,7 @@
 {
+    "roam.back": {
+        "message": "Volver"
+    },
     "theme.ErrorPageContent.title": {
         "message": "Esta página se cayó."
     },

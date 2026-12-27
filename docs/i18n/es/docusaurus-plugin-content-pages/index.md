@@ -48,14 +48,14 @@ import Overview from "@site/src/components/Overview"
 -   Roam no funciona correctamente en mi Apple Watch
     -   Por favor, ve a **Ajustes -> Sistema -> Ajustes avanzados del sistema -> Control por aplicaciones móviles** y asegúrate de que esté configurado en **Permisivo**
 -   ¿Por qué no funciona el modo auriculares (escucha privada) en mi TV?
-    -   Actualmente el modo auriculares no funciona en algunos televisores. Si no funciona con Roam pero sí con la app oficial de Roku, por favor comparte el nombre del modelo de tu Roku y cualquier otra información relevante en un correo electrónico a [roam-support@msd3.io](mailto:roam-support@msd3.io). Tu informe me ayudará a saber dónde buscar para resolver este error.
+    -   Actualmente el modo auriculares no funciona en algunos televisores. Si no funciona con Roam pero sí con la app oficial de Roku, por favor comparte el nombre del modelo de tu Roku y cualquier otra información relevante en un correo electrónico a [roam@scottdriggers.com](mailto:roam@scottdriggers.com). Tu informe me ayudará a saber dónde buscar para resolver este error.
 -   ¿Qué hago si tengo otro problema o solo quiero dar comentarios?
     -   Si es un error, lo mejor es iniciar un informe de comentarios desde la aplicación
         -   Ve a la app de Roam y abre la página de configuración
-        -   Haz clic en "Enviar comentarios". Esto generará un informe de diagnóstico que puedes compartir con el soporte de Roam (roam-support@msd3.io)
+        -   Haz clic en "Enviar comentarios". Esto generará un informe de diagnóstico que puedes compartir con el soporte de Roam ([roam@scottdriggers.com](mailto:roam@scottdriggers.com))
         -   Si tu app se está cerrando inesperadamente, también asegúrate de tener activada la analítica en Ajustes -> Privacidad y Seguridad -> Analítica y mejoras
             -   Activa "Compartir analítica de iPhone y Watch" y luego "Compartir con los desarrolladores de aplicaciones" para que Apple me informe cuando tu app se bloquee
-    -   Si es una solicitud de nueva función, puedes enviar un correo electrónico (roam-support@msd3.io), chatear directamente conmigo en la app Roam (Ajustes -> Chatear con el desarrollador) o unirte al [Discord de Roam](https://discord.gg/FqaTNRccbG).
+    -   Si es una solicitud de nueva función, puedes enviar un correo electrónico ([roam@scottdriggers.com](mailto:roam@scottdriggers.com)), chatear directamente conmigo en la app Roam (Ajustes -> Chatear con el desarrollador) o unirte al [Discord de Roam](https://discord.gg/FqaTNRccbG).
 -   ¿Por qué algunas veces no funcionan las flechas de dirección en el iPad?
     -   Esto ocurre porque iPadOS a veces toma el control de las teclas de flecha y las usa para navegar entre los botones de la pantalla antes de que podamos detectarlas.
     -   Puedes solucionar esto yendo a Ajustes -> Accesibilidad -> Teclados y desactivando "Acceso completo al teclado" o alternativamente yendo a Ajustes -> Accesibilidad -> Teclados -> Acceso completo al teclado -> Comandos -> Básico y desactivando los comandos "Mover arriba", "Mover abajo", "Mover a la izquierda" y "Mover a la derecha"
@@ -77,7 +77,7 @@ import Overview from "@site/src/components/Overview"
 
 ## Otros recursos
 
-Si tienes alguna duda o problema, por favor contáctame en: [roam-support@msd3.io](mailto:roam-support@msd3.io). También puedes chatear directamente conmigo en la app de Roam (Ajustes -> Chatear con el desarrollador) o unirte al [Discord de Roam](https://discord.gg/FqaTNRccbG).
+Si tienes alguna duda o problema, por favor contáctame en: [roam@scottdriggers.com](mailto:roam@scottdriggers.com). También puedes chatear directamente conmigo en la app de Roam (Ajustes -> Chatear con el desarrollador) o unirte al [Discord de Roam](https://discord.gg/FqaTNRccbG).
 
 -   [Política de privacidad](/privacy)
 -   [Repositorio principal en GitHub](https://github.com/msdrigg/roam)
@@ -85,5 +85,5 @@ Si tienes alguna duda o problema, por favor contáctame en: [roam-support@msd3.i
 -   [Descargar en la app store](https://apps.apple.com/app/id6469834197)
 -   [Hoja de ruta](/upcoming-work)
 -   [Registro de cambios](/changes)
--   [Dispositivos Roku testeados](/tested-tvs)
+-   [Dispositivos probados](/tested-tvs)
 -   [Invítame a un café](/coffee)

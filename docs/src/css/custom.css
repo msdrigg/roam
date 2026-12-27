@@ -1,22 +1,16 @@
 :root {
-    --ifm-color-primary: #6543a8;
-    --ifm-background-color: #fbfaff;
-    --ifm-font-color-base: #231f30;
-    --soft: #5d5969;
-    --line: #dedbe7;
     --ifm-font-family-base: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     --ifm-line-height-base: 1.6;
     --ifm-navbar-height: 80px;
     --ifm-navbar-shadow: none;
     --ifm-navbar-background-color: var(--ifm-background-color);
     --ifm-footer-background-color: var(--ifm-background-color);
-    --ifm-footer-color: var(--soft);
-    --ifm-footer-link-color: var(--soft);
     --ifm-link-hover-color: var(--ifm-color-primary);
     --page-width: min(886px, 100% - 64px);
 }
 
-html[data-theme="dark"] {
+html[data-theme], :root {
+    color-scheme: dark;
     --ifm-color-primary: #c1aaff;
     --ifm-background-color: #151420;
     --ifm-background-surface-color: #222032;
@@ -49,9 +43,53 @@ main.container {
     padding-block: 36px 56px;
 }
 
+.footer, .footer nav, .footer a, .overview-links {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px 24px;
+}
+
 .footer {
+    justify-content: space-between;
     border-top: 1px solid var(--line);
+    padding-block: 26px 36px;
     font-size: 14px;
+    color: var(--soft);
+}
+
+.footer a {
+    gap: 6px;
+    color: inherit;
+}
+
+.footer a:hover {
+    color: var(--ifm-color-primary);
+}
+
+.footer a::after {
+    content: "↗";
+}
+
+.footer a:first-child img {
+    border-radius: 50%;
+}
+
+.back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 44px;
+    margin-block: -12px 18px;
+}
+
+.back-link::before {
+    content: "";
+    width: 9px;
+    height: 9px;
+    border-block-start: 2px solid;
+    border-inline-start: 2px solid;
+    transform: rotate(-45deg);
 }
 
 article h1, article h2 {
@@ -154,6 +192,14 @@ article .overview h1 {
 
     main.container {
         padding-block: 8px 32px;
+    }
+
+    .footer nav {
+        gap: 12px 16px;
+    }
+
+    .footer a::after {
+        display: none;
     }
 
     .overview, .support ul {

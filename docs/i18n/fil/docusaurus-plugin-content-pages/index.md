@@ -48,14 +48,14 @@ import Overview from "@site/src/components/Overview"
 -   Hindi gumagana nang maayos ang Roam sa Apple Watch ko
     -   Pumunta sa **Settings -> System -> Advanced System Settings -> Control by mobile apps** at tiyaking nasa **Permissive** ito.
 -   Bakit hindi gumagana ang headphones mode (private listening) sa TV ko?
-    -   Sa ngayon, hindi gumagana ang headphones mode sa ilang TV. Kung hindi gumana ang headphones mode sa Roam pero gumagana sa opisyal na Roku app, paki-share ang modelo ng iyong Roku at iba pang mahalagang detalye sa [roam-support@msd3.io](mailto:roam-support@msd3.io). Makakatulong ito upang malaman ko kung saan magsisimula sa pag-aayos ng bug na ito.
+    -   Sa ngayon, hindi gumagana ang headphones mode sa ilang TV. Kung hindi gumana ang headphones mode sa Roam pero gumagana sa opisyal na Roku app, paki-share ang modelo ng iyong Roku at iba pang mahalagang detalye sa [roam@scottdriggers.com](mailto:roam@scottdriggers.com). Makakatulong ito upang malaman ko kung saan magsisimula sa pag-aayos ng bug na ito.
 -   Paano kung may iba pa akong problema o gusto ko lang magbigay ng feedback?
     -   Kung bug ito, pinakamabuting magsimula ng feedback report mula mismo sa app:
         -   Buksan ang Roam app at pumunta sa settings page
-        -   I-click ang "Send feedback". Magge-generate ito ng diagnostic report na maaaring ipadala sa roam support (roam-support@msd3.io)
+        -   I-click ang "Send feedback". Magge-generate ito ng diagnostic report na maaaring ipadala sa roam support ([roam@scottdriggers.com](mailto:roam@scottdriggers.com))
         -   Kung bumabagsak/crash ang app, siguraduhing nakabukas ang analytics sa Settings -> Privacy & Security -> Analytics & Improvments
             -   I-on ang "Share iPhone & Watch Analytics" at pagkatapos ay i-on ang "Share With App Developers" upang i-report ng apple kapag bumagsak/crash ang app mo.
-    -   Kung request para sa bagong feature, maaari kang magpadala ng email (roam-support@msd3.io), mag-chat diretso sa akin sa Roam app (Settings -> Chat with the Developer) o sumali sa [Roam Discord](https://discord.gg/FqaTNRccbG).
+    -   Kung request para sa bagong feature, maaari kang magpadala ng email ([roam@scottdriggers.com](mailto:roam@scottdriggers.com)), mag-chat diretso sa akin sa Roam app (Settings -> Chat with the Developer) o sumali sa [Roam Discord](https://discord.gg/FqaTNRccbG).
 -   Bakit paminsan hindi gumagana ang arrow keys sa iPad?
     -   Ito ay dahil minsan kinukuha ng iPadOS ang arrow keys at ginagamit ito sa pag-navigate ng mga buton sa screen bago pa ito madetect ng app
     -   Pwede mo itong lampasan sa pamamagitan ng Settings -> Accessiblity -> Keyboards at i-off ang "Full Keyboard Access" o kaya pumunta sa Settings -> Accessiblity -> Keyboards -> Full Keyboard Access -> Commands -> Basic at i-off ang "Move Up", "Move Down", "Move Left" at "Move Right" na commands.
@@ -77,7 +77,7 @@ import Overview from "@site/src/components/Overview"
 
 ## Iba Pang Resources
 
-Kung may mga tanong o problema ka, maaari mo akong kontakin sa: [roam-support@msd3.io](mailto:roam-support@msd3.io). Pwede ka rin makipag-chat sa akin direkta sa Roam app (Settings -> Chat with the Developer) o sumali sa [Roam Discord](https://discord.gg/FqaTNRccbG).
+Kung may mga tanong o problema ka, maaari mo akong kontakin sa: [roam@scottdriggers.com](mailto:roam@scottdriggers.com). Pwede ka rin makipag-chat sa akin direkta sa Roam app (Settings -> Chat with the Developer) o sumali sa [Roam Discord](https://discord.gg/FqaTNRccbG).
 
 -   [Privacy Policy](/privacy)
 -   [Core Repository on GitHub](https://github.com/msdrigg/roam)
@@ -85,5 +85,5 @@ Kung may mga tanong o problema ka, maaari mo akong kontakin sa: [roam-support@ms
 -   [Download on the app store](https://apps.apple.com/app/id6469834197)
 -   [Roadmap](/upcoming-work)
 -   [Changelog](/changes)
--   [Roku Devices Tested](/tested-tvs)
+-   [Mga nasubukang device](/tested-tvs)
 -   [Bilhan mo ako ng kape](/coffee)

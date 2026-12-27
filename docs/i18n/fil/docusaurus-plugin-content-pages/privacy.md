@@ -57,4 +57,4 @@ Ang patakarang ito ay epektibo simula 2023-10-31
 
 ## Kontakin Kami
 
-Kung may mga tanong o suhestyon ka tungkol sa aking Patakaran sa Pribasya, huwag mag-atubiling kontakin ako sa roam-support@msd3.io.
+Kung may mga tanong o suhestyon ka tungkol sa aking Patakaran sa Pribasya, huwag mag-atubiling kontakin ako sa [roam@scottdriggers.com](mailto:roam@scottdriggers.com).

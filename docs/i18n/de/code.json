@@ -1,4 +1,7 @@
 {
+    "roam.back": {
+        "message": "Zurück"
+    },
     "theme.ErrorPageContent.title": {
         "message": "Diese Seite ist abgestürzt."
     },

@@ -48,14 +48,14 @@ import Overview from "@site/src/components/Overview"
 -   ਮੇਰੀ Apple Watch ਉੱਤੇ Roam ਠੀਕ ਕੰਮ ਨਹੀਂ ਕਰ ਰਿਹਾ
     -   **Settings -> System -> Advanced System Settings -> Control by mobile apps** 'ਚ ਜਾਓ ਤੇ ਪੱਕਾ ਕਰੋ ਕਿ ਇਹ **Permissive** 'ਤੇ ਸੈੱਟ ਹੈ
 -   ਮੈਂ ਦੇਖ ਸਾਕਦਾ ਕਿ ਹੈਡਫੋਨ ਮੋਡ (ਪ੍ਰਾਈਵੇਟ ਲਿਸਿਨਿੰਗ) ਮੇਰੀ ਟੀਵੀ 'ਤੇ ਕਿਉਂ ਨਹੀਂ ਚੱਲ ਰਹੀ?
-    -   ਕੁਝ ਟੀਵੀ 'ਤੇ ਹੈਡਫੋਨ ਮੋਡ ਅਜੇ ਕੰਮ ਨਹੀਂ ਕਰਦੀ। ਜੇ Roam ਨਾਲ ਹੈਡਫੋਨ ਮੋਡ ਨਹੀਂ ਕੰਮ ਕਰਦੀ, ਪਰ ਅਧਿਕਾਰਤ Roku ਐਪ ਨਾਲ ਚੱਲਦੀ ਹੈ, ਤਾਂ ਕਿਰਪਾ ਕਰਕੇ ਆਪਣੀ ਰੋਕੂ ਦੀ ਮਾਡਲ ਨਾਂ ਅਤੇ ਹੋਰ ਜਰੂਰੀ ਜਾਣਕਾਰੀ [roam-support@msd3.io](mailto:roam-support@msd3.io) 'ਤੇ ਭੇਜੋ। ਤੁਹਾਡੀ ਰਿਪੋਰਟ ਮੈਨੂੰ ਇਹ ਬੱਗ ਠੀਕ ਕਰਨ ਲਈ ਸਹਾਇਤਾ ਕਰੇਗੀ।
+    -   ਕੁਝ ਟੀਵੀ 'ਤੇ ਹੈਡਫੋਨ ਮੋਡ ਅਜੇ ਕੰਮ ਨਹੀਂ ਕਰਦੀ। ਜੇ Roam ਨਾਲ ਹੈਡਫੋਨ ਮੋਡ ਨਹੀਂ ਕੰਮ ਕਰਦੀ, ਪਰ ਅਧਿਕਾਰਤ Roku ਐਪ ਨਾਲ ਚੱਲਦੀ ਹੈ, ਤਾਂ ਕਿਰਪਾ ਕਰਕੇ ਆਪਣੀ ਰੋਕੂ ਦੀ ਮਾਡਲ ਨਾਂ ਅਤੇ ਹੋਰ ਜਰੂਰੀ ਜਾਣਕਾਰੀ [roam@scottdriggers.com](mailto:roam@scottdriggers.com) 'ਤੇ ਭੇਜੋ। ਤੁਹਾਡੀ ਰਿਪੋਰਟ ਮੈਨੂੰ ਇਹ ਬੱਗ ਠੀਕ ਕਰਨ ਲਈ ਸਹਾਇਤਾ ਕਰੇਗੀ।
 -   ਜੇ ਮੇਰੇ ਕੋਲ ਹੋਰ ਸਮੱਸਿਆ ਜਾਂ ਕੋਈ ਸੁਝਾਅ ਹੋਵੇ ਤਾਂ?
     -   ਜੇ ਇਹ ਬੱਗ ਹੈ, ਤਾਂ ਸਭ ਤੋਂ ਵਧੀਆ ਇਹ ਰਹੇਗਾ ਕਿ ਤੁਸੀਂ ਐਪਲੀਕੇਸ਼ਨ ਤੋਂ ਫੀਡਬੈਕ ਭੇਜੋ
         -   Roam ਐਪ 'ਚ ਜਾਓ ਤੇ settings ਪੰਨਾ ਖੋਲ੍ਹੋ
-        -   "Send feedback" 'ਤੇ ਕਲਿੱਕ ਕਰੋ। ਇਹ ਇੱਕ ਡਾਇਗਨੋਸਟਿਕ ਰਿਪੋਰਟ ਬਣਾਵੇਗਾ ਜੋ ਤੁਸੀਂ roam-support (@msd3.io) ਨਾਲ ਸਾਂਝਾ ਕਰ ਸਕਦੇ ਹੋ
+        -   "Send feedback" 'ਤੇ ਕਲਿੱਕ ਕਰੋ। ਇਹ ਇੱਕ ਡਾਇਗਨੋਸਟਿਕ ਰਿਪੋਰਟ ਬਣਾਵੇਗਾ ਜੋ ਤੁਸੀਂ [roam@scottdriggers.com](mailto:roam@scottdriggers.com) ਨਾਲ ਸਾਂਝਾ ਕਰ ਸਕਦੇ ਹੋ
         -   ਜੇ ਤੁਹਾਡੀ ਐਪ ਕਰੈਸ਼ ਹੋ ਰਹੀ ਹੈ, ਤਾਂ Settings -> Privacy & Security -> Analytics & Improvments ਵਿੱਚ analytics ਚਾਲੂ ਕਰ ਲਵੋ
             -   "Share iPhone & Watch Analytics" ਚਾਲੂ ਕਰੋ, ਫਿਰ "Share With App Developers" ਵੀ ਚਾਲੂ ਕਰੋ, ਤਾਂ ਜੋ ਐਪਲ ਮੈਨੂੰ ਦੱਸ ਸਕੇ ਜਦੋਂ ਤੁਸੀਂ ਐਪ ਕਰੈਸ਼ ਹੋਵੇ
-    -   ਜੇ ਤੁਹਾਡੀ ਨਵੀਂ ਵਿਸ਼ੇਸ਼ਤਾ ਦੀ ਬੇਨਤੀ ਹੈ, ਤਾਂ ਤੁਸੀਂ ਈਮੇਲ ([roam-support@msd3.io](mailto:roam-support@msd3.io)) ਕਰ ਸਕਦੇ ਹੋ, ਜਾਂ Roam ਐਪ ਵਿੱਚ ਮੈਨੂੰ ਸਿਧਾ ਸੰਪਰਕ ਕਰੋ (Settings -> Chat with the Developer) ਜਾਂ [Roam Discord](https://discord.gg/FqaTNRccbG) ਵਿੱਚ ਸ਼ਾਮਲ ਹੋ ਸਕਦੇ ਹੋ।
+    -   ਜੇ ਤੁਹਾਡੀ ਨਵੀਂ ਵਿਸ਼ੇਸ਼ਤਾ ਦੀ ਬੇਨਤੀ ਹੈ, ਤਾਂ ਤੁਸੀਂ ਈਮੇਲ ([roam@scottdriggers.com](mailto:roam@scottdriggers.com)) ਕਰ ਸਕਦੇ ਹੋ, ਜਾਂ Roam ਐਪ ਵਿੱਚ ਮੈਨੂੰ ਸਿਧਾ ਸੰਪਰਕ ਕਰੋ (Settings -> Chat with the Developer) ਜਾਂ [Roam Discord](https://discord.gg/FqaTNRccbG) ਵਿੱਚ ਸ਼ਾਮਲ ਹੋ ਸਕਦੇ ਹੋ।
 -   ਕਦੇ ਕਦੇ iPad ਉੱਤੇ ਐਰੋ ਕੁੰਜੀਆਂ ਕਿਉਂ ਨਹੀਂ ਚਲਦੀਆਂ?
     -   ਇਹ ਇਸ ਕਰਕੇ ਹੁੰਦਾ ਹੈ ਕਿ कभी-कਭੀ iPadOS ਐਰੋ ਕੁੰਜੀਆਂ ਨੂੰ ਆਪਣੇ ਕੰਮ ਲਈ ਵਰਤ ਲੈਂਦਾ ਹੈ ਤੇ Roam ਇਹਨਾਂ ਨੂੰ ਪਛਾਣ ਨਹੀਂ ਸਕਦਾ
     -   ਤੁਸੀਂ ਇਹ Settings -> Accessibility -> Keyboards 'ਚ ਜਾ ਕੇ "Full Keyboard Access" ਬੰਦ ਕਰ ਕੇ ਠੀਕ ਕਰ ਸਕਦੇ ਹੋ, ਜਾਂ Settings -> Accessiblity -> Keyboards -> Full Keyboard Access -> Commands -> Basic 'ਚ ਜਾ ਕੇ "Move Up", "Move Down", "Move Left" ਅਤੇ "Move Right" ਕਮਾਂਡز ਬੰਦ ਕਰ ਸਕਦੇ ਹੋ
@@ -77,7 +77,7 @@ import Overview from "@site/src/components/Overview"
 
 ## ਹੋਰ ਸਰੋਤ
 
-ਜੇ ਕੋਈ ਸਵਾਲ ਜਾਂ ਸਮੱਸਿਆ ਹੋਵੇ, ਤਾਂ ਮੈਨੂੰ ਸੰਪਰਕ ਕਰੋ: [roam-support@msd3.io](mailto:roam-support@msd3.io)। ਤੁਸੀਂ ਮੈਨੂੰ Roam ਐਪ (Settings -> Chat with the Developer) ਤੋਂ ਵੀ ਸਿਧਾ ਚੈਟ ਕਰ ਸਕਦੇ ਹੋ ਜਾਂ [Roam Discord](https://discord.gg/FqaTNRccbG) ਵਿੱਚ ਸ਼ਾਮਲ ਹੋ ਸਕਦੇ ਹੋ।
+ਜੇ ਕੋਈ ਸਵਾਲ ਜਾਂ ਸਮੱਸਿਆ ਹੋਵੇ, ਤਾਂ ਮੈਨੂੰ ਸੰਪਰਕ ਕਰੋ: [roam@scottdriggers.com](mailto:roam@scottdriggers.com)। ਤੁਸੀਂ ਮੈਨੂੰ Roam ਐਪ (Settings -> Chat with the Developer) ਤੋਂ ਵੀ ਸਿਧਾ ਚੈਟ ਕਰ ਸਕਦੇ ਹੋ ਜਾਂ [Roam Discord](https://discord.gg/FqaTNRccbG) ਵਿੱਚ ਸ਼ਾਮਲ ਹੋ ਸਕਦੇ ਹੋ।
 
 -   [ਪਰਦੇਦਾਰੀ ਨੀਤੀ](/privacy)
 -   [GitHub ਉੱਤੇ ਕੋਰ ਰਿਪੋਜ਼ਿਟਰੀ](https://github.com/msdrigg/roam)
@@ -85,5 +85,5 @@ import Overview from "@site/src/components/Overview"
 -   [ਐਪ ਸਟੋਰ ਤੋਂ ਡਾਊਨਲੋਡ ਕਰੋ](https://apps.apple.com/app/id6469834197)
 -   [ਰੋਡਮੈਪ](/upcoming-work)
 -   [ਚੈਂਜਲੋਗ](/changes)
--   [ਪਰੀਖਿਆ ਕੀਤੇ Roku ਡਿਵਾਈਸ](/tested-tvs)
+-   [ਜਾਂਚੇ ਗਏ ਡਿਵਾਈਸ](/tested-tvs)
 -   [ਮੇਰੇ ਲਈ ਕੌਫੀ ਖਰੀਦੋ](/coffee)

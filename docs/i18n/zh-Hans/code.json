@@ -1,4 +1,7 @@
 {
+    "roam.back": {
+        "message": "返回"
+    },
     "theme.ErrorPageContent.title": {
         "message": "这个页面崩溃了。"
     },

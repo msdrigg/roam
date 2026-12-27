@@ -57,4 +57,4 @@ Cookies 是带有少量数据的文件，通常作为匿名唯一标识符使用
 
 ## 联系我们
 
-如果您对本隐私政策有任何疑问或建议，请随时通过 roam-support@msd3.io 与我联系。
+如果您对本隐私政策有任何疑问或建议，请随时通过 [roam@scottdriggers.com](mailto:roam@scottdriggers.com) 与我联系。

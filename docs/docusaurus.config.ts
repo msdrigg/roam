@@ -50,7 +50,7 @@ const config: Config = {
 
     themeConfig: {
         image: "img/screenshots.png",
-        colorMode: { defaultMode: "dark", respectPrefersColorScheme: false },
+        colorMode: { defaultMode: "dark", disableSwitch: true, respectPrefersColorScheme: false },
         navbar: {
             title: "Roam",
             logo: {
@@ -60,31 +60,7 @@ const config: Config = {
                     borderRadius: "20%",
                 },
             },
-            items: [
-                {
-                    href: "https://github.com/msdrigg/roam",
-                    label: "GitHub",
-                    position: "right",
-                },
-                {
-                    type: "localeDropdown",
-                    position: "right",
-                },
-            ],
-        },
-        footer: {
-            links: [
-                { label: "Scott Driggers", href: "https://scottdriggers.com/" },
-                {
-                    label: "GitHub",
-                    href: "https://github.com/msdrigg/roam",
-                },
-                {
-                    label: "Discord",
-                    href: "https://discord.gg/FqaTNRccbG",
-                },
-            ],
-            copyright: `Copyright © ${new Date().getFullYear()} Scott Driggers`,
+            items: [{ type: "localeDropdown", position: "right" }],
         },
         prism: {
             theme: prismThemes.github,

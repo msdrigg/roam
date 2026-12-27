@@ -57,4 +57,4 @@ Diese Richtlinie gilt ab dem 31.10.2023
 
 ## Kontakt
 
-Wenn Sie Fragen oder Anregungen zu meiner Datenschutzerklärung haben, zögern Sie nicht, mich unter roam-support@msd3.io zu kontaktieren.
+Wenn Sie Fragen oder Anregungen zu meiner Datenschutzerklärung haben, zögern Sie nicht, mich unter [roam@scottdriggers.com](mailto:roam@scottdriggers.com) zu kontaktieren.

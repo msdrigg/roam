@@ -57,4 +57,4 @@ Chính sách này có hiệu lực kể từ ngày 2023-10-31
 
 ## Liên Hệ
 
-Nếu bạn có bất kỳ câu hỏi hoặc góp ý nào về Chính Sách Bảo Mật của tôi, đừng ngần ngại liên hệ với tôi tại roam-support@msd3.io.
+Nếu bạn có bất kỳ câu hỏi hoặc góp ý nào về Chính Sách Bảo Mật của tôi, đừng ngần ngại liên hệ với tôi tại [roam@scottdriggers.com](mailto:roam@scottdriggers.com).

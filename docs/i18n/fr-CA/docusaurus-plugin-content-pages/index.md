@@ -48,14 +48,14 @@ import Overview from "@site/src/components/Overview"
 -   Roam ne fonctionne pas correctement sur mon Apple Watch
     -   Veuillez aller dans **Réglages -> Système -> Paramètres système avancés -> Contrôle par applications mobiles** et vérifiez que c'est réglé à **Permissif**
 -   Pourquoi le mode écoute privée ne fonctionne-t-il pas sur ma TV?
-    -   L’écoute privée ne fonctionne pas actuellement sur certains téléviseurs. Si le mode écoute privée ne fonctionne pas avec Roam, mais fonctionne avec l’application officielle Roku, merci d’envoyer le modèle de votre Roku et toute information pertinente à [roam-support@msd3.io](mailto:roam-support@msd3.io). Votre rapport aidera à cibler la cause du problème.
+    -   L’écoute privée ne fonctionne pas actuellement sur certains téléviseurs. Si le mode écoute privée ne fonctionne pas avec Roam, mais fonctionne avec l’application officielle Roku, merci d’envoyer le modèle de votre Roku et toute information pertinente à [roam@scottdriggers.com](mailto:roam@scottdriggers.com). Votre rapport aidera à cibler la cause du problème.
 -   Que faire si j’ai un autre problème ou si je veux simplement donner mon avis?
     -   En cas de bogue, il est préférable d’envoyer un rapport de rétroaction via l’application :
         -   Ouvrez l’application Roam et accédez à la page des réglages
-        -   Cliquez sur « Envoyer un retour ». Un rapport de diagnostic pourra alors être partagé à roam support (roam-support@msd3.io)
+        -   Cliquez sur « Envoyer un retour ». Un rapport de diagnostic pourra alors être partagé à roam support ([roam@scottdriggers.com](mailto:roam@scottdriggers.com))
         -   Si l’application plante, assurez-vous aussi d’avoir activé l’analytique dans Réglages -> Confidentialité et sécurité -> Analyse et amélioration
             -   Activez « Partager l’analyse iPhone et Watch » et ensuite « Partager avec les développeurs d’apps » pour qu’Apple me signale quand votre app plante
-    -   Pour une nouvelle fonctionnalité, vous pouvez envoyer un courriel (roam-support@msd3.io), discuter avec moi directement dans l’application (Réglages -> Discuter avec le développeur) ou encore joindre le [Discord de Roam](https://discord.gg/FqaTNRccbG).
+    -   Pour une nouvelle fonctionnalité, vous pouvez envoyer un courriel ([roam@scottdriggers.com](mailto:roam@scottdriggers.com)), discuter avec moi directement dans l’application (Réglages -> Discuter avec le développeur) ou encore joindre le [Discord de Roam](https://discord.gg/FqaTNRccbG).
 -   Pourquoi les flèches directionnelles ne fonctionnent-elles pas parfois sur iPad?
     -   Cela arrive parce qu’iPadOS prend parfois la main sur les flèches pour naviguer entre les boutons de l’interface avant que nous puissions les détecter
     -   Vous pouvez contourner le problème : allez dans Réglages -> Accessibilité -> Claviers et désactivez « Accès clavier complet » ou encore dans Réglages -> Accessibilité -> Claviers -> Accès clavier complet -> Commandes -> de base et désactivez les commandes « Monter », « Descendre », « Aller à gauche » et « Aller à droite »
@@ -77,7 +77,7 @@ import Overview from "@site/src/components/Overview"
 
 ## Autres ressources
 
-Pour toute question ou problème, contactez-moi à [roam-support@msd3.io](mailto:roam-support@msd3.io). Vous pouvez aussi discuter avec moi directement dans l’application Roam (Réglages -> Discuter avec le développeur) ou rejoindre le [Discord de Roam](https://discord.gg/FqaTNRccbG).
+Pour toute question ou problème, contactez-moi à [roam@scottdriggers.com](mailto:roam@scottdriggers.com). Vous pouvez aussi discuter avec moi directement dans l’application Roam (Réglages -> Discuter avec le développeur) ou rejoindre le [Discord de Roam](https://discord.gg/FqaTNRccbG).
 
 -   [Politique de confidentialité](/privacy)
 -   [Dépôt principal sur GitHub](https://github.com/msdrigg/roam)
@@ -85,5 +85,5 @@ Pour toute question ou problème, contactez-moi à [roam-support@msd3.io](mailto
 -   [Télécharger sur l’App Store](https://apps.apple.com/app/id6469834197)
 -   [Feuille de route](/upcoming-work)
 -   [Notes de version](/changes)
--   [Appareils Roku testés](/tested-tvs)
+-   [Appareils testés](/tested-tvs)
 -   [Offrez-moi un café](/coffee)

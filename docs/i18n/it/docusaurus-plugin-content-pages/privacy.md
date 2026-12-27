@@ -57,4 +57,4 @@ Questa informativa è in vigore dal 31-10-2023
 
 ## Contattaci
 
-Se hai domande o suggerimenti riguardo la mia Informativa sulla Privacy, non esitare a contattarmi all’indirizzo roam-support@msd3.io.
+Se hai domande o suggerimenti riguardo la mia Informativa sulla Privacy, non esitare a contattarmi all’indirizzo [roam@scottdriggers.com](mailto:roam@scottdriggers.com).

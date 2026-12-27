@@ -1,4 +1,7 @@
 {
+    "roam.back": {
+        "message": "Retour"
+    },
     "theme.ErrorPageContent.title": {
         "message": "Cette page a planté."
     },

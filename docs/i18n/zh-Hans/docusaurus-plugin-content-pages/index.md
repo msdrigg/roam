@@ -48,14 +48,14 @@ import Overview from "@site/src/components/Overview"
 -   Roam 在 Apple Watch 上无法正常使用，怎么办？
     -   请前往 **设置 -> 系统 -> 高级系统设置 -> 移动应用控制**，确保设置为 **Permissive（允许）**
 -   为什么耳机模式（即私人聆听）无法在我的电视上使用？
-    -   目前部分电视无法使用耳机模式。如果你用 Roam 不可用，但官方 Roku App 正常，请将你的 Roku 型号及相关信息发送邮件至 [roam-support@msd3.io](mailto:roam-support@msd3.io)。你的反馈将帮助我排查和修复此问题。
+    -   目前部分电视无法使用耳机模式。如果你用 Roam 不可用，但官方 Roku App 正常，请将你的 Roku 型号及相关信息发送邮件至 [roam@scottdriggers.com](mailto:roam@scottdriggers.com)。你的反馈将帮助我排查和修复此问题。
 -   如果我遇到其他问题或有建议如何反馈？
     -   如为 BUG，请优先通过应用内提交反馈
         -   进入 Roam 应用，打开设置页面
-        -   点击“发送反馈”。会自动生成诊断报告，可以直接发给 roam support（roam-support@msd3.io）
+        -   点击“发送反馈”。会自动生成诊断报告，可以直接发给 roam support（[roam@scottdriggers.com](mailto:roam@scottdriggers.com)）
         -   若应用频繁崩溃，请确保你的“分析数据”在 设置 -> 隐私与安全 -> 分析与改进中已开启
             -   打开“共享 iPhone 和 Watch 分析”并勾选“与应用开发者共享”，这样应用崩溃时 Apple 会把报告发给我
-    -   如为新功能建议，可通过邮件（roam-support@msd3.io）、在 Roam 应用（设置 -> 与开发者聊天）直接联系，或加入 [Roam Discord](https://discord.gg/FqaTNRccbG) 社区。
+    -   如为新功能建议，可通过邮件（[roam@scottdriggers.com](mailto:roam@scottdriggers.com)）、在 Roam 应用（设置 -> 与开发者聊天）直接联系，或加入 [Roam Discord](https://discord.gg/FqaTNRccbG) 社区。
 -   为什么 iPad 上有时方向键无法使用？
     -   这是因 iPadOS 会优先接管方向键，用于页面导航功能，导致我们无法检测到按键
     -   解决方法：可在 设置 -> 辅助功能 -> 键盘 关闭“完整键盘访问”；或进入 设置 -> 辅助功能 -> 键盘 -> 完整键盘访问 -> 命令 -> 基本，将“上移”、“下移”、“左移”、“右移”禁用
@@ -77,7 +77,7 @@ import Overview from "@site/src/components/Overview"
 
 ## 其他资源
 
-如有疑问或遇到问题，请通过邮箱联系我：[roam-support@msd3.io](mailto:roam-support@msd3.io)。你也可以在 Roam 应用中（设置 -> 与开发者聊天）直接联系我，或加入 [Roam Discord](https://discord.gg/FqaTNRccbG) 社区交流。
+如有疑问或遇到问题，请通过邮箱联系我：[roam@scottdriggers.com](mailto:roam@scottdriggers.com)。你也可以在 Roam 应用中（设置 -> 与开发者聊天）直接联系我，或加入 [Roam Discord](https://discord.gg/FqaTNRccbG) 社区交流。
 
 -   [隐私政策](/privacy)
 -   [GitHub 主代码仓库](https://github.com/msdrigg/roam)
@@ -85,5 +85,5 @@ import Overview from "@site/src/components/Overview"
 -   [App Store 下载](https://apps.apple.com/app/id6469834197)
 -   [产品路线图](/upcoming-work)
 -   [更新日志](/changes)
--   [Roku 兼容设备列表](/tested-tvs)
+-   [已测试的设备](/tested-tvs)
 -   [请我喝杯咖啡](/coffee)

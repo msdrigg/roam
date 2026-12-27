@@ -1,4 +1,7 @@
 {
+    "roam.back": {
+        "message": "Quay lại"
+    },
     "theme.ErrorPageContent.title": {
         "message": "Trang này đã bị lỗi."
     },

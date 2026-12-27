@@ -48,14 +48,14 @@ import Overview from "@site/src/components/Overview"
 -   Roam no funciona correctamente en mi Apple Watch
     -   Ve a **Configuración -> Sistema -> Opciones de sistema avanzadas -> Control por apps móviles** y asegúrate que esté en **Permisivo**
 -   ¿Por qué no funciona el modo audífonos (escucha privada) en mi TV?
-    -   Actualmente el modo audífonos no funciona en algunos televisores. Si el modo audífonos no funciona con Roam pero sí con la app oficial de Roku, por favor comparte el modelo de tu Roku y cualquier información relevante en un correo a [roam-support@msd3.io](mailto:roam-support@msd3.io). Tu reporte ayudará a encontrar y corregir este error.
+    -   Actualmente el modo audífonos no funciona en algunos televisores. Si el modo audífonos no funciona con Roam pero sí con la app oficial de Roku, por favor comparte el modelo de tu Roku y cualquier información relevante en un correo a [roam@scottdriggers.com](mailto:roam@scottdriggers.com). Tu reporte ayudará a encontrar y corregir este error.
 -   ¿Qué hago si tengo otro problema o solo quiero dar comentarios?
     -   Si es un error, lo mejor es iniciar un reporte de retroalimentación desde la aplicación
         -   Entra a la app de Roam y abre la página de configuración
-        -   Haz clic en "Enviar retroalimentación". Esto generará un informe de diagnóstico que puedes compartir con el soporte de Roam (roam-support@msd3.io)
+        -   Haz clic en "Enviar retroalimentación". Esto generará un informe de diagnóstico que puedes compartir con el soporte de Roam ([roam@scottdriggers.com](mailto:roam@scottdriggers.com))
         -   Si tu app se cierra inesperadamente, asegúrate de que la analítica esté activada en Configuración -> Privacidad y seguridad -> Analítica y mejoras
             -   Activa "Compartir analítica de iPhone y Watch" y luego activa "Compartir con desarrolladores" para que Apple me informe si tu app falla
-    -   Si es una solicitud de nueva función, puedes enviar un email (roam-support@msd3.io), chatear directamente conmigo en la app Roam (Configuración -> Chatea con el desarrollador) o unirte al [Roam Discord](https://discord.gg/FqaTNRccbG).
+    -   Si es una solicitud de nueva función, puedes enviar un email ([roam@scottdriggers.com](mailto:roam@scottdriggers.com)), chatear directamente conmigo en la app Roam (Configuración -> Chatea con el desarrollador) o unirte al [Roam Discord](https://discord.gg/FqaTNRccbG).
 -   ¿Por qué a veces no funcionan las teclas de flecha en iPad?
     -   Esto sucede porque a veces iPadOS toma el control de las teclas de flecha y las usa para navegar botones en pantalla antes de que podamos detectarlas
     -   Puedes solucionar esto yendo a Configuración -> Accesibilidad -> Teclados y desactivando "Acceso total al teclado" o, alternativamente, yendo a Configuración -> Accesibilidad -> Teclados -> Acceso total al teclado -> Comandos -> Básico y desactivando los comandos "Mover arriba", "Mover abajo", "Mover a la izquierda" y "Mover a la derecha"
@@ -77,7 +77,7 @@ import Overview from "@site/src/components/Overview"
 
 ## Otros recursos
 
-Si tienes dudas o problemas, contáctame en: [roam-support@msd3.io](mailto:roam-support@msd3.io). También puedes chatear directamente conmigo en la app Roam (Configuración -> Chatea con el desarrollador) o unirte al [Roam Discord](https://discord.gg/FqaTNRccbG).
+Si tienes dudas o problemas, contáctame en: [roam@scottdriggers.com](mailto:roam@scottdriggers.com). También puedes chatear directamente conmigo en la app Roam (Configuración -> Chatea con el desarrollador) o unirte al [Roam Discord](https://discord.gg/FqaTNRccbG).
 
 -   [Política de privacidad](/privacy)
 -   [Repositorio principal en GitHub](https://github.com/msdrigg/roam)
@@ -85,5 +85,5 @@ Si tienes dudas o problemas, contáctame en: [roam-support@msd3.io](mailto:roam-
 -   [Descargar en la app store](https://apps.apple.com/app/id6469834197)
 -   [Hoja de ruta](/upcoming-work)
 -   [Registro de cambios](/changes)
--   [Dispositivos Roku probados](/tested-tvs)
+-   [Dispositivos probados](/tested-tvs)
 -   [Invítame un café](/coffee)

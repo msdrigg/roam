@@ -57,4 +57,4 @@ This policy is effective as of 2023-10-31
 
 ## Contact Us
 
-If you have any questions or suggestions about my Privacy Policy, do not hesitate to contact me at roam-support@msd3.io.
+If you have any questions or suggestions about my Privacy Policy, do not hesitate to contact me at [roam@scottdriggers.com](mailto:roam@scottdriggers.com).

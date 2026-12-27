@@ -48,14 +48,14 @@ import Overview from "@site/src/components/Overview"
 -   O Roam não está funcionando corretamente no meu Apple Watch
     -   Por favor, vá até **Configurações -> Sistema -> Configurações Avançadas do Sistema -> Controle por aplicativos móveis** e confira se está definido como **Permissivo**
 -   Por que o modo fones de ouvido (escuta privada) não funciona na minha TV?
-    -   Em alguns modelos a escuta privada pode não funcionar. Se o modo não funcionar no Roam mas funcionar no app oficial do Roku, compartilhe o modelo do seu Roku e outras informações relevantes por e-mail para [roam-support@msd3.io](mailto:roam-support@msd3.io). Sua participação ajudará a identificar o problema.
+    -   Em alguns modelos a escuta privada pode não funcionar. Se o modo não funcionar no Roam mas funcionar no app oficial do Roku, compartilhe o modelo do seu Roku e outras informações relevantes por e-mail para [roam@scottdriggers.com](mailto:roam@scottdriggers.com). Sua participação ajudará a identificar o problema.
 -   E se eu tiver outro problema ou quiser enviar um feedback?
     -   Se for um bug, o melhor é enviar um relatório de feedback pelo aplicativo:
         -   Abra o app Roam e vá para a página de configurações
-        -   Clique em "Enviar feedback". Isso gera um relatório de diagnóstico que pode ser compartilhado com o suporte (roam-support@msd3.io)
+        -   Clique em "Enviar feedback". Isso gera um relatório de diagnóstico que pode ser compartilhado com o suporte ([roam@scottdriggers.com](mailto:roam@scottdriggers.com))
         -   Se o app estiver travando, assegure-se de que a análise está ativada em Configurações -> Privacidade e Segurança -> Análise e Melhorias
             -   Ative "Compartilhar análise do iPhone & Watch" e depois "Compartilhar com desenvolvedores" para que a Apple me avise caso o app trave
-    -   Se for uma sugestão, pode enviar um e-mail (roam-support@msd3.io), conversar diretamente comigo no app Roam (Configurações -> Converse com o Desenvolvedor) ou entrar no [Roam Discord](https://discord.gg/FqaTNRccbG).
+    -   Se for uma sugestão, pode enviar um e-mail ([roam@scottdriggers.com](mailto:roam@scottdriggers.com)), conversar diretamente comigo no app Roam (Configurações -> Converse com o Desenvolvedor) ou entrar no [Roam Discord](https://discord.gg/FqaTNRccbG).
 -   Por que às vezes as setas do teclado não funcionam no iPad?
     -   Isso acontece porque, em alguns casos, o iPadOS assume o controle das teclas de seta para navegação pela tela antes do Roam detectar.
     -   Você pode contornar isso em Configurações -> Acessibilidade -> Teclados e desativar "Acesso total ao teclado" ou indo em Configurações -> Acessibilidade -> Teclados -> Acesso total ao teclado -> Comandos -> Básico e desativar os comandos "Mover para cima", "Mover para baixo", "Mover para a esquerda" e "Mover para a direita".
@@ -77,7 +77,7 @@ import Overview from "@site/src/components/Overview"
 
 ## Outros Recursos
 
-Se tiver dúvidas ou problemas, entre em contato pelo e-mail: [roam-support@msd3.io](mailto:roam-support@msd3.io). Você também pode conversar comigo diretamente no app Roam (Configurações -> Converse com o Desenvolvedor) ou participar do [Roam Discord](https://discord.gg/FqaTNRccbG).
+Se tiver dúvidas ou problemas, entre em contato pelo e-mail: [roam@scottdriggers.com](mailto:roam@scottdriggers.com). Você também pode conversar comigo diretamente no app Roam (Configurações -> Converse com o Desenvolvedor) ou participar do [Roam Discord](https://discord.gg/FqaTNRccbG).
 
 -   [Política de Privacidade](/privacy)
 -   [Repositório Principal no GitHub](https://github.com/msdrigg/roam)
@@ -85,5 +85,5 @@ Se tiver dúvidas ou problemas, entre em contato pelo e-mail: [roam-support@msd3
 -   [Baixe na App Store](https://apps.apple.com/app/id6469834197)
 -   [Roteiro de Desenvolvimento](/upcoming-work)
 -   [Changelog](/changes)
--   [Dispositivos Roku Testados](/tested-tvs)
+-   [Dispositivos testados](/tested-tvs)
 -   [Apoie com um café](/coffee)

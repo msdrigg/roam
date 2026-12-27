@@ -48,14 +48,14 @@ import Overview from "@site/src/components/Overview"
 -   Roam funktioniert auf meiner Apple Watch nicht richtig
     -   Bitte gehe zu **Einstellungen -> System -> Erweiterte Systemeinstellungen -> Steuerung durch mobile Apps** und stelle sicher, dass hier **Zulässig** ausgewählt ist
 -   Warum funktioniert der Kopfhörermodus („Privathören“) nicht auf meinem Fernseher?
-    -   Der Kopfhörermodus funktioniert derzeit auf einigen Fernsehern nicht. Wenn der Modus mit Roam nicht funktioniert, aber mit der offiziellen Roku-App, sende bitte den Modellnamen deines Roku und weitere relevante Infos per E-Mail an [roam-support@msd3.io](mailto:roam-support@msd3.io). Dein Bericht hilft mir, den Fehler gezielt zu finden.
+    -   Der Kopfhörermodus funktioniert derzeit auf einigen Fernsehern nicht. Wenn der Modus mit Roam nicht funktioniert, aber mit der offiziellen Roku-App, sende bitte den Modellnamen deines Roku und weitere relevante Infos per E-Mail an [roam@scottdriggers.com](mailto:roam@scottdriggers.com). Dein Bericht hilft mir, den Fehler gezielt zu finden.
 -   Was, wenn ich ein anderes Problem habe oder Feedback geben möchte?
     -   Handelt es sich um einen Fehler, am besten direkt aus der App eine Rückmeldung starten:
         -   Öffne Einstellungen in Roam und gehe auf die Einstellungsseite
-        -   Klicke auf „Feedback senden“. Das erzeugt einen Diagnosebericht, der an roam support (roam-support@msd3.io) weitergegeben werden kann
+        -   Klicke auf „Feedback senden“. Das erzeugt einen Diagnosebericht, der an roam support ([roam@scottdriggers.com](mailto:roam@scottdriggers.com)) weitergegeben werden kann
         -   Stürzt deine App ab, stelle sicher, dass die Analytik in den Einstellungen -> Datenschutz & Sicherheit -> Analysen & Verbesserungen aktiviert ist
             -   Aktiviere „iPhone & Watch-Analysen teilen“ und anschließend „Mit App-Entwicklern teilen“, sodass Apple mir beim Absturz deiner App Bericht erstattet
-    -   Bei neuen Feature-Wünschen kannst du eine E-Mail schreiben (roam-support@msd3.io), direkt in der Roam-App mit mir chatten (Einstellungen -> Mit Entwickler chatten) oder dem [Roam Discord](https://discord.gg/FqaTNRccbG) beitreten.
+    -   Bei neuen Feature-Wünschen kannst du eine E-Mail schreiben ([roam@scottdriggers.com](mailto:roam@scottdriggers.com)), direkt in der Roam-App mit mir chatten (Einstellungen -> Mit Entwickler chatten) oder dem [Roam Discord](https://discord.gg/FqaTNRccbG) beitreten.
 -   Warum funktionieren die Pfeiltasten manchmal nicht am iPad?
     -   Das kommt vor, weil iPadOS manchmal die Kontrolle über die Pfeiltasten übernimmt und sie vor Roam abfängt, um zwischen Bildschirm-Buttons zu navigieren.
     -   Du kannst dies umgehen, indem du in die Einstellungen -> Bedienungshilfen -> Tastaturen gehst und „Volle Tastaturzugänglichkeit“ deaktivierst oder alternativ unter Einstellungen -> Bedienungshilfen -> Tastaturen -> Volle Tastaturzugänglichkeit -> Befehle -> Basis die Kommandos „Nach oben bewegen“, „Nach unten bewegen“, „Nach links bewegen“ und „Nach rechts bewegen“ ausschaltest.
@@ -77,7 +77,7 @@ import Overview from "@site/src/components/Overview"
 
 ## Weitere Ressourcen
 
-Falls du Fragen oder Probleme hast, schreibe mir an: [roam-support@msd3.io](mailto:roam-support@msd3.io). Du kannst auch direkt in der Roam App mit mir chatten (Einstellungen -> Mit Entwickler chatten) oder dem [Roam Discord](https://discord.gg/FqaTNRccbG) beitreten.
+Falls du Fragen oder Probleme hast, schreibe mir an: [roam@scottdriggers.com](mailto:roam@scottdriggers.com). Du kannst auch direkt in der Roam App mit mir chatten (Einstellungen -> Mit Entwickler chatten) oder dem [Roam Discord](https://discord.gg/FqaTNRccbG) beitreten.
 
 -   [Datenschutzerklärung](/privacy)
 -   [Core Repository auf GitHub](https://github.com/msdrigg/roam)
@@ -85,5 +85,5 @@ Falls du Fragen oder Probleme hast, schreibe mir an: [roam-support@msd3.io](mail
 -   [Im App Store herunterladen](https://apps.apple.com/app/id6469834197)
 -   [Roadmap](/upcoming-work)
 -   [Changelog](/changes)
--   [Getestete Roku-Geräte](/tested-tvs)
+-   [Getestete Geräte](/tested-tvs)
 -   [Spendier mir einen Kaffee](/coffee)

@@ -1,4 +1,7 @@
 {
+    "roam.back": {
+        "message": "Indietro"
+    },
     "theme.ErrorPageContent.title": {
         "message": "Questa pagina è andata in crash."
     },
