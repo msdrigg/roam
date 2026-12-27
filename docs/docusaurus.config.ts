@@ -3,12 +3,13 @@ import type { Config } from "@docusaurus/types";
 import type * as Preset from "@docusaurus/preset-classic";
 
 const config: Config = {
-    title: "Roam for Roku",
-    tagline: "A you-first remote for Roku",
+    title: "Roam for Roku and Apple TV",
+    tagline: "A free remote for Roku and Apple TV",
     favicon: "img/favicon.ico",
 
-    url: "https://roam.msd3.io",
-    baseUrl: "/",
+    url: "https://scottdriggers.com",
+    baseUrl: "/roam/",
+    trailingSlash: true,
 
     onBrokenLinks: "throw",
     markdown: { hooks: { onBrokenMarkdownLinks: "warn" } },
@@ -48,15 +49,15 @@ const config: Config = {
     ],
 
     themeConfig: {
-        // Replace with your project's social card
-        image: "img/docusaurus-social-card.jpg",
+        image: "img/screenshots.png",
+        colorMode: { defaultMode: "dark", respectPrefersColorScheme: false },
         navbar: {
             title: "Roam",
             logo: {
                 alt: "Roam App Icon",
                 src: "img/roam-icon.png",
                 style: {
-                    "border-radius": "20%",
+                    borderRadius: "20%",
                 },
             },
             items: [
@@ -72,10 +73,10 @@ const config: Config = {
             ],
         },
         footer: {
-            style: "dark",
             links: [
+                { label: "Scott Driggers", href: "https://scottdriggers.com/" },
                 {
-                    label: "Github",
+                    label: "GitHub",
                     href: "https://github.com/msdrigg/roam",
                 },
                 {

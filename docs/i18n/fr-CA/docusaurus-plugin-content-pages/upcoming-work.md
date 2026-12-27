@@ -97,7 +97,7 @@ hide_table_of_contents: true
     -   “Nous n'avons pas pu réveiller votre Roku” (Découvrez pourquoi), (X)
     -   En savoir plus montre une popup avec quelques raisons pour lesquelles ceci pourrait se produire
         -   Assurez-vous que votre appareil est allumé et connecté au même réseau wifi que votre application. Si cela ne fonctionne toujours pas, essayez d'ajouter l'appareil manuellement.
-        -   Lien https://roam.msd3.io/manually-add-tv.md et https://support.roku.com/article/115001480188 pour plus de dépannage ou de chat
+        -   Lien https://scottdriggers.com/roam/fr-CA/manually-add-tv/ et https://support.roku.com/article/115001480188 pour plus de dépannage ou de chat
 -   Ajouter un badge pour supportsWakeOnWLAN et supportsAudioControls
 
 ## À mettre à jour lorsque l'on abandonne le support pour iOS 17/macOS 14 (février 2026)

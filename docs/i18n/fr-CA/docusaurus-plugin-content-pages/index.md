@@ -1,31 +1,25 @@
 ---
+title: Roam
+description: "Une télécommande gratuite pour Roku et Apple TV. Contrôlez votre téléviseur à partir de vos appareils Apple, sans publicité ni abonnement."
 hide_table_of_contents: true
 ---
+
+import Overview from "@site/src/components/Overview"
 
 <head>
     <meta name="apple-itunes-app" content="app-id=6469834197"/>
 </head>
 
-## À propos de Roam
+<Overview
+    intro="Une télécommande gratuite pour Roku et Apple TV. Contrôlez votre téléviseur à partir de vos appareils Apple, sans publicité ni abonnement."
+    support="Aide et soutien"
+    manual="Ajouter un téléviseur manuellement"
+    issues="Problèmes fréquents"
+    features="Fonctionnalités"
+    contact="Contacter le soutien"
+/>
 
-:::tip[Offrez-moi un café]
-
-Roam est gratuit, sans publicités ni forfait payant. Si l’application vous est utile, vous pouvez [laisser un pourboire](/coffee).
-
-:::
-
-Roam offre tout ce dont vous avez besoin, sans le superflu
-
--   Fonctionne sur Mac, iPhone, iPad, Apple Watch, Vision Pro ou Apple TV!
--   Intégration intelligente à la plateforme, avec raccourcis clavier sur Mac et contrôle du volume de la télévision via les boutons volume matériels sur iOS
--   Contrôlez votre télévision avec des raccourcis et widgets, sans même ouvrir l'application!
--   Mode écoute privée (aussi appelé "écoute au casque") pris en charge sur Mac, iPad, iPhone, VisionOS et Apple TV (écoutez le son de votre télévision sur votre appareil)
--   Découverte automatique des appareils sur votre réseau local dès que vous ouvrez l’application
--   Design intuitif avec le système natif SwiftUI d’Apple
--   Rapide et léger, moins de 8 Mo sur tous les appareils et ouverture en moins d’une demi-seconde!
--   Code source ouvert (https://github.com/msdrigg/roam)
-
-## Fonctionnalités
+## Fonctionnalités {#features}
 
 -   Télécommande
     -   Roam propose toutes les commandes classiques d'une télécommande Roku, incluant les boutons directionnels, sélectionner, retour, maison, lecture/pause et les contrôles de la télé s’ils sont pris en charge par le Roku.
@@ -47,7 +41,7 @@ Roam offre tout ce dont vous avez besoin, sans le superflu
     -   L’écoute privée transmet le son du téléviseur vers votre appareil sur les Roku compatibles.
     -   L’écoute privée est disponible dans Roam sur Mac, iPad, iPhone, VisionOS et Apple TV, mais ne fonctionne pas sur tous les modèles de Roku TV.
 
-## Problèmes fréquents
+## Problèmes fréquents {#common-issues}
 
 -   Que faire si Roam ne détecte pas automatiquement ma TV
     -   [Consultez ici](/manually-add-tv)
@@ -88,7 +82,7 @@ Pour toute question ou problème, contactez-moi à [roam-support@msd3.io](mailto
 -   [Politique de confidentialité](/privacy)
 -   [Dépôt principal sur GitHub](https://github.com/msdrigg/roam)
 -   [Discord Roam](https://discord.gg/FqaTNRccbG)
--   [Télécharger sur l’App Store](https://apps.apple.com/us/app/roam/6469834197)
+-   [Télécharger sur l’App Store](https://apps.apple.com/app/id6469834197)
 -   [Feuille de route](/upcoming-work)
 -   [Notes de version](/changes)
 -   [Appareils Roku testés](/tested-tvs)

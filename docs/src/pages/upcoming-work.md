@@ -29,7 +29,7 @@ hide_table_of_contents: true
         -   Dismiss it from there
     -   WatchOS popup explaining when limited mode is on for devices (query /device/apps and check if it returns 4xx error)
         -   Whole entry flow where you click "Try again" after entering or "Cancel"
-    -   Embed links to roam.msd3.io for concerns (instead of just listing them)
+    -   Embed links to scottdriggers.com/roam for concerns (instead of just listing them)
         -   Change info bubbles to disclosure buttons (drop down below) and from that disclosure, say "Click here to read more" to open roam
     -   On macOS (and maybe others), +add a device manually doesn't take you into that device view
     -   Remove info from device detail view
@@ -45,4 +45,4 @@ hide_table_of_contents: true
     -   “We weren’t able to wake your Roku” (Find out why), (X)
     -   Find out more shows a popup with some reasons why this may be happening
         -   Make sure your device is powered on and connected to the same wifi network as your app. If this still doesn't work, try adding the device manually.
-        -   Link https://roam.msd3.io/manually-add-tv.md and https://support.roku.com/article/115001480188 for more troubleshooting or chat
+        -   Link https://scottdriggers.com/roam/manually-add-tv/ and https://support.roku.com/article/115001480188 for more troubleshooting or chat

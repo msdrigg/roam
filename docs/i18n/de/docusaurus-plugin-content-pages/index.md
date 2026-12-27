@@ -1,31 +1,25 @@
 ---
+title: Roam
+description: "Eine kostenlose Fernbedienung für Roku und Apple TV. Steuere deinen Fernseher mit deinen Apple-Geräten, ohne Werbung oder Abo."
 hide_table_of_contents: true
 ---
+
+import Overview from "@site/src/components/Overview"
 
 <head>
     <meta name="apple-itunes-app" content="app-id=6469834197"/>
 </head>
 
-## Über Roam
+<Overview
+    intro="Eine kostenlose Fernbedienung für Roku und Apple TV. Steuere deinen Fernseher mit deinen Apple-Geräten, ohne Werbung oder Abo."
+    support="Hilfe und Support"
+    manual="Fernseher manuell hinzufügen"
+    issues="Häufige Probleme"
+    features="Features"
+    contact="Support kontaktieren"
+/>
 
-:::tip[Spendier mir einen Kaffee]
-
-Roam ist kostenlos, ohne Werbung und ohne kostenpflichtige Stufen. Wenn es dir hilft, kannst du [ein Trinkgeld hinterlassen](/coffee).
-
-:::
-
-Roam bietet alles, was du willst – und nichts, was du nicht brauchst
-
--   Läuft auf Mac, iPhone, iPad, Apple Watch, Vision Pro oder Apple TV!
--   Intelligente Plattformintegration mit Tastenkombinationen am Mac, Nutzung der Lautstärketasten zur Steuerung der TV-Lautstärke auf iOS
--   Steuerung deines Fernsehers mit Kurzbefehlen und Widgets, ohne die App öffnen zu müssen!
--   Kopfhörermodus (auch als "Privathören" bekannt) wird unterstützt auf Mac, iPad, iPhone, VisionOS und Apple TV (Spiele den Fernsehton über dein Gerät ab)
--   Erkennt Geräte in deinem lokalen Netzwerk sofort beim Öffnen der App
--   Intuitives Design mit Apples nativer SwiftUI-Designsystematik
--   Schnell und leichtgewichtig, unter 8 MB auf allen Geräten und startet in weniger als einer halben Sekunde!
--   Open Source (https://github.com/msdrigg/roam)
-
-## Features
+## Features {#features}
 
 -   Fernbedienung
     -   Roam enthält alle gängigen Roku-Fernbedienungsfunktionen, einschließlich Richtungstasten, Auswahl, Zurück, Home, Play/Pause und zusätzliche Fernsehfunktionen, wenn dein Roku diese unterstützt.
@@ -47,7 +41,7 @@ Roam bietet alles, was du willst – und nichts, was du nicht brauchst
     -   Privathören gibt den Ton deines Fernsehers auf deinem Gerät wieder (auf unterstützten Roku-Geräten).
     -   Privathören ist mit Roam auf Mac, iPad, iPhone, VisionOS und Apple TV verfügbar, funktioniert jedoch nicht auf jedem Roku-Fernseher.
 
-## Häufige Probleme
+## Häufige Probleme {#common-issues}
 
 -   Was kann ich tun, wenn Roam meinen Fernseher nicht automatisch findet?
     -   [Siehe hier](/manually-add-tv)
@@ -88,7 +82,7 @@ Falls du Fragen oder Probleme hast, schreibe mir an: [roam-support@msd3.io](mail
 -   [Datenschutzerklärung](/privacy)
 -   [Core Repository auf GitHub](https://github.com/msdrigg/roam)
 -   [Roam Discord](https://discord.gg/FqaTNRccbG)
--   [Im App Store herunterladen](https://apps.apple.com/us/app/roam/6469834197)
+-   [Im App Store herunterladen](https://apps.apple.com/app/id6469834197)
 -   [Roadmap](/upcoming-work)
 -   [Changelog](/changes)
 -   [Getestete Roku-Geräte](/tested-tvs)

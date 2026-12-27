@@ -1,32 +1,25 @@
 ---
+title: Roam
+description: "A free remote for Roku and Apple TV. Control your TV from your Apple devices, with no ads or subscriptions."
 hide_table_of_contents: true
 ---
+
+import Overview from "@site/src/components/Overview"
 
 <head>
     <meta name="apple-itunes-app" content="app-id=6469834197"/>
 </head>
 
-## About Roam
+<Overview
+    intro="A free remote for Roku and Apple TV. Control your TV from your Apple devices, with no ads or subscriptions."
+    support="Help and support"
+    manual="Add a TV manually"
+    issues="Common issues"
+    features="Explore features"
+    contact="Contact support"
+/>
 
-:::tip[Buy me a coffee]
-
-Roam is free with no ads and no paid tier. If it's useful to you, you can [leave a tip](/coffee).
-
-:::
-
-Roam offers everything you want and nothing you don't
-
--   Runs on Mac, iPhone, iPad, Apple Watch, Vision Pro or Apple TV!
--   Smart platform integration with keyboard shortcuts on Mac, using hardware volume buttons to control TV Volume on iOS
--   Use shortcuts and widgets to control your TV without ever opening the app!
--   Headphones mode (a.k.a. private listening) support on Mac, iPad, iPhone, Apple Watch, VisionOS, and Apple TV (play the audio from your TV through your device)
--   Voice commands: say what you want to watch and Roam searches for it or opens the app on your TV
--   Discover devices on your local network as soon as you open the app
--   Intuitive design with apple's native SwiftUI design system
--   Fast and lightweight, less than 8 MB on all devices and opens in less than half a second!
--   Open source (https://github.com/msdrigg/roam)
-
-## Features
+## Features {#features}
 
 -   Remote controls
     -   Roam includes the normal Roku remote controls, including directional buttons, select, back, home, play/pause, and related TV controls when the Roku supports them.
@@ -75,7 +68,7 @@ Roam offers everything you want and nothing you don't
     -   Roam on iPhone, iPad and Mac can also control an Apple TV. Apple TVs on your Wi-Fi show in the device list as **Not paired**. Tap **Pair** and enter the code shown on the Apple TV.
     -   The Apple Watch app and widgets control Roku devices only.
 
-## Common Issues
+## Common issues {#common-issues}
 
 -   What can I do if Roam doesn't auto-discover my TV
     -   [See here](/manually-add-tv)
@@ -87,12 +80,12 @@ Roam offers everything you want and nothing you don't
     -   If it's a bug, it will be best to go initiate a feedback report from the application
         -   Go into the Roam app and open the settings page
         -   Click "Send feedback". This will generate a diagnostic report that can be shared with roam support (roam-support@msd3.io)
-        -   If your app is crashing, also make sure your analytics are turned on in Settings -> Privacy & Security -> Analytics & Improvments
+        -   If your app is crashing, also make sure your analytics are turned on in Settings -> Privacy & Security -> Analytics & Improvements
             -   Turn on "Share iPhone & Watch Analytics" and then turn on "Share With App Developers" so apple will report to me when your app crashes
-    -   If it's a request for a new feature, you can send an email (roam-support@msd3.io), chat with me directly in the Roam app (Settings -> Chat with the Developer) or or join the [Roam Discord](https://discord.gg/FqaTNRccbG).
+    -   If it's a request for a new feature, you can send an email (roam-support@msd3.io), chat with me directly in the Roam app (Settings -> Chat with the Developer) or join the [Roam Discord](https://discord.gg/FqaTNRccbG).
 -   Why don't the arrow keys sometimes work on iPad?
     -   This is caused because iPadOS sometimes takes control of the arrow keys and uses them for navigating the screen buttons before we can detect them
-    -   You can work arround this by going into Settings -> Accessiblity -> Keyboards and disabling "Full Keyboard Access" or alternatively going to Settings -> Accessiblity -> Keyboards -> Full Keyboard Access -> Commands -> Basic and disabling the "Move Up", "Move Down", "Move Left" and "Move Right" commands
+    -   You can work around this by going into Settings -> Accessibility -> Keyboards and disabling "Full Keyboard Access" or alternatively going to Settings -> Accessibility -> Keyboards -> Full Keyboard Access -> Commands -> Basic and disabling the "Move Up", "Move Down", "Move Left" and "Move Right" commands
     -   You can also remap the directional shortcuts in Roam under **Settings -> Keyboard shortcuts**. Keeping a Command (⌘) modifier on a shortcut stops Full Keyboard Access from intercepting plain keys like the arrow keys.
 -   Why doesn't typing on my keyboard show up on the TV
     -   On some Roku Apps the app ignores hardware keyboard entry. You can test if this is a Roam bug or a bug in the app by trying to use the keyboard entry feature in the official Roku App and checking if this works
@@ -112,14 +105,14 @@ Roam offers everything you want and nothing you don't
         -   Select **Fast TV Start**
         -   Highlight **Enable Fast TV Start** and press **OK** on the remote to check the box
 
-## Other Resources
+## Other resources
 
 If you have any questions or issues, please contact me at: [roam-support@msd3.io](mailto:roam-support@msd3.io). You can also chat with me directly in the Roam app (Settings -> Chat with the Developer) or join the [Roam Discord](https://discord.gg/FqaTNRccbG).
 
 -   [Privacy Policy](/privacy)
 -   [Core Repository on GitHub](https://github.com/msdrigg/roam)
 -   [Roam Discord](https://discord.gg/FqaTNRccbG)
--   [Download on the app store](https://apps.apple.com/us/app/roam/6469834197)
+-   [Download on the app store](https://apps.apple.com/app/id6469834197)
 -   [Roadmap](/upcoming-work)
 -   [Changelog](/changes)
 -   [Roku Devices Tested](/tested-tvs)

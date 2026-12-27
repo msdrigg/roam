@@ -98,7 +98,7 @@ hide_table_of_contents: true
     -   “Chúng tôi không thể đánh thức Roku của bạn” (Tìm hiểu lý do), (X)
     -   Tìm hiểu thêm hiển thị một popup với một số lý do có thể xảy ra
         -   Đảm bảo thiết bị của bạn đã bật và kết nối cùng mạng wifi với ứng dụng. Nếu vẫn không hoạt động, hãy thử thêm thiết bị một cách thủ công.
-        -   Link https://roam.msd3.io/manually-add-tv.md và https://support.roku.com/article/115001480188 cho thêm khắc phục sự cố hoặc trò chuyện
+        -   Link https://scottdriggers.com/roam/vi/manually-add-tv/ và https://support.roku.com/article/115001480188 cho thêm khắc phục sự cố hoặc trò chuyện
 -   Thêm huy hiệu cho supportsWakeOnWLAN và supportsAudioControls
 
 ## Để cập nhật khi ngừng hỗ trợ iOS 17/macOS 14 (Feb 2026)

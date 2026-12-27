@@ -1,31 +1,25 @@
 ---
+title: Roam
+description: "Điều khiển miễn phí cho Roku và Apple TV. Điều khiển TV từ các thiết bị Apple mà không có quảng cáo hay phí thuê bao."
 hide_table_of_contents: true
 ---
+
+import Overview from "@site/src/components/Overview"
 
 <head>
     <meta name="apple-itunes-app" content="app-id=6469834197"/>
 </head>
 
-## Về Roam
+<Overview
+    intro="Điều khiển miễn phí cho Roku và Apple TV. Điều khiển TV từ các thiết bị Apple mà không có quảng cáo hay phí thuê bao."
+    support="Trợ giúp và hỗ trợ"
+    manual="Thêm TV theo cách thủ công"
+    issues="Các Vấn Đề Thường Gặp"
+    features="Tính Năng"
+    contact="Liên hệ hỗ trợ"
+/>
 
-:::tip[Buy me a coffee]
-
-Roam là ứng dụng miễn phí, không quảng cáo và không có gói trả phí. Nếu bạn thấy ứng dụng hữu ích, bạn có thể [ủng hộ một ly cà phê](/coffee).
-
-:::
-
-Roam cung cấp mọi điều bạn cần và không có gì thừa
-
--   Hoạt động trên Mac, iPhone, iPad, Apple Watch, Vision Pro hoặc Apple TV!
--   Tích hợp nền tảng thông minh với phím tắt trên Mac, dùng nút âm lượng vật lý để điều khiển âm lượng TV trên iOS
--   Sử dụng phím tắt và widget để điều khiển TV mà không cần mở ứng dụng!
--   Hỗ trợ chế độ tai nghe (nghe riêng tư) trên Mac, iPad, iPhone, VisionOS và Apple TV (phát âm thanh từ TV của bạn qua thiết bị)
--   Tự động phát hiện thiết bị trên mạng nội bộ ngay khi bạn mở ứng dụng
--   Thiết kế trực quan với hệ thống thiết kế SwiftUI nguyên bản của Apple
--   Nhanh và nhẹ, dưới 8 MB trên tất cả thiết bị và khởi động chưa đến nửa giây!
--   Mã nguồn mở (https://github.com/msdrigg/roam)
-
-## Tính Năng
+## Tính Năng {#features}
 
 -   Điều khiển từ xa
     -   Roam bao gồm các nút điều khiển Roku cơ bản như các nút điều hướng, chọn, trở về, trang chủ, phát/tạm dừng, và các nút liên quan đến TV nếu Roku hỗ trợ.
@@ -47,7 +41,7 @@ Roam cung cấp mọi điều bạn cần và không có gì thừa
     -   Nghe riêng tư cho phép phát âm thanh TV qua thiết bị của bạn trên các thiết bị Roku được hỗ trợ.
     -   Nghe riêng tư được hỗ trợ trên Roam cho Mac, iPad, iPhone, VisionOS và Apple TV, nhưng không phải mọi TV Roku đều hỗ trợ.
 
-## Các Vấn Đề Thường Gặp
+## Các Vấn Đề Thường Gặp {#common-issues}
 
 -   Tôi phải làm gì nếu Roam không tự phát hiện được TV của tôi?
     -   [Xem hướng dẫn tại đây](/manually-add-tv)
@@ -88,7 +82,7 @@ Nếu bạn có bất kỳ thắc mắc hay vấn đề nào, vui lòng liên h�
 -   [Chính sách quyền riêng tư](/privacy)
 -   [Kho mã nguồn trên GitHub](https://github.com/msdrigg/roam)
 -   [Roam Discord](https://discord.gg/FqaTNRccbG)
--   [Tải trên App Store](https://apps.apple.com/us/app/roam/6469834197)
+-   [Tải trên App Store](https://apps.apple.com/app/id6469834197)
 -   [Lộ trình phát triển](/upcoming-work)
 -   [Nhật ký cập nhật](/changes)
 -   [Danh sách thiết bị Roku đã kiểm tra](/tested-tvs)

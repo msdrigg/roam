@@ -1,31 +1,25 @@
 ---
+title: Roam
+description: "适用于 Roku 和 Apple TV 的免费遥控器。用你的 Apple 设备控制电视，无广告，无需订阅。"
 hide_table_of_contents: true
 ---
+
+import Overview from "@site/src/components/Overview"
 
 <head>
     <meta name="apple-itunes-app" content="app-id=6469834197"/>
 </head>
 
-## 关于 Roam
+<Overview
+    intro="适用于 Roku 和 Apple TV 的免费遥控器。用你的 Apple 设备控制电视，无广告，无需订阅。"
+    support="帮助与支持"
+    manual="手动添加电视"
+    issues="常见问题"
+    features="功能介绍"
+    contact="联系支持"
+/>
 
-:::tip[请我喝杯咖啡]
-
-Roam 完全免费，无广告，无付费等级。如果对你有用，可以[随意打赏](/coffee)。
-
-:::
-
-Roam 提供你需要的一切，拒绝冗余功能
-
--   支持 Mac、iPhone、iPad、Apple Watch、Vision Pro 以及 Apple TV！
--   与平台深度集成：在 Mac 上支持键盘快捷键，在 iOS 上通过硬件音量键控制电视音量
--   使用快捷指令和小组件，无需打开 App 就能遥控电视！
--   支持耳机模式（即“私人聆听”），在 Mac、iPad、iPhone、VisionOS 和 Apple TV 上都能把电视音频通过你的设备播放
--   打开 App 即可自动发现本地网络中的设备
--   采用苹果原生 SwiftUI 设计系统，界面直观
--   体积小巧，所有设备安装包均小于 8 MB，启动速度不到半秒！
--   开源项目（https://github.com/msdrigg/roam）
-
-## 功能介绍
+## 功能介绍 {#features}
 
 -   遥控器
     -   Roam 提供标准的 Roku 遥控按钮，包括方向键、选择、返回、主页、播放/暂停，以及支持的电视控制项。
@@ -47,7 +41,7 @@ Roam 提供你需要的一切，拒绝冗余功能
     -   在支持的 Roku 设备上，可将电视音频通过你的设备进行播放，实现私人聆听。
     -   Mac、iPad、iPhone、VisionOS 及 Apple TV 上均支持该功能，但不是所有 Roku 电视都支持。
 
-## 常见问题
+## 常见问题 {#common-issues}
 
 -   如果 Roam 没能自动发现我的电视怎么办？
     -   [详见此处](/manually-add-tv)
@@ -88,7 +82,7 @@ Roam 提供你需要的一切，拒绝冗余功能
 -   [隐私政策](/privacy)
 -   [GitHub 主代码仓库](https://github.com/msdrigg/roam)
 -   [Roam Discord 交流群](https://discord.gg/FqaTNRccbG)
--   [App Store 下载](https://apps.apple.com/us/app/roam/6469834197)
+-   [App Store 下载](https://apps.apple.com/app/id6469834197)
 -   [产品路线图](/upcoming-work)
 -   [更新日志](/changes)
 -   [Roku 兼容设备列表](/tested-tvs)

@@ -1,0 +1,13 @@
+{
+    "name": "roam-site",
+    "main": "worker.mjs",
+    "account_id": "074203f30baff7f2cf732f13e8e5da58",
+    "compatibility_date": "2026-12-01",
+    "workers_dev": false,
+    "preview_urls": false,
+    "routes": [
+        { "pattern": "scottdriggers.com/roam*", "zone_name": "scottdriggers.com" },
+        { "pattern": "scottdriggers.com/.well-known/apple-app-site-association", "zone_name": "scottdriggers.com" },
+        { "pattern": "roam.msd3.io/*", "zone_name": "msd3.io" }
+    ]
+}

@@ -97,7 +97,7 @@ hide_table_of_contents: true
     -   “Hindi kami nakapagpatulog sa iyong Roku” (Alamin kung bakit), (X)
     -   Alamin kung bakit ipapakita ang isang popup na may ilang mga dahilan kung bakit nangyayari ito
         -   Siguraduhing ang iyong device ay naka-on at nakakonekta sa parehong wifi network ng iyong app. Kung hindi pa rin ito gumagana, subukang idagdag ang device nang manu-mano.
-        -   Link https://roam.msd3.io/manually-add-tv.md at https://support.roku.com/article/115001480188 para sa higit pang troubleshooting o chat
+        -   Link https://scottdriggers.com/roam/fil/manually-add-tv/ at https://support.roku.com/article/115001480188 para sa higit pang troubleshooting o chat
 -   Magdagdag ng badge para sa supportsWakeOnWLAN at supportsAudioControls
 
 ## Upang ma-update kapag nokoksan ng suporta para sa iOS 17/macOS 14 (Pebrero 2026)

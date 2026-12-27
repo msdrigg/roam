@@ -97,7 +97,7 @@ hide_table_of_contents: true
     -   “我们无法唤醒您的Roku”（了解原因），（X）
     -   了解更多显示一个弹出窗口，列出了这种情况可能发生的原因
         -   确保您的设备已经开启并连接到应用与您相同的 wifi 网络。如果仍然不能工作，尝试手动添加设备。
-        -   链接 https://roam.msd3.io/manually-add-tv.md 和 https://support.roku.com/article/115001480188 更多故障排除或聊天
+        -   链接 https://scottdriggers.com/roam/zh-Hans/manually-add-tv/ 和 https://support.roku.com/article/115001480188 更多故障排除或聊天
 -   为supportsWakeOnWLAN和supportsAudioControls添加徽章
 
 ## 在放弃支持 iOS 17/macOS 14 的支持时更新（2026年2月）
