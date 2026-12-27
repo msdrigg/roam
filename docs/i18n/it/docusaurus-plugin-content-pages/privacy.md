@@ -14,7 +14,13 @@ I termini utilizzati in questa Informativa sulla Privacy hanno lo stesso signifi
 
 ## Raccolta e Uso delle Informazioni
 
-Per offrirti una migliore esperienza durante l’uso del nostro Servizio, potrei richiederti di fornirci alcune informazioni personali identificabili. Le informazioni che ti verranno richieste resteranno memorizzate sul tuo dispositivo e non saranno in alcun modo raccolte da me.
+La maggior parte delle informazioni utilizzate dall'app rimane sul Suo dispositivo. Le metriche di utilizzo descritte di seguito, i dati di log e tutto ciò che sceglie di inviarmi nei messaggi di assistenza mi vengono inviati. I messaggi di assistenza, insieme a dettagli di base dell'app come la sua versione, possono essere elaborati da OpenAI per scrivere risposte automatiche.
+
+## Metriche di utilizzo
+
+L'app invia metriche di utilizzo. Registrano quando l'app viene aperta e come si sono svolte le sessioni in modalità cuffie. Per la modalità cuffie, ciò include la durata delle sessioni, l'audio a scatti, il ritardo, la sincronizzazione e gli errori. Le metriche includono inoltre la versione dell'app, la lingua dell'app, la versione del sistema operativo, nonché il modello e la versione del software della TV.
+
+Queste metriche riportano un ID casuale per la Sua installazione dell'app. Non includono il Suo nome né ciò che guarda. Vengono utilizzate solo da me, che sviluppo l'app, per monitorare le prestazioni dell'app e migliorarla. Non le vendo e non le utilizzo a fini pubblicitari.
 
 ## Dati di Log
 
@@ -53,7 +59,7 @@ Non raccolgo consapevolmente informazioni personali identificabili da bambini. I
 
 Potrei aggiornare la nostra Informativa sulla Privacy di tanto in tanto. Pertanto, ti consigliamo di rivedere periodicamente questa pagina per eventuali modifiche. Ti informerò di qualsiasi modifica pubblicando la nuova Informativa sulla Privacy su questa pagina.
 
-Questa informativa è in vigore dal 31-10-2023
+Questa informativa è in vigore dal 27-12-2026
 
 ## Contattaci
 

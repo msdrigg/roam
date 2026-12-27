@@ -14,7 +14,13 @@ The terms used in this Privacy Policy have the same meanings as in our Terms and
 
 ## Information Collection and Use
 
-For a better experience, while using our Service, I may require you to provide us with certain personally identifiable information. The information that I request will be retained on your device and is not collected by me in any way.
+Most of the information the app uses stays on your device. The usage metrics described below, log data, and anything you choose to send me in support messages are sent to me. Support messages, along with basic app details such as its version, may be processed by OpenAI to write automatic replies.
+
+## Usage Metrics
+
+The app sends usage metrics. They record when the app is opened and how headphones mode sessions went. For headphones mode, this includes how long sessions lasted, choppiness, delay, sync, and errors. Metrics also include the app version, app language, operating system version, and TV model and software version.
+
+These metrics carry a random ID for your installation of the app. They do not include your name or what you watch. They are used only by me, the developer, to monitor app performance and improve the app. I do not sell them or use them for advertising.
 
 ## Log Data
 
@@ -53,7 +59,7 @@ I do not knowingly collect personally identifiable information from children. I 
 
 I may update our Privacy Policy from time to time. Thus, you are advised to review this page periodically for any changes. I will notify you of any changes by posting the new Privacy Policy on this page.
 
-This policy is effective as of 2023-10-31
+This policy is effective as of 2026-12-27
 
 ## Contact Us
 

@@ -14,7 +14,13 @@ Los términos utilizados en esta Política de Privacidad tienen el mismo signifi
 
 ## Recopilación y Uso de Información
 
-Para una mejor experiencia, mientras usas nuestro Servicio, es posible que te pida que nos proporciones cierta información personal identificable. La información que solicite será retenida en tu dispositivo y no es recopilada por mí de ninguna manera.
+La mayor parte de la información que utiliza la aplicación permanece en su dispositivo. Se me envían las métricas de uso descritas a continuación, los datos de registro y cualquier cosa que decida enviarme en mensajes de soporte. Los mensajes de soporte, junto con detalles básicos de la aplicación como su versión, pueden ser procesados por OpenAI para redactar respuestas automáticas.
+
+## Métricas de uso
+
+La aplicación envía métricas de uso. Registran cuándo se abre la aplicación y cómo fueron las sesiones del modo de auriculares. Para el modo de auriculares, esto incluye la duración de las sesiones, el audio entrecortado, el retardo, la sincronización y los errores. Las métricas también incluyen la versión de la aplicación, el idioma de la aplicación, la versión del sistema operativo y el modelo del televisor y la versión de su software.
+
+Estas métricas llevan un identificador aleatorio para su instalación de la aplicación. No incluyen su nombre ni lo que ve. Solo las utilizo yo, como persona desarrolladora, para supervisar el rendimiento de la aplicación y mejorarla. No las vendo ni las utilizo para publicidad.
 
 ## Datos de Registro
 
@@ -53,7 +59,7 @@ No recopilo conscientemente información personal identificable de menores. Anim
 
 Puedo actualizar nuestra Política de Privacidad de vez en cuando. Por lo tanto, se recomienda revisar esta página periódicamente para ver si hay cambios. Te notificaré cualquier cambio publicando la nueva Política de Privacidad en esta página.
 
-Esta política es efectiva a partir del 2023-10-31
+Esta política es efectiva a partir del 2026-12-27
 
 ## Contáctanos
 

@@ -14,7 +14,13 @@ Les termes utilisés dans cette Politique de confidentialité ont la même signi
 
 ## Collecte et utilisation des informations
 
-Pour une meilleure expérience lors de l’utilisation de notre Service, il se peut que je vous demande de nous fournir certaines informations personnelles identifiables. Les informations que je demande seront conservées sur votre appareil et ne sont en aucun cas collectées par moi.
+La plupart des informations utilisées par l'application restent sur votre appareil. Les métriques d'utilisation décrites ci-dessous, les données de journal et tout ce que vous choisissez de m'envoyer dans des messages d'assistance me sont envoyés. Les messages d'assistance, ainsi que des détails de base sur l'application tels que sa version, peuvent être traités par OpenAI afin de rédiger des réponses automatiques.
+
+## Métriques d'utilisation
+
+L'application envoie des métriques d'utilisation. Elles enregistrent le moment où l'application est ouverte et le déroulement des sessions en mode casque. Pour le mode casque, cela inclut la durée des sessions, les saccades audio, le retard, la synchronisation et les erreurs. Les métriques incluent également la version de l'application, la langue de l'application, la version du système d'exploitation, ainsi que le modèle et la version logicielle du téléviseur.
+
+Ces métriques comportent un identifiant aléatoire pour votre installation de l'application. Elles n'incluent ni votre nom ni ce que vous regardez. Elles sont utilisées uniquement par moi, qui développe l'application, pour surveiller les performances de l'application et l'améliorer. Je ne les vends pas et je ne les utilise pas à des fins publicitaires.
 
 ## Données de journal (Log Data)
 
@@ -53,7 +59,7 @@ Je ne recueille pas sciemment d’informations personnelles identifiables auprè
 
 Je peux mettre à jour notre Politique de confidentialité de temps à autre. Par conséquent, il vous est conseillé de consulter cette page périodiquement pour prendre connaissance de tout changement. Je vous informerai de toute modification en publiant la nouvelle Politique de confidentialité sur cette page.
 
-Cette politique est en vigueur depuis le 31-10-2023
+Cette politique est en vigueur depuis le 27-12-2026
 
 ## Nous contacter
 

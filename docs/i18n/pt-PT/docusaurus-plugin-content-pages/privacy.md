@@ -14,7 +14,13 @@ Os termos utilizados nesta Política de Privacidade têm o mesmo significado que
 
 ## Recolha e Utilização de Informação
 
-Para uma melhor experiência ao utilizar o nosso Serviço, poderei pedir-lhe que forneça algumas informações pessoais identificáveis. As informações que solicitar serão mantidas apenas no seu dispositivo e não são recolhidas por mim de forma alguma.
+A maior parte das informações que a aplicação utiliza permanece no seu dispositivo. As métricas de utilização descritas abaixo, os dados de registo e tudo o que optar por me enviar em mensagens de suporte são enviados para mim. As mensagens de suporte, juntamente com detalhes básicos da aplicação como a sua versão, podem ser processadas pela OpenAI para escrever respostas automáticas.
+
+## Métricas de utilização
+
+A aplicação envia métricas de utilização. Estas registam quando a aplicação é aberta e como decorreram as sessões do modo de auscultadores. Para o modo de auscultadores, isto inclui a duração das sessões, áudio entrecortado, atraso, sincronização e erros. As métricas também incluem a versão da aplicação, o idioma da aplicação, a versão do sistema operativo e o modelo e a versão de software da TV.
+
+Estas métricas contêm um ID aleatório para a sua instalação da aplicação. Não incluem o seu nome nem o que vê. São utilizadas apenas por mim, quem desenvolve a aplicação, para monitorizar o desempenho da aplicação e melhorá-la. Não as vendo nem as utilizo para publicidade.
 
 ## Dados de Registo
 
@@ -53,7 +59,7 @@ Não recolho conscientemente informações pessoais identificáveis de crianças
 
 Posso atualizar a nossa Política de Privacidade periodicamente. Assim, recomenda-se que reveja esta página periodicamente para eventuais alterações. Notificarei quaisquer alterações publicando a nova Política de Privacidade nesta página.
 
-Esta política está em vigor a partir de 2023-10-31
+Esta política está em vigor a partir de 2026-12-27
 
 ## Contacte-nos
 

@@ -14,7 +14,13 @@ Ang mga terminong ginagamit sa Patakaran sa Pribasya na ito ay may parehong kahu
 
 ## Pangongolekta at Paggamit ng Impormasyon
 
-Para sa mas magandang karanasan habang ginagamit ang aming Serbisyo, maaari kong hilingin na magbigay ka ng ilang personal na pagkakakilanlang impormasyon. Ang impormasyong hinihingi ko ay nananatili sa iyong device at hindi ko kinokolekta sa kahit anong paraan.
+Karamihan sa impormasyong ginagamit ng app ay nananatili sa inyong device. Ipinapadala sa akin ang mga sukatan ng paggamit na inilalarawan sa ibaba, ang log data, at anumang pinipili ninyong ipadala sa akin sa mga mensahe ng suporta. Ang mga mensahe ng suporta, kasama ang mga pangunahing detalye ng app tulad ng bersyon nito, ay maaaring iproseso ng OpenAI upang magsulat ng mga awtomatikong tugon.
+
+## Mga Sukatan ng Paggamit
+
+Nagpapadala ang app ng mga sukatan ng paggamit. Itinatala ng mga ito kung kailan binubuksan ang app at kung ano ang naging takbo ng mga session sa headphones mode. Para sa headphones mode, kasama rito kung gaano katagal ang mga session, ang pagputol-putol ng audio, pagkaantala, pag-sync, at mga error. Kasama rin sa mga sukatan ang bersyon ng app, wika ng app, bersyon ng operating system, at ang modelo ng TV at bersyon ng software nito.
+
+Nagtataglay ang mga sukatang ito ng random na ID para sa inyong pag-install ng app. Hindi kasama sa mga ito ang inyong pangalan o ang pinapanood ninyo. Ako lamang, ang developer, ang gumagamit ng mga ito upang subaybayan ang performance ng app at pagbutihin ang app. Hindi ko ibinebenta o ginagamit ang mga ito para sa pag-advertise.
 
 ## Log Data
 
@@ -53,7 +59,7 @@ Hindi ako kusang nangongolekta ng personal na pagkakakilanlang impormasyon mula 
 
 Maaaring i-update ko ang aming Patakaran sa Pribasya paminsan-minsan. Kaya, pinapayuhan kang regular na suriin ang pahinang ito para sa anumang mga pagbabago. Aabisuhan kita tungkol sa anumang pagbabago sa pamamagitan ng pag-post ng bagong Patakaran sa Pribasya sa pahinang ito.
 
-Ang patakarang ito ay epektibo simula 2023-10-31
+Ang patakarang ito ay epektibo simula 2026-12-27
 
 ## Kontakin Kami
 

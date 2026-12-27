@@ -14,7 +14,13 @@ Os termos utilizados nesta Política de Privacidade têm os mesmos significados 
 
 ## Coleta e Uso de Informações
 
-Para uma melhor experiência ao utilizar nosso Serviço, eu posso solicitar que você forneça certas informações pessoais identificáveis. As informações que eu solicitar serão armazenadas no seu dispositivo e não são coletadas por mim de nenhuma forma.
+A maior parte das informações que o aplicativo usa permanece no seu dispositivo. As métricas de uso descritas abaixo, os dados de registro e tudo o que você optar por me enviar em mensagens de suporte são enviados para mim. As mensagens de suporte, juntamente com detalhes básicos do aplicativo como a sua versão, podem ser processadas pela OpenAI para escrever respostas automáticas.
+
+## Métricas de uso
+
+O aplicativo envia métricas de uso. Elas registram quando o aplicativo é aberto e como foram as sessões do modo de fones de ouvido. Para o modo de fones de ouvido, isso inclui a duração das sessões, travamentos de áudio, atraso, sincronização e erros. As métricas também incluem a versão do aplicativo, o idioma do aplicativo, a versão do sistema operacional e o modelo e a versão de software da TV.
+
+Essas métricas trazem um ID aleatório para a sua instalação do aplicativo. Elas não incluem seu nome nem o que você assiste. Elas são usadas apenas por mim, a pessoa desenvolvedora, para monitorar o desempenho do aplicativo e melhorá-lo. Não as vendo nem as uso para publicidade.
 
 ## Dados de Registro
 
@@ -53,7 +59,7 @@ Eu não coleto intencionalmente informações pessoais identificáveis de crian�
 
 Eu posso atualizar nossa Política de Privacidade periodicamente. Portanto, recomenda-se revisar esta página periodicamente para eventuais mudanças. Eu notificarei você sobre quaisquer alterações publicando a nova Política de Privacidade nesta página.
 
-Esta política é válida a partir de 2023-10-31
+Esta política é válida a partir de 2026-12-27
 
 ## Fale Conosco
 

@@ -14,7 +14,13 @@ Các thuật ngữ sử dụng trong Chính Sách Bảo Mật này có cùng ý 
 
 ## Thu Thập và Sử Dụng Thông Tin
 
-Để nâng cao trải nghiệm, khi sử dụng Dịch Vụ của chúng tôi, tôi có thể yêu cầu bạn cung cấp một số thông tin nhận dạng cá nhân nhất định. Những thông tin mà tôi yêu cầu sẽ được lưu trữ trên thiết bị của bạn và không được tôi thu thập theo bất kỳ cách nào.
+Phần lớn thông tin mà ứng dụng sử dụng vẫn ở trên thiết bị của bạn. Các chỉ số sử dụng được mô tả bên dưới, dữ liệu nhật ký và bất kỳ điều gì bạn chọn gửi cho tôi trong tin nhắn hỗ trợ đều được gửi đến tôi. Tin nhắn hỗ trợ, cùng với các chi tiết cơ bản về ứng dụng như phiên bản của ứng dụng, có thể được OpenAI xử lý để viết phản hồi tự động.
+
+## Chỉ số sử dụng
+
+Ứng dụng gửi các chỉ số sử dụng. Các chỉ số này ghi lại thời điểm ứng dụng được mở và các phiên ở chế độ tai nghe diễn ra như thế nào. Đối với chế độ tai nghe, điều này bao gồm thời lượng của các phiên, tình trạng giật âm thanh, độ trễ, đồng bộ hóa và lỗi. Các chỉ số cũng bao gồm phiên bản ứng dụng, ngôn ngữ ứng dụng, phiên bản hệ điều hành, mẫu TV và phiên bản phần mềm TV.
+
+Các chỉ số này mang một ID ngẫu nhiên cho bản cài đặt ứng dụng của bạn. Chúng không bao gồm tên của bạn hay những gì bạn xem. Chúng chỉ được tôi, nhà phát triển, sử dụng để theo dõi hiệu suất ứng dụng và cải thiện ứng dụng. Tôi không bán chúng hoặc sử dụng chúng cho mục đích quảng cáo.
 
 ## Dữ Liệu Nhật Ký
 
@@ -53,7 +59,7 @@ Tôi không cố ý thu thập thông tin nhận dạng cá nhân từ trẻ em.
 
 Tôi có thể cập nhật Chính Sách Bảo Mật của mình theo thời gian. Vì vậy, bạn nên xem lại trang này định kỳ để biết về mọi thay đổi. Tôi sẽ thông báo cho bạn về bất kỳ thay đổi nào bằng cách đăng Chính Sách Bảo Mật mới trên trang này.
 
-Chính sách này có hiệu lực kể từ ngày 2023-10-31
+Chính sách này có hiệu lực kể từ ngày 2026-12-27
 
 ## Liên Hệ
 

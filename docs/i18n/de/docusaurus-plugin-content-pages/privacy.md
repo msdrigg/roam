@@ -14,7 +14,13 @@ Die in dieser Datenschutzerklärung verwendeten Begriffe haben dieselbe Bedeutun
 
 ## Erhebung und Nutzung von Informationen
 
-Für eine bessere Nutzererfahrung kann es sein, dass ich Sie bei der Nutzung unseres Dienstes bitte, bestimmte personenbezogene Daten anzugeben. Die von mir angeforderten Informationen werden auf Ihrem Gerät gespeichert und nicht von mir in irgendeiner Weise erfasst.
+Die meisten Informationen, die die App verwendet, bleiben auf Ihrem Gerät. Die unten beschriebenen Nutzungsmetriken, Protokolldaten und alles, was Sie mir von sich aus in Support-Nachrichten senden, werden an mich gesendet. Support-Nachrichten können zusammen mit grundlegenden Details zur App wie ihrer Version von OpenAI verarbeitet werden, um automatische Antworten zu verfassen.
+
+## Nutzungsmetriken
+
+Die App sendet Nutzungsmetriken. Sie erfassen, wann die App geöffnet wird und wie Sitzungen im Kopfhörermodus verlaufen sind. Für den Kopfhörermodus umfasst dies die Dauer der Sitzungen, Audio-Stottern, Verzögerung, Synchronisierung und Fehler. Die Metriken umfassen außerdem die App-Version, die App-Sprache, die Betriebssystemversion sowie das TV-Modell und dessen Softwareversion.
+
+Diese Metriken enthalten eine zufällige ID für Ihre Installation der App. Sie enthalten weder Ihren Namen noch das, was Sie ansehen. Sie werden nur von mir als Entwickler/in verwendet, um die Leistung der App zu überwachen und die App zu verbessern. Ich verkaufe sie nicht und verwende sie nicht für Werbung.
 
 ## Protokolldaten
 
@@ -53,7 +59,7 @@ Ich sammle nicht wissentlich personenbezogene Daten von Kindern. Ich ermutige al
 
 Ich kann unsere Datenschutzerklärung von Zeit zu Zeit aktualisieren. Daher sollten Sie diese Seite regelmäßig auf Änderungen überprüfen. Über Änderungen werde ich Sie informieren, indem ich die neue Datenschutzerklärung auf dieser Seite veröffentliche.
 
-Diese Richtlinie gilt ab dem 31.10.2023
+Diese Richtlinie gilt ab dem 27.12.2026
 
 ## Kontakt
 
