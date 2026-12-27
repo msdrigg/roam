@@ -168,7 +168,7 @@ struct DeviceDetailView: View {
                                 Link(
                                     destination: URL(
                                         string: String(
-                                            localized: "https://roam.msd3.io/manually-add-tv"))!
+                                            localized: "https://scottdriggers.com/roam/manually-add-tv/"))!
                                 ) {
                                     Label("Info", systemImage: "info.circle")
                                         .labelStyle(.iconOnly)

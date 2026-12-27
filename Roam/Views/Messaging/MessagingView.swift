@@ -61,7 +61,7 @@ struct MessageView: View {
             case .cantConnect:
                 return Message(
                     id: "connect-help",
-                    message: String(localized: "If Roam isn't auto-discovering your tv, check this guide to manually add your TV: https://roam.msd3.io/manually-add-tv/"),
+                    message: String(localized: "If Roam isn't auto-discovering your tv, check this guide to manually add your TV: https://scottdriggers.com/roam/manually-add-tv/"),
                     author: .support,
                     fetchedBackend: false,
                     messageTitle: String(localized: "Are you having trouble connecting your TV?"),
@@ -71,7 +71,7 @@ struct MessageView: View {
                 #if os(watchOS)
                 return Message(
                     id: "third-party-apps-help",
-                    message: String(localized: "If Roam isn't auto-discovering your tv, check this guide to manually add your TV: https://roam.msd3.io/manually-add-tv/"),
+                    message: String(localized: "If Roam isn't auto-discovering your tv, check this guide to manually add your TV: https://scottdriggers.com/roam/manually-add-tv/"),
                     author: .support,
                     fetchedBackend: false,
                     messageTitle: String(localized: "Are you having trouble control your TV?"),

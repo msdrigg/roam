@@ -8,6 +8,7 @@
 	<string>development</string>
 	<key>com.apple.developer.associated-domains</key>
 	<array>
+		<string>applinks:scottdriggers.com</string>
 		<string>applinks:roam.msd3.io</string>
 	</array>
 	<key>com.apple.developer.devicecheck.appattest-environment</key>

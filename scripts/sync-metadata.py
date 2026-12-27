@@ -462,6 +462,11 @@ class Language(enum.StrEnum):
     vi = "vi"
     zh_Hans = "zh-Hans"
 
+    @property
+    def support_url(self) -> str:
+        prefix = "" if self == Language.en else f"{self.value}/"
+        return f"https://scottdriggers.com/roam/{prefix}"
+
     @classmethod
     def from_locale(cls, locale: str) -> "Language":
         mapping = {
@@ -588,6 +593,7 @@ class LocalizedMetadata:
             )
 
         return {
+            "supportUrl": locale.support_url,
             "whatsNew": self.whats_new.get_value(locale, platform),
             "description": self.description.get_value(locale, platform),
         }

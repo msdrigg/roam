@@ -38,20 +38,17 @@ struct RemoteView: View {
     }
 
     private func handleIncomingURL(_ url: URL) {
-        guard url.host == "roam.msd3.io" else {
+        let path = url.pathComponents.dropFirst()
+        let prefix: [String]
+        switch url.host {
+        case "scottdriggers.com":
+            prefix = ["roam", "deep-link"]
+        case "roam.msd3.io":
+            prefix = ["deep-link"]
+        default:
             return
         }
-
-        var path = url.pathComponents
-        path.removeFirst()
-        guard let dlpath = path.first, dlpath == "deep-link" else {
-            Log.lifecycle.error("Getting Invalid URL path")
-            return
-        }
-        let firstPath = path.first
-        path.removeFirst()
-        guard let action = path.first ?? firstPath else {
-            Log.lifecycle.warning("Getting url deep link with no action")
+        guard path.starts(with: prefix), let action = path.dropFirst(prefix.count).first else {
             return
         }
         Log.lifecycle.notice("Getting action \(action, privacy: .public)")

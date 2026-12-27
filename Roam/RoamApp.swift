@@ -388,7 +388,7 @@ struct RoamApp: App {
         private var helpCommand: some Commands {
             CommandGroup(replacing: .help) {
                 Button("Roam Help", systemImage: "info.circle") {
-                    openURL(URL(string: "https://roam.msd3.io/")!)
+                    openURL(roamSupportURL)
                 }
 
                 Button("Chat with the Developer", systemImage: "message") {

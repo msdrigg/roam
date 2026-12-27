@@ -331,7 +331,7 @@
             }
         },
         ":help-share-diagnostics:": {
-            "comment": "Help text. Note that the URL can be localized with https://roam.msd3.io/<lang>/manually-add-tv/",
+            "comment": "Instructions for attaching diagnostics in the support chat.",
             "localizations": {
                 "ar": {
                     "stringUnit": {
@@ -420,179 +420,179 @@
             }
         },
         ":manually-add-tv-full:": {
-            "comment": "Help text. Note that the URL can be localized with https://roam.msd3.io/<lang>/manually-add-tv/",
+            "comment": "Use https://scottdriggers.com/roam/<lang>/manually-add-tv/ for translated guides.",
             "localizations": {
                 "ar": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "مرحبًا، يبدو أنك تواجه مشكلة في الاتصال بتلفزيون Roku الخاص بك. إذا كان التطبيق Roam لا يكتشف تلفزيونك تلقائيًا، يمكنك إضافته يدويًا باتباع التعليمات هنا: https://roam.msd3.io/ar/manually-add-tv/"
+                        "value": "مرحبًا، يبدو أنك تواجه مشكلة في الاتصال بتلفزيون Roku الخاص بك. إذا كان التطبيق Roam لا يكتشف تلفزيونك تلقائيًا، يمكنك إضافته يدويًا باتباع التعليمات هنا: https://scottdriggers.com/roam/ar/manually-add-tv/"
                     }
                 },
                 "de": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Hallo, es scheint, als hätten Sie Probleme beim Verbinden mit Ihrem Roku TV. Wenn die Roam-App Ihren Fernseher nicht automatisch erkennt, können Sie ihn manuell hinzufügen, indem Sie den Anweisungen hier folgen: https://roam.msd3.io/de/manually-add-tv/"
+                        "value": "Hallo, es scheint, als hätten Sie Probleme beim Verbinden mit Ihrem Roku TV. Wenn die Roam-App Ihren Fernseher nicht automatisch erkennt, können Sie ihn manuell hinzufügen, indem Sie den Anweisungen hier folgen: https://scottdriggers.com/roam/de/manually-add-tv/"
                     }
                 },
                 "en": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Hi, it sounds like you are having trouble connecting to your Roku TV. If the Roam app isn't automatically detecting your TV, you can manually add it by following the instructions here: https://roam.msd3.io/manually-add-tv/"
+                        "value": "Hi, it sounds like you are having trouble connecting to your Roku TV. If the Roam app isn't automatically detecting your TV, you can manually add it by following the instructions here: https://scottdriggers.com/roam/manually-add-tv/"
                     }
                 },
                 "es": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Hola, parece que tienes problemas para conectarte a tu Roku TV. Si la aplicación Roam no detecta automáticamente tu televisor, puedes agregarlo manualmente siguiendo las instrucciones aquí: https://roam.msd3.io/es/manually-add-tv/"
+                        "value": "Hola, parece que tienes problemas para conectarte a tu Roku TV. Si la aplicación Roam no detecta automáticamente tu televisor, puedes agregarlo manualmente siguiendo las instrucciones aquí: https://scottdriggers.com/roam/es/manually-add-tv/"
                     }
                 },
                 "es-419": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Hola, parece que tienes problemas para conectarte a tu Roku TV. Si la aplicación Roam no detecta automáticamente tu televisor, puedes agregarlo manualmente siguiendo las instrucciones aquí: https://roam.msd3.io/es-419/manually-add-tv/"
+                        "value": "Hola, parece que tienes problemas para conectarte a tu Roku TV. Si la aplicación Roam no detecta automáticamente tu televisor, puedes agregarlo manualmente siguiendo las instrucciones aquí: https://scottdriggers.com/roam/es-419/manually-add-tv/"
                     }
                 },
                 "fil": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Hi, mukhang may problema ka sa pagkonekta sa iyong Roku TV. Kung ang Roam app ay hindi awtomatikong nakakakita sa iyong TV, maaari mong idagdag ito nang manu-mano sa pamamagitan ng pagsunod sa mga tagubilin dito: https://roam.msd3.io/fil/manually-add-tv/"
+                        "value": "Hi, mukhang may problema ka sa pagkonekta sa iyong Roku TV. Kung ang Roam app ay hindi awtomatikong nakakakita sa iyong TV, maaari mong idagdag ito nang manu-mano sa pamamagitan ng pagsunod sa mga tagubilin dito: https://scottdriggers.com/roam/fil/manually-add-tv/"
                     }
                 },
                 "fr": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Salut, il semble que vous ayez du mal à vous connecter à votre télévision Roku. Si l'application Roam ne détecte pas automatiquement votre télévision, vous pouvez l'ajouter manuellement en suivant les instructions ici : https://roam.msd3.io/fr/manually-add-tv/"
+                        "value": "Salut, il semble que vous ayez du mal à vous connecter à votre télévision Roku. Si l'application Roam ne détecte pas automatiquement votre télévision, vous pouvez l'ajouter manuellement en suivant les instructions ici : https://scottdriggers.com/roam/fr/manually-add-tv/"
                     }
                 },
                 "fr-CA": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Salut, on dirait que vous avez du mal à vous connecter à votre télévision Roku. Si l'application Roam ne détecte pas automatiquement votre télévision, vous pouvez l'ajouter manuellement en suivant les instructions ici : https://roam.msd3.io/fr-CA/manually-add-tv/"
+                        "value": "Salut, on dirait que vous avez du mal à vous connecter à votre télévision Roku. Si l'application Roam ne détecte pas automatiquement votre télévision, vous pouvez l'ajouter manuellement en suivant les instructions ici : https://scottdriggers.com/roam/fr-CA/manually-add-tv/"
                     }
                 },
                 "it": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Ciao, sembra che tu stia avendo problemi a connetterti alla tua TV Roku. Se l'app Roam non rileva automaticamente la tua TV, puoi aggiungerla manualmente seguendo le istruzioni qui: https://roam.msd3.io/it/manually-add-tv/"
+                        "value": "Ciao, sembra che tu stia avendo problemi a connetterti alla tua TV Roku. Se l'app Roam non rileva automaticamente la tua TV, puoi aggiungerla manualmente seguendo le istruzioni qui: https://scottdriggers.com/roam/it/manually-add-tv/"
                     }
                 },
                 "pa": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "ਸਤ ਸ੍ਰੀ ਅਕਾਲ, ਇਹ ਲਗਦਾ ਹੈ ਕਿ ਤੁਹਾਨੂੰ ਆਪਣੇ ਰੋਕੁ ਟੀਵੀ ਨਾਲ ਜੋੜਣ 'ਚ ਮੁਸੀਬਤ ਆ ਰਹੀ ਹੈ। ਜੇ Roam ਐਪ ਆਪਣੇ ਆਪ ਤੁਹਾਡੇ ਟੀਵੀ ਨੂੰ ਖੋਜ ਨਹੀਂ ਕਰ ਰਹੀ ਹੈ ਤਾਂ ਤੁਸੀਂ ਇਸ ਨੂੰ ਮੈਨੁਅਲ ਰਾਹੀਂ ਇੱਥੇ ਦਿੱਤੀ ਹਦਾਇਤ ਦੀ ਪਾਲਣਾ ਕਰਦੇ ਹੋਏ ਸ਼ਾਮਲ ਕਰ ਸਕਦੇ ਹੋ: https://roam.msd3.io/pa/manually-add-tv/"
+                        "value": "ਸਤ ਸ੍ਰੀ ਅਕਾਲ, ਇਹ ਲਗਦਾ ਹੈ ਕਿ ਤੁਹਾਨੂੰ ਆਪਣੇ ਰੋਕੁ ਟੀਵੀ ਨਾਲ ਜੋੜਣ 'ਚ ਮੁਸੀਬਤ ਆ ਰਹੀ ਹੈ। ਜੇ Roam ਐਪ ਆਪਣੇ ਆਪ ਤੁਹਾਡੇ ਟੀਵੀ ਨੂੰ ਖੋਜ ਨਹੀਂ ਕਰ ਰਹੀ ਹੈ ਤਾਂ ਤੁਸੀਂ ਇਸ ਨੂੰ ਮੈਨੁਅਲ ਰਾਹੀਂ ਇੱਥੇ ਦਿੱਤੀ ਹਦਾਇਤ ਦੀ ਪਾਲਣਾ ਕਰਦੇ ਹੋਏ ਸ਼ਾਮਲ ਕਰ ਸਕਦੇ ਹੋ: https://scottdriggers.com/roam/pa/manually-add-tv/"
                     }
                 },
                 "pt-BR": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Oi, parece que você está tendo problemas para conectar à sua TV Roku. Se o aplicativo Roam não estiver detectando sua TV automaticamente, você pode adicioná-la manualmente seguindo as instruções aqui: https://roam.msd3.io/pt-BR/manually-add-tv/"
+                        "value": "Oi, parece que você está tendo problemas para conectar à sua TV Roku. Se o aplicativo Roam não estiver detectando sua TV automaticamente, você pode adicioná-la manualmente seguindo as instruções aqui: https://scottdriggers.com/roam/pt-BR/manually-add-tv/"
                     }
                 },
                 "pt-PT": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Olá, parece que está a ter problemas em conectar-se à sua TV Roku. Se a aplicação Roam não está a detetar automaticamente a sua TV, pode adicioná-la manualmente ao seguir as instruções aqui: https://roam.msd3.io/pt-PT/manually-add-tv/"
+                        "value": "Olá, parece que está a ter problemas em conectar-se à sua TV Roku. Se a aplicação Roam não está a detetar automaticamente a sua TV, pode adicioná-la manualmente ao seguir as instruções aqui: https://scottdriggers.com/roam/pt-PT/manually-add-tv/"
                     }
                 },
                 "vi": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Xin chào, dường như bạn đang gặp rắc rối khi kết nối với TV Roku của mình. Nếu ứng dụng Roam không tự động phát hiện TV của bạn, bạn có thể thêm TV một cách thủ công bằng cách làm theo hướng dẫn tại đây: https://roam.msd3.io/vi/manually-add-tv/"
+                        "value": "Xin chào, dường như bạn đang gặp rắc rối khi kết nối với TV Roku của mình. Nếu ứng dụng Roam không tự động phát hiện TV của bạn, bạn có thể thêm TV một cách thủ công bằng cách làm theo hướng dẫn tại đây: https://scottdriggers.com/roam/vi/manually-add-tv/"
                     }
                 },
                 "zh-Hans": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "嗨，看起来您正在遇到连接Roku电视的问题。如果Roam应用程序没有自动检测到您的电视，您可以按照这里的说明手动添加它：https://roam.msd3.io/zh-hans/manually-add-tv/"
+                        "value": "嗨，看起来您正在遇到连接Roku电视的问题。如果Roam应用程序没有自动检测到您的电视，您可以按照这里的说明手动添加它：https://scottdriggers.com/roam/zh-Hans/manually-add-tv/"
                     }
                 }
             }
         },
         ":manually-add-tv:": {
-            "comment": "Help text. Note that the URL can be localized with https://roam.msd3.io/<lang>/manually-add-tv/",
+            "comment": "Use https://scottdriggers.com/roam/<lang>/manually-add-tv/ for translated guides.",
             "localizations": {
                 "ar": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "يمكنك العثور على التعليمات حول كيفية إضافة تلفزيون يدويًا هنا: https://roam.msd3.io/ar/manually-add-tv/"
+                        "value": "يمكنك العثور على التعليمات حول كيفية إضافة تلفزيون يدويًا هنا: https://scottdriggers.com/roam/ar/manually-add-tv/"
                     }
                 },
                 "de": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Sie können die Anweisungen zum manuellen Hinzufügen eines Fernsehers hier finden: https://roam.msd3.io/de/manually-add-tv/"
+                        "value": "Sie können die Anweisungen zum manuellen Hinzufügen eines Fernsehers hier finden: https://scottdriggers.com/roam/de/manually-add-tv/"
                     }
                 },
                 "en": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "You can find the instructions for how to manually add a TV here: https://roam.msd3.io/manually-add-tv/"
+                        "value": "You can find the instructions for how to manually add a TV here: https://scottdriggers.com/roam/manually-add-tv/"
                     }
                 },
                 "es": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Puedes encontrar las instrucciones para agregar manualmente un televisor aquí: https://roam.msd3.io/es/manually-add-tv/"
+                        "value": "Puedes encontrar las instrucciones para agregar manualmente un televisor aquí: https://scottdriggers.com/roam/es/manually-add-tv/"
                     }
                 },
                 "es-419": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Puede encontrar las instrucciones sobre cómo agregar manualmente un televisor aquí: https://roam.msd3.io/es-419/manually-add-tv/"
+                        "value": "Puede encontrar las instrucciones sobre cómo agregar manualmente un televisor aquí: https://scottdriggers.com/roam/es-419/manually-add-tv/"
                     }
                 },
                 "fil": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Maaari mong mahanap ang mga instruksyon kung paano magdagdag ng mano-mano ng TV dito: https://roam.msd3.io/fil/manually-add-tv/"
+                        "value": "Maaari mong mahanap ang mga instruksyon kung paano magdagdag ng mano-mano ng TV dito: https://scottdriggers.com/roam/fil/manually-add-tv/"
                     }
                 },
                 "fr": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Vous pouvez trouver les instructions sur comment ajouter manuellement une télévision ici : https://roam.msd3.io/fr/manually-add-tv/"
+                        "value": "Vous pouvez trouver les instructions sur comment ajouter manuellement une télévision ici : https://scottdriggers.com/roam/fr/manually-add-tv/"
                     }
                 },
                 "fr-CA": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Vous pouvez trouver les instructions sur comment ajouter manuellement une télévision ici : https://roam.msd3.io/fr-CA/manually-add-tv/"
+                        "value": "Vous pouvez trouver les instructions sur comment ajouter manuellement une télévision ici : https://scottdriggers.com/roam/fr-CA/manually-add-tv/"
                     }
                 },
                 "it": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Puoi trovare le istruzioni su come aggiungere manualmente una TV qui: https://roam.msd3.io/it/manually-add-tv/"
+                        "value": "Puoi trovare le istruzioni su come aggiungere manualmente una TV qui: https://scottdriggers.com/roam/it/manually-add-tv/"
                     }
                 },
                 "pa": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "ਤੁਸੀਂ ਮੈਨੁਅਲ ਤੌਰ 'ਤੇ ਟੀਵੀ ਜੋੜਨ ਦੀ ਹਦਾਇਤਾਂ ਇੱਥੇ ਲੱਭ ਸਕਦੇ ਹੋ: https://roam.msd3.io/pa/manually-add-tv/"
+                        "value": "ਤੁਸੀਂ ਮੈਨੁਅਲ ਤੌਰ 'ਤੇ ਟੀਵੀ ਜੋੜਨ ਦੀ ਹਦਾਇਤਾਂ ਇੱਥੇ ਲੱਭ ਸਕਦੇ ਹੋ: https://scottdriggers.com/roam/pa/manually-add-tv/"
                     }
                 },
                 "pt-BR": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Você pode encontrar as instruções de como adicionar manualmente uma TV aqui: https://roam.msd3.io/pt-BR/manually-add-tv/"
+                        "value": "Você pode encontrar as instruções de como adicionar manualmente uma TV aqui: https://scottdriggers.com/roam/pt-BR/manually-add-tv/"
                     }
                 },
                 "pt-PT": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Você pode encontrar as instruções sobre como adicionar manualmente uma TV aqui: https://roam.msd3.io/pt-PT/manually-add-tv/"
+                        "value": "Você pode encontrar as instruções sobre como adicionar manualmente uma TV aqui: https://scottdriggers.com/roam/pt-PT/manually-add-tv/"
                     }
                 },
                 "vi": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Bạn có thể tìm thấy hướng dẫn về cách thêm TV thủ công tại đây: https://roam.msd3.io/vi/manually-add-tv/"
+                        "value": "Bạn có thể tìm thấy hướng dẫn về cách thêm TV thủ công tại đây: https://scottdriggers.com/roam/vi/manually-add-tv/"
                     }
                 },
                 "zh-Hans": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "您可以在这里找到如何手动添加电视的说明：https://roam.msd3.io/zh-Hans/manually-add-tv/"
+                        "value": "您可以在这里找到如何手动添加电视的说明：https://scottdriggers.com/roam/zh-Hans/manually-add-tv/"
                     }
                 }
             }
@@ -17903,166 +17903,166 @@
                 }
             }
         },
-        "https://roam.msd3.io": {
+        "https://scottdriggers.com/roam/": {
             "localizations": {
                 "ar": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "https://roam.msd3.io"
+                        "value": "https://scottdriggers.com/roam/ar/"
                     }
                 },
                 "de": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "https://roam.msd3.io"
+                        "value": "https://scottdriggers.com/roam/de/"
                     }
                 },
                 "es": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "https://roam.msd3.io"
+                        "value": "https://scottdriggers.com/roam/es/"
                     }
                 },
                 "es-419": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "https://roam.msd3.io"
+                        "value": "https://scottdriggers.com/roam/es-419/"
                     }
                 },
                 "fil": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "https://roam.msd3.io"
+                        "value": "https://scottdriggers.com/roam/fil/"
                     }
                 },
                 "fr": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "https://roam.msd3.io"
+                        "value": "https://scottdriggers.com/roam/fr/"
                     }
                 },
                 "fr-CA": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "https://roam.msd3.io"
+                        "value": "https://scottdriggers.com/roam/fr-CA/"
                     }
                 },
                 "it": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "https://roam.msd3.io"
+                        "value": "https://scottdriggers.com/roam/it/"
                     }
                 },
                 "pa": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "https://roam.msd3.io"
+                        "value": "https://scottdriggers.com/roam/pa/"
                     }
                 },
                 "pt-BR": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "https://roam.msd3.io"
+                        "value": "https://scottdriggers.com/roam/pt-BR/"
                     }
                 },
                 "pt-PT": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "https://roam.msd3.io"
+                        "value": "https://scottdriggers.com/roam/pt-PT/"
                     }
                 },
                 "vi": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "https://roam.msd3.io"
+                        "value": "https://scottdriggers.com/roam/vi/"
                     }
                 },
                 "zh-Hans": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "https://roam.msd3.io"
+                        "value": "https://scottdriggers.com/roam/zh-Hans/"
                     }
                 }
             }
         },
-        "https://roam.msd3.io/manually-add-tv": {
+        "https://scottdriggers.com/roam/manually-add-tv/": {
             "localizations": {
                 "ar": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "https://roam.msd3.io/ar/manually-add-tv"
+                        "value": "https://scottdriggers.com/roam/ar/manually-add-tv/"
                     }
                 },
                 "de": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "https://roam.msd3.io/de/manually-add-tv"
+                        "value": "https://scottdriggers.com/roam/de/manually-add-tv/"
                     }
                 },
                 "es": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "https://roam.msd3.io/es/manually-add-tv"
+                        "value": "https://scottdriggers.com/roam/es/manually-add-tv/"
                     }
                 },
                 "es-419": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "https://roam.msd3.io/es-419/manually-add-tv"
+                        "value": "https://scottdriggers.com/roam/es-419/manually-add-tv/"
                     }
                 },
                 "fil": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "https://roam.msd3.io/fil/manually-add-tv"
+                        "value": "https://scottdriggers.com/roam/fil/manually-add-tv/"
                     }
                 },
                 "fr": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "https://roam.msd3.io/fr/manually-add-tv"
+                        "value": "https://scottdriggers.com/roam/fr/manually-add-tv/"
                     }
                 },
                 "fr-CA": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "https://roam.msd3.io/fr-CA/manually-add-tv"
+                        "value": "https://scottdriggers.com/roam/fr-CA/manually-add-tv/"
                     }
                 },
                 "it": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "https://roam.msd3.io/it/manually-add-tv"
+                        "value": "https://scottdriggers.com/roam/it/manually-add-tv/"
                     }
                 },
                 "pa": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "https://roam.msd3.io/pa/manually-add-tv"
+                        "value": "https://scottdriggers.com/roam/pa/manually-add-tv/"
                     }
                 },
                 "pt-BR": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "https://roam.msd3.io/pt-BR/manually-add-tv"
+                        "value": "https://scottdriggers.com/roam/pt-BR/manually-add-tv/"
                     }
                 },
                 "pt-PT": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "https://roam.msd3.io/pt-PT/manually-add-tv"
+                        "value": "https://scottdriggers.com/roam/pt-PT/manually-add-tv/"
                     }
                 },
                 "vi": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "https://roam.msd3.io/vi/manually-add-tv"
+                        "value": "https://scottdriggers.com/roam/vi/manually-add-tv/"
                     }
                 },
                 "zh-Hans": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "https://roam.msd3.io/zh-Hans/manually-add-tv"
+                        "value": "https://scottdriggers.com/roam/zh-Hans/manually-add-tv/"
                     }
                 }
             }
@@ -18233,84 +18233,84 @@
                 }
             }
         },
-        "If Roam isn't auto-discovering your tv, check this guide to manually add your TV: https://roam.msd3.io/manually-add-tv/": {
+        "If Roam isn't auto-discovering your tv, check this guide to manually add your TV: https://scottdriggers.com/roam/manually-add-tv/": {
             "localizations": {
                 "ar": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "إذا لم يتمكن Roam من العثور على التلفزيون الخاص بك تلقائيًا، فقم بالرجوع إلى هذا الدليل لإضافة التلفزيون الخاص بك يدويًا: https://roam.msd3.io/ar/manually-add-tv/"
+                        "value": "إذا لم يتمكن Roam من العثور على التلفزيون الخاص بك تلقائيًا، فقم بالرجوع إلى هذا الدليل لإضافة التلفزيون الخاص بك يدويًا: https://scottdriggers.com/roam/ar/manually-add-tv/"
                     }
                 },
                 "de": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Wenn Roam Ihren Fernseher nicht automatisch erkennt, überprüfen Sie diesen Leitfaden, um Ihren Fernseher manuell hinzuzufügen: https://roam.msd3.io/de/manually-add-tv/"
+                        "value": "Wenn Roam Ihren Fernseher nicht automatisch erkennt, überprüfen Sie diesen Leitfaden, um Ihren Fernseher manuell hinzuzufügen: https://scottdriggers.com/roam/de/manually-add-tv/"
                     }
                 },
                 "es": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Si Roam no está descubriendo automáticamente tu televisor, consulta esta guía para agregar manualmente tu TV: https://roam.msd3.io/es/manually-add-tv/"
+                        "value": "Si Roam no está descubriendo automáticamente tu televisor, consulta esta guía para agregar manualmente tu TV: https://scottdriggers.com/roam/es/manually-add-tv/"
                     }
                 },
                 "es-419": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Si Roam no está descubriendo automáticamente tu televisor, consulta esta guía para agregar manualmente tu TV: https://roam.msd3.io/es-419/manually-add-tv/"
+                        "value": "Si Roam no está descubriendo automáticamente tu televisor, consulta esta guía para agregar manualmente tu TV: https://scottdriggers.com/roam/es-419/manually-add-tv/"
                     }
                 },
                 "fil": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Kung hindi awtomatikong natutuklasan ng Roam ang iyong tv, suriin ang gabay na ito para manu-manong idagdag ang iyong TV: https://roam.msd3.io/fil/manually-add-tv/"
+                        "value": "Kung hindi awtomatikong natutuklasan ng Roam ang iyong tv, suriin ang gabay na ito para manu-manong idagdag ang iyong TV: https://scottdriggers.com/roam/fil/manually-add-tv/"
                     }
                 },
                 "fr": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Si Roam ne découvre pas automatiquement votre télévision, consultez ce guide pour ajouter manuellement votre télévision : https://roam.msd3.io/fr/manually-add-tv/"
+                        "value": "Si Roam ne découvre pas automatiquement votre télévision, consultez ce guide pour ajouter manuellement votre télévision : https://scottdriggers.com/roam/fr/manually-add-tv/"
                     }
                 },
                 "fr-CA": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Si Roam ne découvre pas automatiquement votre téléviseur, consultez ce guide pour ajouter manuellement votre téléviseur : https://roam.msd3.io/fr-CA/manually-add-tv/"
+                        "value": "Si Roam ne découvre pas automatiquement votre téléviseur, consultez ce guide pour ajouter manuellement votre téléviseur : https://scottdriggers.com/roam/fr-CA/manually-add-tv/"
                     }
                 },
                 "it": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Se Roam non sta scoprendo automaticamente la tua TV, controlla questa guida per aggiungere manualmente la tua TV: https://roam.msd3.io/it/manually-add-tv/"
+                        "value": "Se Roam non sta scoprendo automaticamente la tua TV, controlla questa guida per aggiungere manualmente la tua TV: https://scottdriggers.com/roam/it/manually-add-tv/"
                     }
                 },
                 "pa": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "ਜੇ Roam ਤੁਹਾਡੇ TV ਨੂੰ ਆਪਣੇ ਆਪ ਨਹੀਂ ਖੋਜ ਰਿਹਾ ਹੈ, ਤਾਂ ਆਪਣੇ TV ਨੂੰ ਮੈਨੁਅਲ ਤੌਰ 'ਤੇ ਸ਼ਾਮਲ ਕਰਨ ਲਈ ਇਸ ਗਾਈਡ ਨੂੰ ਚੈੱਕ ਕਰੋ: https://roam.msd3.io/pa/manually-add-tv/"
+                        "value": "ਜੇ Roam ਤੁਹਾਡੇ TV ਨੂੰ ਆਪਣੇ ਆਪ ਨਹੀਂ ਖੋਜ ਰਿਹਾ ਹੈ, ਤਾਂ ਆਪਣੇ TV ਨੂੰ ਮੈਨੁਅਲ ਤੌਰ 'ਤੇ ਸ਼ਾਮਲ ਕਰਨ ਲਈ ਇਸ ਗਾਈਡ ਨੂੰ ਚੈੱਕ ਕਰੋ: https://scottdriggers.com/roam/pa/manually-add-tv/"
                     }
                 },
                 "pt-BR": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Se o Roam não está descobrindo automaticamente sua televisão, verifique este guia para adicionar manualmente sua TV: https://roam.msd3.io/pt-BR/manually-add-tv/"
+                        "value": "Se o Roam não está descobrindo automaticamente sua televisão, verifique este guia para adicionar manualmente sua TV: https://scottdriggers.com/roam/pt-BR/manually-add-tv/"
                     }
                 },
                 "pt-PT": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Se o Roam não está a descobrir automaticamente a sua TV, consulte este guia para adicionar manualmente a sua TV: https://roam.msd3.io/pt-PT/manually-add-tv/"
+                        "value": "Se o Roam não está a descobrir automaticamente a sua TV, consulte este guia para adicionar manualmente a sua TV: https://scottdriggers.com/roam/pt-PT/manually-add-tv/"
                     }
                 },
                 "vi": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "Nếu Roam không tự động phát hiện tivi của bạn, hãy kiểm tra hướng dẫn này để thêm tivi của bạn một cách thủ công: https://roam.msd3.io/vi/manually-add-tv/"
+                        "value": "Nếu Roam không tự động phát hiện tivi của bạn, hãy kiểm tra hướng dẫn này để thêm tivi của bạn một cách thủ công: https://scottdriggers.com/roam/vi/manually-add-tv/"
                     }
                 },
                 "zh-Hans": {
                     "stringUnit": {
                         "state": "translated",
-                        "value": "如果Roam未能自动发现您的电视，请查阅此指南手动添加您的电视：https://roam.msd3.io/zh-Hans/manually-add-tv/"
+                        "value": "如果Roam未能自动发现您的电视，请查阅此指南手动添加您的电视：https://scottdriggers.com/roam/zh-Hans/manually-add-tv/"
                     }
                 }
             }

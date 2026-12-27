@@ -55,7 +55,7 @@ struct AboutView: View {
                 .focusable()
 
                 LabeledContent(String(localized: "Support Page", comment: "Version label in about page for the app")) {
-                    Link("https://roam.msd3.io", destination: URL(string: "https://roam.msd3.io")!)
+                    Link(roamSupportURL.absoluteString, destination: roamSupportURL)
                         .font(.body)
                         .foregroundStyle(.secondary, .secondary)
                         .lineLimit(1)

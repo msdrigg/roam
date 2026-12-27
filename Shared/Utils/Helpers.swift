@@ -728,26 +728,30 @@ public func isHiddenMessage(_ message: String) -> Bool {
     return hiddenPatterns.contains(where: message.hasPrefix)
 }
 
+var roamSupportURL: URL {
+    URL(string: String(localized: "https://scottdriggers.com/roam/"))!
+}
+
 func expandMessagingText(_ message: String) -> String {
     let replacements: [(Regex, String)] = [
         // swiftlint:disable:next force_try
         (try! Regex(":manually[-_]add[-_]tv:"), String(
             localized: ":manually-add-tv:",
-            defaultValue: "You can find the instructions for how to manually add a TV here: https://roam.msd3.io/manually-add-tv/",
-            comment: "Help text. Note that the URL can be localized with https://roam.msd3.io/<lang>/manually-add-tv/"
+            defaultValue: "You can find the instructions for how to manually add a TV here: https://scottdriggers.com/roam/manually-add-tv/",
+            comment: "Use https://scottdriggers.com/roam/<lang>/manually-add-tv/ for translated guides."
         )),
         // swiftlint:disable:next force_try
         (try! Regex(":manually[-_]add[-_]tv[-_]full:"), String(
             localized: ":manually-add-tv-full:",
             // swiftlint:disable:next line_length
-            defaultValue: "Hi, it sounds like you are having trouble connecting to your Roku TV. If the Roam app isn't automatically detecting your TV, you can manually add it by following the instructions here: https://roam.msd3.io/manually-add-tv/",
-            comment: "Help text. Note that the URL can be localized with https://roam.msd3.io/<lang>/manually-add-tv/"
+            defaultValue: "Hi, it sounds like you are having trouble connecting to your Roku TV. If the Roam app isn't automatically detecting your TV, you can manually add it by following the instructions here: https://scottdriggers.com/roam/manually-add-tv/",
+            comment: "Use https://scottdriggers.com/roam/<lang>/manually-add-tv/ for translated guides."
         )),
         // swiftlint:disable:next force_try
         (try! Regex(":help[-_]share[-_]diagnostics:"), String(
             localized: ":help-share-diagnostics:",
             defaultValue: "To share diagnostics, click the plus button at the bottom of the chat window and then click \"Attach diagnostics\"",
-            comment: "Help text. Note that the URL can be localized with https://roam.msd3.io/<lang>/manually-add-tv/"
+            comment: "Instructions for attaching diagnostics in the support chat."
         )),
         // swiftlint:disable:next force_try
         (try! Regex(":message[-_]from[-_]roam[-_]title:"), String(
