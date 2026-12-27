@@ -43,6 +43,10 @@ main.container {
     padding-block: 36px 56px;
 }
 
+main.container:has(.back-link) {
+    padding-block-start: 0;
+}
+
 .footer, .footer nav, .footer a, .overview-links {
     display: flex;
     align-items: center;
@@ -78,9 +82,10 @@ main.container {
 .back-link {
     display: inline-flex;
     align-items: center;
-    gap: 9px;
+    gap: 4px;
+    padding-inline-start: 2px;
     min-height: 44px;
-    margin-block: -12px 18px;
+    margin-block: -12px 10px;
 }
 
 .back-link::before {
