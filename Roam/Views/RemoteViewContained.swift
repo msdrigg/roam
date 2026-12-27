@@ -1054,6 +1054,7 @@
                 }
                 .buttonStyle(.plain)
                 .padding(.bottom, 8)
+                .preference(key: BottomBannerVisibleKey.self, value: true)
             }
             // Suppress the unread-developer-message banner under
             // screenshot tests - it's data-driven by an untrusted
