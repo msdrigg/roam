@@ -328,4 +328,4 @@ Known Organizer-only history:
 | `demandSharedModelContainer`, sqlite SIGKILLs, iOS app | 1.48 | Pre-GRDB, pre-upload |
 | dyld `Library not loaded: RoamGRDB.framework`, iOS 27 | 1.50 | Fixed in `432d7c6` |
 | `0xdead10cc`, `DatabaseFileLock` write under `WatchConnectivity.handleAddDevices`, watch app | 1.61 | Fixed in 1.62 (assertion across the device sync); rule `watch-device-sync-lock-suspension` |
-
+| `0xc51bad02` CAROUSEL `CSLHandleBackgroundWCSessionAction`, 25s wall clock, main thread idle, watch app | 1.66 | Fix in the release after 1.71 (`handle(_:)` in `RoamWatchAppDelegate.swift` completes the task) |

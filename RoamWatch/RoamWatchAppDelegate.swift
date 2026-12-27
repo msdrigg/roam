@@ -1,6 +1,7 @@
 import WatchKit
 import UserNotifications
 import Combine
+import WatchConnectivity
 
 @MainActor
 final class RoamWatchAppDelegate: NSObject, ObservableObject {
@@ -8,6 +9,7 @@ final class RoamWatchAppDelegate: NSObject, ObservableObject {
     @Published var networkMonitor: NetworkMonitor
     let privateListening = WatchPrivateListening()
     let controlRestriction = WatchControlRestriction()
+    private let connectivityTasks = WatchConnectivityBackgroundTasks()
 
     override init() {
         self.navigationPath = NavigationManager()
@@ -32,6 +34,23 @@ final class RoamWatchAppDelegate: NSObject, ObservableObject {
 }
 
 extension RoamWatchAppDelegate: WKApplicationDelegate {
+    func handle(_ backgroundTasks: Set<WKRefreshBackgroundTask>) {
+        for task in backgroundTasks {
+            switch task {
+            case let task as WKWatchConnectivityRefreshBackgroundTask:
+                connectivityTasks.hold(task)
+            case let task as WKSnapshotRefreshBackgroundTask:
+                task.setTaskCompleted(
+                    restoredDefaultState: false,
+                    estimatedSnapshotExpiration: .distantFuture,
+                    userInfo: nil
+                )
+            default:
+                task.setTaskCompletedWithSnapshot(false)
+            }
+        }
+    }
+
     func didReceiveRemoteNotification(
         _ userInfo: [AnyHashable: Any],
         fetchCompletionHandler completionHandler: @escaping (WKBackgroundFetchResult) -> Void
@@ -131,5 +150,52 @@ extension RoamWatchAppDelegate: UNUserNotificationCenterDelegate {
             self.refreshMessages()
         }
         completionHandler(.badge)
+    }
+}
+
+/// Holds WatchConnectivity background tasks until the session has delivered
+/// everything. watchOS kills the app with 0xc51bad02 if one is still open when
+/// its wall-clock allowance runs out.
+@MainActor
+final class WatchConnectivityBackgroundTasks {
+    private var held: Set<WKWatchConnectivityRefreshBackgroundTask> = []
+    private var observations: [NSKeyValueObservation] = []
+
+    func hold(_ task: WKWatchConnectivityRefreshBackgroundTask) {
+        Log.watch.notice("Holding a WatchConnectivity background task")
+        observeSession()
+        held.insert(task)
+        task.expirationHandler = { [weak self] in
+            Task { @MainActor in self?.completeAll(reason: "expiring") }
+        }
+        completeIfDelivered()
+    }
+
+    private func observeSession() {
+        guard observations.isEmpty else { return }
+        let session = WCSession.default
+        observations = [
+            session.observe(\.activationState) { [weak self] _, _ in
+                Task { @MainActor in self?.completeIfDelivered() }
+            },
+            session.observe(\.hasContentPending) { [weak self] _, _ in
+                Task { @MainActor in self?.completeIfDelivered() }
+            },
+        ]
+    }
+
+    private func completeIfDelivered() {
+        let session = WCSession.default
+        guard session.activationState == .activated, !session.hasContentPending else { return }
+        completeAll(reason: "delivered")
+    }
+
+    private func completeAll(reason: String) {
+        guard !held.isEmpty else { return }
+        Log.watch.notice("Completing \(self.held.count, privacy: .public) WatchConnectivity background tasks: \(reason, privacy: .public)")
+        for task in held {
+            task.setTaskCompletedWithSnapshot(false)
+        }
+        held.removeAll()
     }
 }
