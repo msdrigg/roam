@@ -2,16 +2,35 @@
 hide_table_of_contents: true
 ---
 
+import GuideStep from "@site/src/components/GuideStep"
+
 # Thêm TV Thủ Công
 
-1. Tìm địa chỉ IP của TV của bạn
-    - Bật TV và vào **Cài đặt** > **Mạng** > **Giới thiệu**
-    - Nếu bạn không có điều khiển vật lý hoặc không có cách nào khác để điều khiển TV, hãy kiểm tra giao diện quản trị của router tại nhà bạn hoặc danh sách máy khách DHCP để tìm địa chỉ IP của Roku
-    - Địa chỉ IP nên có dạng 10.x.x.x, 172.x.x.x, 173.x.x.x hoặc 192.168.x.x
-    - Trang này có thể liệt kê một địa chỉ "Gateway" và một "Địa chỉ IP". Hãy chắc chắn rằng bạn KHÔNG sử dụng địa chỉ "Gateway"
-2. Truy cập vào cài đặt Roam và nhấn "Thêm thiết bị thủ công"
-3. Đặt tên cho thiết bị theo ý muốn của bạn, và nhập chính xác địa chỉ IP thiết bị như hiển thị trên Roku TV
-4. Nhấn Lưu. Bây giờ Roku của bạn sẽ có thể kết nối và hoạt động bình thường
+<GuideStep screen="network" example="Giới thiệu · Ví dụ" ip="Địa chỉ IP" gateway="Cổng mặc định">
+
+## 1. Tìm địa chỉ IP của TV của bạn
+
+Bật TV và vào **Cài đặt** > **Mạng** > **Giới thiệu**. Dùng **địa chỉ IP** của Roku. Địa chỉ cổng mặc định là của bộ định tuyến.
+
+Nếu bạn không có điều khiển vật lý hoặc không có cách nào khác để điều khiển TV, hãy kiểm tra giao diện quản trị của router tại nhà bạn hoặc danh sách máy khách DHCP để tìm địa chỉ IP của Roku.
+
+</GuideStep>
+
+<GuideStep screen="settings" alt="Nút dấu cộng trong cài đặt Roam">
+
+## 2. Mở cài đặt Roam
+
+Trên iPhone hoặc iPad, chạm vào **+** trong cài đặt Roam. Trên máy Mac, bấm **Thêm thiết bị thủ công** trong mục **Thiết bị**.
+
+</GuideStep>
+
+<GuideStep screen="add" alt="Ô nhập địa chỉ IP trên màn hình thêm thiết bị">
+
+## 3. Nhập địa chỉ
+
+Nhập bốn số hiện trên Roku, cách nhau bằng dấu chấm, vào ô **Địa chỉ IP**. Roam sẽ tự động kết nối và thêm thiết bị.
+
+</GuideStep>
 
 ## Nếu bạn thêm TV thủ công mà Roam vẫn không kết nối được hoặc kết nối không hoạt động đúng thì sao?
 

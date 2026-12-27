@@ -2,16 +2,35 @@
 hide_table_of_contents: true
 ---
 
+import GuideStep from "@site/src/components/GuideStep"
+
 # Manu-manong Pagdaragdag ng TV
 
-1. Hanapin ang IP Address ng iyong TV
-    - Buksan ang iyong TV at pumunta sa **Settings** > **Network** > **About**
-    - Kung wala kang pisikal na remote o ibang paraan para makontrol ang TV, tingnan ang admin interface ng iyong home router o ang DHCP client list para makita ang IP address ng Roku
-    - Karaniwang ganito ang itsura ng IP Address: 10.x.x.x, 172.x.x.x, 173.x.x.x o 192.168.x.x
-    - Maaari ring makita sa page na ito ang "Gateway" address at "IP Address". Siguraduhing HINDI ang "Gateway" address ang gagamitin mo
-2. Pumunta sa Roam settings at i-click ang "Add a device manually"
-3. Bigyan ng pangalan ang iyong device ayon sa gusto mo, at ilagay nang eksakto ang IP address gaya ng nakalagay sa Roku TV
-4. I-click ang Save. Ngayon, dapat makakonekta at gumana na nang normal ang iyong Roku
+<GuideStep screen="network" example="About · Halimbawa" ip="IP Address" gateway="Gateway">
+
+## 1. Hanapin ang IP Address ng iyong TV
+
+Buksan ang iyong TV at pumunta sa **Settings** > **Network** > **About**. Gamitin ang **IP address** ng Roku. Ang gateway ay para sa router.
+
+Kung wala kang pisikal na remote o ibang paraan para makontrol ang TV, tingnan ang admin interface ng iyong home router o ang DHCP client list para makita ang IP address ng Roku.
+
+</GuideStep>
+
+<GuideStep screen="settings" alt="Button na plus sa mga setting ng Roam">
+
+## 2. Buksan ang mga setting ng Roam
+
+Sa iPhone o iPad, i-tap ang **+** sa mga setting ng Roam. Sa Mac, i-click ang **Manu-manong magdagdag ng aparato** sa **Mga Device**.
+
+</GuideStep>
+
+<GuideStep screen="add" alt="Field ng IP address sa pagdagdag ng device">
+
+## 3. Ilagay ang address
+
+Sa **IP Address**, ilagay ang apat na numero sa Roku kasama ang mga tuldok. Awtomatikong kokonekta ang Roam at idaragdag ang device.
+
+</GuideStep>
 
 ## Paano kung manu-manong mo nang naidagdag ang TV pero hindi pa rin makakonekta ang Roam o hindi gumagana nang tama ang koneksyon?
 

@@ -2,9 +2,13 @@
 hide_table_of_contents: true
 ---
 
+import GuideStep from "@site/src/components/GuideStep"
+
 # Touch Pad Gestures
 
 The touch pad (touchpad, trackpad or swipe mode) is an optional gesture surface on iPhone and iPad that replaces the remote's arrow and OK buttons. You swipe and tap on one big pad instead of pressing buttons, a bit like the touch surface on a Siri Remote.
+
+<GuideStep screen="behavior" alt="The Use touch pad instead of buttons switch under Behavior in Roam settings">
 
 ## Turning the touch pad on or off
 
@@ -14,12 +18,18 @@ The touch pad (touchpad, trackpad or swipe mode) is an optional gesture surface 
 -   When VoiceOver or Switch Control is on, Roam shows the normal buttons instead of the touch pad.
 -   The touch pad is only on iPhone and iPad. Mac, Apple Watch and Vision Pro always use buttons.
 
+</GuideStep>
+
+<GuideStep screen="touchpad" alt="Roam touch pad with the volume strip on the left edge and the Back button in the lower right">
+
 ## Layout of the touch pad
 
 -   **Top bar**: the TV's name, with **Power** in the top right corner. On iPad, headphones mode (private listening) is in the top left corner, and the keyboard and voice search buttons are below the pad. On iPhone, the headphones, keyboard and voice search buttons are usually in the bar below the pad.
 -   **Main area**: swipe, tap and hold here to move around the TV screen.
 -   **Left edge**: a volume strip (the volume rail) runs down the left edge of the pad.
 -   **Back button**: in the bottom right corner of the pad (bottom left in right-to-left languages).
+
+</GuideStep>
 
 ## Roku touch pad gestures
 

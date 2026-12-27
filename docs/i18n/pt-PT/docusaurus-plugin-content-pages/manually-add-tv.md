@@ -2,16 +2,35 @@
 hide_table_of_contents: true
 ---
 
+import GuideStep from "@site/src/components/GuideStep"
+
 # Adicionar uma TV Manualmente
 
-1. Encontre o Endereço IP da sua TV
-    - Ligue a sua TV e navegue até **Definições** > **Rede** > **Sobre**
-    - Se não tiver um comando físico ou outra forma de controlar a TV, verifique a interface de administração do seu router doméstico ou a lista de clientes DHCP para encontrar o endereço IP da Roku
-    - O Endereço IP deve ter o formato 10.x.x.x, 172.x.x.x, 173.x.x.x ou 192.168.x.x
-    - Nesta página pode estar listado um endereço "Gateway" e um "Endereço IP". Certifique-se de que NÃO está a usar o endereço "Gateway"
-2. Aceda às definições do Roam e clique em "Adicionar dispositivo manualmente"
-3. Dê o nome que quiser ao seu dispositivo e insira o IP do dispositivo exatamente como aparece na Roku TV
-4. Clique em Guardar. Agora a sua Roku deve conseguir ligar-se e funcionar normalmente
+<GuideStep screen="network" example="Sobre · Exemplo" ip="Endereço IP" gateway="Gateway">
+
+## 1. Encontre o Endereço IP da sua TV
+
+Ligue a sua TV e navegue até **Definições** > **Rede** > **Sobre**. Use o **endereço IP** do Roku. O gateway é o seu router.
+
+Se não tiver um comando físico ou outra forma de controlar a TV, verifique a interface de administração do seu router doméstico ou a lista de clientes DHCP para encontrar o endereço IP da Roku.
+
+</GuideStep>
+
+<GuideStep screen="settings" alt="Botão de mais nas definições do Roam">
+
+## 2. Abra as definições do Roam
+
+No iPhone ou iPad, toque em **+** nas definições do Roam. No Mac, clique em **Adicionar um dispositivo manualmente** em **Dispositivos**.
+
+</GuideStep>
+
+<GuideStep screen="add" alt="Campo do endereço IP ao adicionar um dispositivo">
+
+## 3. Introduza o endereço
+
+Em **Endereço IP**, escreva os quatro números apresentados no Roku, separados por pontos. O Roam liga-se e adiciona o dispositivo automaticamente.
+
+</GuideStep>
 
 ## E se adicionar a TV manualmente, mas o Roam continuar sem conseguir conectar ou a ligação não funcionar corretamente?
 

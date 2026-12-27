@@ -2,16 +2,35 @@
 hide_table_of_contents: true
 ---
 
+import GuideStep from "@site/src/components/GuideStep"
+
 # 手动添加电视
 
-1. 查找您电视的 IP 地址
-    - 打开电视，进入 **设置** > **网络** > **关于**
-    - 如果您没有实体遥控器或其他方式来控制电视，请在家用路由器的管理界面或 DHCP 客户端列表中查找 Roku 的 IP 地址
-    - IP 地址通常类似于 10.x.x.x、172.x.x.x、173.x.x.x 或 192.168.x.x
-    - 该页面可能显示“网关”地址和“IP 地址”。请确保您没有使用“网关”地址
-2. 打开 Roam 设置并点击“手动添加设备”
-3. 设备名称可自行设定，并请严格按照 Roku 电视上显示的 IP 填写设备 IP
-4. 点击保存。现在您的 Roku 应该可以正常连接和工作了
+<GuideStep screen="network" example="关于 · 示例" ip="IP 地址" gateway="网关">
+
+## 1. 查找您电视的 IP 地址
+
+打开电视，进入 **设置** > **网络** > **关于**。 请使用 Roku 的 **IP 地址**。网关地址是路由器的地址。
+
+如果您没有实体遥控器或其他方式来控制电视，请在家用路由器的管理界面或 DHCP 客户端列表中查找 Roku 的 IP 地址。
+
+</GuideStep>
+
+<GuideStep screen="settings" alt="Roam 设置中的加号按钮">
+
+## 2. 打开 Roam 设置
+
+在 iPhone 或 iPad 上，轻点 Roam 设置中的 **+**。在 Mac 上，点按“设备”下方的“手动添加设备”。
+
+</GuideStep>
+
+<GuideStep screen="add" alt="添加设备页面上的 IP 地址输入框">
+
+## 3. 输入地址
+
+在“IP 地址”栏中输入 Roku 上显示的四组数字，组与组之间用英文句点隔开。Roam 会自动连接并添加设备。
+
+</GuideStep>
 
 ## 如果您手动添加电视后 Roam 仍无法连接或连接不正常怎么办？
 

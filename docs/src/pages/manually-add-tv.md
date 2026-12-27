@@ -2,20 +2,37 @@
 hide_table_of_contents: true
 ---
 
-# Manually Adding a TV
+import GuideStep from "@site/src/components/GuideStep"
 
-1. Find your TV's IP Address
-    - Turn on your TV and navigate to **Settings** > **Network** > **About**
-    - If you do not have a physical remote or another way to control the TV, check your home router's admin interface or DHCP client list for the Roku's IP address instead
-    - The IP Address should look like 10.x.x.x, 172.x.x.x, 173.x.x.x or 192.168.x.x
-    - This page may list a "Gateway" address and an "IP Address". Make sure you are NOT using the "Gateway" address
-2. Navigate to Roam settings and click "Add a device manually"
-3. Name your device however you want to, and enter the device IP exactly as shown on the Roku TV
-4. Click Save. Now your Roku should be able to connect and function normally
+# Manually add a TV
 
-## What if you add the TV manually and Roam still can't connect or the connection isn't working properly?
+<GuideStep screen="network" example="About · Example" ip="IP Address" gateway="Gateway">
 
-If Roam still can't control your Roku, please try the following steps
+## 1. Find your Roku’s IP address
+
+On your Roku, go to **Settings** > **Network** > **About**. Use the number next to **IP address**. The gateway belongs to your router.
+
+No remote? Check the list of connected devices in your router’s app or admin page.
+
+</GuideStep>
+
+<GuideStep screen="settings" alt="The plus button beside the devices in Roam settings">
+
+## 2. Open Roam settings
+
+On iPhone or iPad, tap **+** in Roam’s **Settings**. On Mac, click **Add a device manually** under **Devices**.
+
+</GuideStep>
+
+<GuideStep screen="add" alt="The IP Address field on the Add Device screen">
+
+## 3. Enter the address
+
+Type all four numbers, including the dots, in **IP Address**. Use the address on your own Roku. Roam connects and adds it automatically.
+
+</GuideStep>
+
+## If Roam still can’t connect
 
 -   [WatchOS ONLY]: Please go to **Settings -> System -> Advanced System Settings -> Control by mobile apps** and make sure it is set to **Permissive**
 -   Make sure your iOS device is connected to the same WiFi network as your Roku TV

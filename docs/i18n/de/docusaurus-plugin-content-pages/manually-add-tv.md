@@ -2,16 +2,35 @@
 hide_table_of_contents: true
 ---
 
+import GuideStep from "@site/src/components/GuideStep"
+
 # TV manuell hinzufügen
 
-1. Finde die IP-Adresse deines TVs
-    - Schalte deinen TV ein und gehe zu **Einstellungen** > **Netzwerk** > **Informationen**
-    - Falls du keine physische Fernbedienung oder eine andere Möglichkeit hast, den TV zu steuern, schaue stattdessen in der Admin-Oberfläche deines Routers oder in der Liste der DHCP-Clients nach der IP-Adresse des Roku
-    - Die IP-Adresse sollte so aussehen: 10.x.x.x, 172.x.x.x, 173.x.x.x oder 192.168.x.x
-    - Auf dieser Seite werden möglicherweise eine „Gateway“-Adresse und eine „IP-Adresse“ angezeigt. Stelle sicher, dass du NICHT die „Gateway“-Adresse verwendest
-2. Navigiere zu den Roam-Einstellungen und klicke auf „Gerät manuell hinzufügen“
-3. Vergib einen beliebigen Namen für dein Gerät und gib die IP-Adresse exakt so ein, wie sie auf deinem Roku TV angezeigt wird
-4. Klicke auf Speichern. Jetzt sollte sich dein Roku verbinden und normal funktionieren
+<GuideStep screen="network" example="Informationen · Beispiel" ip="IP-Adresse" gateway="Gateway">
+
+## 1. Finde die IP-Adresse deines TVs
+
+Schalte deinen TV ein und gehe zu **Einstellungen** > **Netzwerk** > **Informationen**. Verwende die **IP-Adresse** deines Roku. Das Gateway ist dein Router.
+
+Falls du keine physische Fernbedienung oder eine andere Möglichkeit hast, den TV zu steuern, schaue stattdessen in der Admin-Oberfläche deines Routers oder in der Liste der DHCP-Clients nach der IP-Adresse des Roku.
+
+</GuideStep>
+
+<GuideStep screen="settings" alt="Plustaste in den Geräteeinstellungen von Roam">
+
+## 2. Roam-Einstellungen öffnen
+
+Tippe auf dem iPhone oder iPad in den **Einstellungen** von Roam auf **+**. Klicke auf dem Mac unter **Geräte** auf **Gerät manuell hinzufügen**.
+
+</GuideStep>
+
+<GuideStep screen="add" alt="Feld für die IP-Adresse beim Hinzufügen eines Geräts">
+
+## 3. Adresse eingeben
+
+Gib unter **IP-Adresse** alle vier Zahlen deines Roku mit den Punkten ein. Roam stellt die Verbindung her und fügt das Gerät automatisch hinzu.
+
+</GuideStep>
 
 ## Was tun, wenn du das TV-Gerät manuell hinzufügst und Roam es trotzdem nicht finden kann oder die Verbindung nicht richtig funktioniert?
 

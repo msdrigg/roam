@@ -2,16 +2,35 @@
 hide_table_of_contents: true
 ---
 
+import GuideStep from "@site/src/components/GuideStep"
+
 # Aggiunta manuale di una TV
 
-1. Trova l'indirizzo IP della tua TV
-    - Accendi la TV e vai su **Impostazioni** > **Rete** > **Informazioni**
-    - Se non hai un telecomando fisico o un altro modo per controllare la TV, controlla invece l'interfaccia di amministrazione del tuo router di casa o l'elenco dei client DHCP per trovare l'indirizzo IP della Roku
-    - L'indirizzo IP dovrebbe assomigliare a 10.x.x.x, 172.x.x.x, 173.x.x.x o 192.168.x.x
-    - In questa pagina potrebbero essere elencati sia un indirizzo "Gateway" che un "Indirizzo IP". Assicurati di NON usare l'indirizzo "Gateway"
-2. Vai alle impostazioni di Roam e clicca su "Aggiungi un dispositivo manualmente"
-3. Dai un nome al tuo dispositivo come preferisci e inserisci l'indirizzo IP esattamente come mostrato sulla Roku TV
-4. Clicca su Salva. Ora la tua Roku dovrebbe potersi connettere e funzionare normalmente
+<GuideStep screen="network" example="Informazioni · Esempio" ip="Indirizzo IP" gateway="Gateway">
+
+## 1. Trova l'indirizzo IP della tua TV
+
+Accendi la TV e vai su **Impostazioni** > **Rete** > **Informazioni**. Usa l’**indirizzo IP** del Roku. Il gateway è il router.
+
+Se non hai un telecomando fisico o un altro modo per controllare la TV, controlla invece l'interfaccia di amministrazione del tuo router di casa o l'elenco dei client DHCP per trovare l'indirizzo IP della Roku.
+
+</GuideStep>
+
+<GuideStep screen="settings" alt="Pulsante più nelle impostazioni di Roam">
+
+## 2. Apri le impostazioni di Roam
+
+Su iPhone o iPad, tocca **+** nelle impostazioni di Roam. Sul Mac, fai clic su **Aggiungi un dispositivo manualmente** in **Dispositivi**.
+
+</GuideStep>
+
+<GuideStep screen="add" alt="Campo per l’indirizzo IP nella schermata di aggiunta del dispositivo">
+
+## 3. Inserisci l’indirizzo
+
+In **Indirizzo IP**, digita i quattro numeri visualizzati sul Roku, separati dai punti. Roam si connette e aggiunge automaticamente il dispositivo.
+
+</GuideStep>
 
 ## Cosa succede se aggiungi manualmente la TV ma Roam non riesce comunque a connettersi o la connessione non funziona correttamente?
 

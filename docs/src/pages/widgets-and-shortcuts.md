@@ -2,17 +2,23 @@
 hide_table_of_contents: true
 ---
 
+import GuideStep from "@site/src/components/GuideStep"
+
 # Widgets, Controls, Siri and Shortcuts
 
 Roam can control your TV without opening the app, from Home Screen widgets, Lock Screen widgets, Control Center controls, Siri and the Shortcuts app. Widgets and Control Center controls work with Roku devices only. They do not offer an Apple TV.
 
+<GuideStep screen="widget" alt="Roam’s medium remote widget with navigation on the left and playback, power and volume on the right">
+
 ## Adding a widget
 
 1. On iPhone or iPad, touch and hold an empty part of the Home Screen until the apps jiggle, then tap **Edit -> Add Widget** (or the **+** button).
-2. Search for **Roam** and pick a widget and size.
+2. Search for **Roam** and pick a widget and size. For navigation and playback together, choose the medium remote shown here.
 3. Tap **Add Widget**.
 
 On Mac, right-click the desktop and choose **Edit Widgets**, then search for Roam.
+
+</GuideStep>
 
 ## Widgets Roam offers
 

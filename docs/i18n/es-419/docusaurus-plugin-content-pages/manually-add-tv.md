@@ -2,16 +2,35 @@
 hide_table_of_contents: true
 ---
 
+import GuideStep from "@site/src/components/GuideStep"
+
 # Agregar una TV manualmente
 
-1. Encuentra la dirección IP de tu TV
-    - Enciende tu TV y navega a **Configuración** > **Red** > **Acerca de**
-    - Si no tienes un control remoto físico u otra forma de controlar la TV, revisa la interfaz de administración de tu router doméstico o la lista de clientes DHCP para encontrar la dirección IP del Roku
-    - La dirección IP debería verse como 10.x.x.x, 172.x.x.x, 173.x.x.x o 192.168.x.x
-    - En esta página puede aparecer una dirección de "Gateway" y una "Dirección IP". Asegúrate de NO estar usando la dirección de "Gateway"
-2. Ve a la configuración de Roam y haz clic en "Agregar un dispositivo manualmente"
-3. Nombra tu dispositivo como quieras e ingresa la IP exactamente como aparece en el Roku TV
-4. Haz clic en Guardar. Ahora tu Roku debería poder conectarse y funcionar normalmente
+<GuideStep screen="network" example="Acerca de · Ejemplo" ip="Dirección IP" gateway="Puerta de enlace">
+
+## 1. Encuentra la dirección IP de tu TV
+
+Enciende tu TV y navega a **Configuración** > **Red** > **Acerca de**. Usa la **dirección IP** del Roku. La puerta de enlace corresponde al router.
+
+Si no tienes un control remoto físico u otra forma de controlar la TV, revisa la interfaz de administración de tu router doméstico o la lista de clientes DHCP para encontrar la dirección IP del Roku.
+
+</GuideStep>
+
+<GuideStep screen="settings" alt="Botón más en la configuración de Roam">
+
+## 2. Abre la configuración de Roam
+
+En el iPhone o iPad, toca **+** en la configuración de Roam. En Mac, haz clic en **Agregar un dispositivo manualmente** en **Dispositivos**.
+
+</GuideStep>
+
+<GuideStep screen="add" alt="Campo de dirección IP al agregar un dispositivo">
+
+## 3. Ingresa la dirección
+
+Escribe los cuatro números de tu Roku con los puntos en **Dirección IP**. Roam se conecta y agrega el dispositivo automáticamente.
+
+</GuideStep>
 
 ## ¿Qué hacer si agregas la TV manualmente y Roam aún no puede conectarse o la conexión no funciona correctamente?
 
