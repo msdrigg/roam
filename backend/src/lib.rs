@@ -72,7 +72,7 @@ pub struct AppContext {
     openai_api_key: Option<String>,
     ai_responder_model: String,
     ai_responder_delay: Duration,
-    ai_responder_docs: Arc<ai_responder::DocsIndex>,
+    ai_responder_docs: Arc<ai_responder::SupportKnowledge>,
     discord_post_crashes: bool,
     slash_commands_bot: String,
     discord_admin_user_ids: Arc<Vec<i64>>,
@@ -99,15 +99,7 @@ impl AppContext {
                 cli.discord_guild_id,
             )
         });
-        let ai_responder_docs = ai_responder::DocsIndex::load(&cli.ai_responder_docs_dir)
-            .unwrap_or_else(|err| {
-                tracing::warn!(
-                    error = ?err,
-                    docs_dir = %cli.ai_responder_docs_dir,
-                    "Could not load AI responder docs directory; using bundled fallback docs"
-                );
-                ai_responder::DocsIndex::fallback()
-            });
+        let ai_responder_docs = ai_responder::SupportKnowledge::load(&cli.ai_responder_docs_dir);
         let apns_client = ApnsClient::new(
             cli.apns_key_id,
             cli.apns_team_id,
@@ -318,7 +310,7 @@ impl AppContext {
         self.ai_responder_delay
     }
 
-    pub fn ai_responder_docs(&self) -> Arc<ai_responder::DocsIndex> {
+    pub fn ai_responder_docs(&self) -> Arc<ai_responder::SupportKnowledge> {
         self.ai_responder_docs.clone()
     }
 

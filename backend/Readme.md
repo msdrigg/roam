@@ -20,8 +20,11 @@ The responder is intentionally conservative:
 -   It only considers messages sent by the bridge bot in threads that map to a known Roam user.
 -   It waits `AI_RESPONDER_DELAY_SECONDS` seconds, default `30`, before answering. If the user sends another message during that window, the older pending response is cancelled.
 -   Before answering, it re-reads the thread. If human support or the AI bot already replied after the triggering user message, it skips the response.
--   It uses the OpenAI Responses API with two function tools: `search_roam_docs` and `bring_in_human_support`.
--   `search_roam_docs` searches local Markdown/MDX docs from `AI_RESPONDER_DOCS_DIR`. The Fly image copies `docs/src/pages` into `/app/docs/pages`; if that directory is missing, the binary falls back to bundled Roam support notes.
+-   It makes one OpenAI Responses API call per reply, with two function tools: `bring_in_human_support` and `reply_and_bring_in_human_support`.
+-   Every call carries the whole knowledge base: the support notes in `src/ai_responder_roam_docs.md`, then the website pages listed in `KNOWLEDGE_PAGES`, read from `AI_RESPONDER_DOCS_DIR` at startup. The notes are compiled in and win where the two disagree. Update them with each release, including the version section.
+-   The prompt and knowledge are one developer message that is identical for every thread, so OpenAI caches it. Anything that varies (date, version, conversation) goes in the user message after it. The `OpenAI usage` log line shows cached and uncached tokens.
+-   Rate limits, timeouts and server errors are retried twice. If a reply still cannot be produced, the thread is handed to human support.
+-   Images and files are not sent to OpenAI, only their filenames.
 -   `bring_in_human_support` posts a hidden Discord message that mentions `AI_RESPONDER_HUMAN_SUPPORT_USER_ID`.
 
 Human handoff messages start with `!HiddenMessage`, for example:
@@ -78,7 +81,7 @@ AI_RESPONDER_DISCORD_TOKEN=
 AI_RESPONDER_DISCORD_BOT_ID=
 AI_RESPONDER_HUMAN_SUPPORT_USER_ID=
 OPENAI_API_KEY=
-AI_RESPONDER_MODEL=gpt-5.5
+AI_RESPONDER_MODEL=gpt-6.1-terra
 AI_RESPONDER_DELAY_SECONDS=30
 AI_RESPONDER_DOCS_DIR=../docs/src/pages
 ```
@@ -208,7 +211,7 @@ fly secrets set \
   AI_RESPONDER_DISCORD_BOT_ID=... \
   AI_RESPONDER_HUMAN_SUPPORT_USER_ID=... \
   OPENAI_API_KEY=... \
-  AI_RESPONDER_MODEL=gpt-5.5 \
+  AI_RESPONDER_MODEL=gpt-6.1-terra \
   AI_RESPONDER_DELAY_SECONDS=30
 ```
 
