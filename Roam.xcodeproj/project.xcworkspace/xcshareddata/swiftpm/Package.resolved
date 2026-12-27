@@ -1,5 +1,5 @@
 {
-  "originHash" : "a8f8574d6be2d20fb9cdcf4fcf33bba6ffd1848f6cde396c21845eb08c7bcd7c",
+  "originHash" : "b1dd6b0d726d98d3b1a0aa0edd6365cc837f4c911bfcf4030acc3ee154d6319e",
   "pins" : [
     {
       "identity" : "grdb.swift",
@@ -24,8 +24,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/msdrigg/swift-roku-sas",
       "state" : {
-        "revision" : "99a68e6bc86ea6b3ffe1e4e3ec84d9d4e1d08069",
-        "version" : "1.1.0"
+        "revision" : "f3d49216499a72de1194e624d61072bbfe7bcded",
+        "version" : "1.1.1"
       }
     }
   ],

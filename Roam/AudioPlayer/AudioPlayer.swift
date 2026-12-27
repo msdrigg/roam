@@ -55,6 +55,14 @@ actor OpusDecoderWithJitterBuffer {
     var concealedPackets: Int64 = 0
     var bufferFillConcealedPackets: Int64 = 0
 
+    var audioSample: AudioStreamSample {
+        AudioStreamSample(
+            playedMs: Int(decodedRealPackets + concealedPackets + bufferFillConcealedPackets) * Int(globalPacketSizeMS),
+            receivedFrames: Int(decodedRealPackets),
+            concealedMs: Int(concealedPackets) * Int(globalPacketSizeMS)
+        )
+    }
+
     init(audioBuffer: TimeInterval) throws {
         let opusFormat = AVAudioFormat.roamOpusPCM(
             sampleRate: Double(globalClockRate), channels: 2)

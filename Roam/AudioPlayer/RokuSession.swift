@@ -26,7 +26,8 @@ enum HeadphonesModeError: Error, LocalizedError {
     }
 }
 
-func listenDatagram(ecpSession: ECPWebsocketClient, location: String, rtcpPort: UInt16?) async throws {
+func listenDatagram(ecpSession: ECPWebsocketClient, location: String, rtcpPort: UInt16?, metrics: AudioSessionRecorder? = nil) async throws {
+    metrics?.update { $0.beginStream(transport: PrivateListeningTransport.datagram.rawValue) }
     do {
         try await withThrowingDiscardingTaskGroup { taskGroup in
             Log.headphones.notice("Starting headphones mode")
@@ -44,7 +45,7 @@ func listenDatagram(ecpSession: ECPWebsocketClient, location: String, rtcpPort: 
                 throw HeadphonesModeError.badURL
             }
             taskGroup.addTask {
-                try await rtpSession.streamAudio()
+                try await rtpSession.streamAudio(metrics: metrics)
             }
 
             taskGroup.addTask {
@@ -557,7 +558,7 @@ actor RTPSession {
         }
     }
 
-    func streamAudio() async throws {
+    func streamAudio(metrics: AudioSessionRecorder? = nil) async throws {
         let rtpAudioPlayer = AudioPlayer()
         #if !os(macOS)
             await rtpAudioPlayer.configureAudioSession()
@@ -565,7 +566,7 @@ actor RTPSession {
 
         let result: Result<Void, Error>
         do {
-            try await playStream(rtpAudioPlayer)
+            try await playStream(rtpAudioPlayer, metrics: metrics)
             result = .success(())
         } catch {
             result = .failure(error)
@@ -580,7 +581,7 @@ actor RTPSession {
         try result.get()
     }
 
-    private func playStream(_ rtpAudioPlayer: AudioPlayer) async throws {
+    private func playStream(_ rtpAudioPlayer: AudioPlayer, metrics: AudioSessionRecorder?) async throws {
         try await withThrowingDiscardingTaskGroup { taskGroup in
             #if !os(macOS)
                 taskGroup.addTask {
@@ -591,6 +592,15 @@ actor RTPSession {
             Log.headphones.notice("Starting receiving rtp packets")
             let decoder: OpusDecoderWithJitterBuffer =
                 try OpusDecoderWithJitterBuffer(audioBuffer: Double(videoBufferMs) / 1000)
+            if let metrics {
+                taskGroup.addTask {
+                    await metrics.sample {
+                        var sample = await decoder.audioSample
+                        sample.latencyMs = Int((await rtpAudioPlayer.getOutputLatency() * 1000).rounded())
+                        return sample
+                    }
+                }
+            }
             taskGroup.addTask {
                 var count = 0
                 var lsqNo: Int64 = 0

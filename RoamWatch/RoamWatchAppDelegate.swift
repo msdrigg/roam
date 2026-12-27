@@ -110,6 +110,7 @@ extension RoamWatchAppDelegate: WKApplicationDelegate {
 
         #if !WIDGET
         reportAppLaunchAnalytics()
+        Task.detached(priority: .utility) { await AudioSessionStore.shared.sendFinished() }
         Task { await AutomatedLogUploader.shared.resumeIfEnabled() }
         Task {
             try? await Task.sleep(for: .seconds(2.5))

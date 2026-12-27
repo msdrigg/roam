@@ -24,6 +24,7 @@ enum UserDefaultKeys {
     static let mobileSASGuid = "mobileSASGuid"
     /// Per-device mobile-SAS audio sync offset in milliseconds (`[deviceId: Int]`).
     static let mobileSASDeviceOffsets = "mobileSASDeviceOffsets"
+    static let pendingAudioSessions = "pendingAudioSessions"
     static let watchPrivateListeningEnabled = "watchPrivateListeningEnabled"
 
     // Tips

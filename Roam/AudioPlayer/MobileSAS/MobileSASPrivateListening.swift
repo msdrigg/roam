@@ -21,20 +21,25 @@ func listenContinually(
     rtcpPort: UInt16?,
     deviceId: String? = nil
 ) async throws {
-    let transport = PrivateListeningTransport.configured
-    if transport != .datagram {
-        let supported = transport == .mobileSAS ? true : await ecpSession.supportsMobileSAS()
-        if supported {
-            do {
-                try await listenMobileSAS(ecpSession: ecpSession, deviceId: deviceId)
-                return
-            } catch {
-                guard transport == .automatic, MobileSASFallback.applies(to: error) else { throw error }
-                Log.headphones.warning("Mobile SAS failed (\(error, privacy: .public)), falling back to the datagram stream")
+    try await AudioSessionRecorder.record(transport: "none", deviceId: deviceId) { metrics in
+        let transport = PrivateListeningTransport.configured
+        if transport != .datagram {
+            let supported = transport == .mobileSAS ? true : await ecpSession.supportsMobileSAS()
+            metrics?.update { $0.supportsMobileSAS = supported }
+            if supported {
+                do {
+                    try await listenMobileSAS(ecpSession: ecpSession, deviceId: deviceId, metrics: metrics)
+                    return
+                } catch {
+                    guard transport == .automatic, MobileSASFallback.applies(to: error) else { throw error }
+                    Log.headphones.warning("Mobile SAS failed (\(error, privacy: .public)), falling back to the datagram stream")
+                    let reason = AudioSessionSummary.code(for: error)
+                    metrics?.update { $0.fallback = reason }
+                }
             }
         }
+        try await listenDatagram(ecpSession: ecpSession, location: location, rtcpPort: rtcpPort, metrics: metrics)
     }
-    try await listenDatagram(ecpSession: ecpSession, location: location, rtcpPort: rtcpPort)
 }
 
 private enum MobileSASFallback {
@@ -99,8 +104,10 @@ func listenMobileSAS(
     ecpSession: ECPWebsocketClient,
     output: SASAudioOutputDevice = GatedSASEngineOutput(),
     followsHeadphones: Bool = true,
-    deviceId: String? = nil
+    deviceId: String? = nil,
+    metrics: AudioSessionRecorder? = nil
 ) async throws {
+    metrics?.update { $0.beginStream(transport: PrivateListeningTransport.mobileSAS.rawValue) }
     let address = try await ecpSession.privateListeningAddress()
     guard let decoder = SASOpusDecoder() else { throw MobileSASError.decoderUnavailable }
     let session = MobileSASSession(output: output, decoder: decoder) { message in
@@ -139,6 +146,11 @@ func listenMobileSAS(
                     throw MobileSASError.noAudio
                 }
             }
+            if let metrics {
+                group.addTask {
+                    await metrics.sample { audioSample(of: session, deviceId: deviceId) }
+                }
+            }
             group.addTask {
                 for await _ in watchdog {
                     throw MobileSASError.watchdog
@@ -169,6 +181,28 @@ func listenMobileSAS(
         throw error
     }
     await endMobileSAS(ecpSession: ecpSession, session: session, guid: guid, accepted: accepted)
+}
+
+private func audioSample(of session: MobileSASSession, deviceId: String?) -> AudioStreamSample {
+    let snapshot = session.snapshot()
+    let ring = session.output.ring.stats
+    let samplesPerMs = SAS.sampleRate / 1000
+    let latency = Int((session.output.latency * 1000).rounded())
+    let wantedDelay = max(0, latency + AudioSyncPreferences.offsetMs(for: deviceId))
+    return AudioStreamSample(
+        playedMs: Int(ring.renderedFrames) / samplesPerMs,
+        receivedFrames: snapshot.playout.framesInserted,
+        gapMs: Int(ring.unfilledFrames) / samplesPerMs,
+        gaps: ring.gaps,
+        concealedMs: snapshot.playout.concealedSamples / samplesPerMs,
+        underruns: snapshot.playout.underruns,
+        latePackets: snapshot.playout.latePackets,
+        recoveredPackets: snapshot.receiver.recovered,
+        restarts: snapshot.playout.playoutRestarts + snapshot.playout.streamResets,
+        latencyMs: latency,
+        syncShortfallMs: max(0, wantedDelay - snapshot.appliedDelayMs),
+        callbackFrames: ring.callbackFrames
+    )
 }
 
 /// Keeps the TV's headset delay and the local early-play delay at the output
@@ -215,7 +249,16 @@ private func syncHeadsetDelay(
             var appliedLatency = initialDelay.latency
             var appliedUserOffset = initialDelay.userOffset
             var sentToTV: Int?
+            var loggedFrames = 0
             while !Task.isCancelled {
+                let ring = session.output.ring.stats
+                if ring.callbackFrames != loggedFrames {
+                    loggedFrames = ring.callbackFrames
+                    let stats = session.snapshot().playout
+                    Log.headphones.notice(
+                        "Mobile SAS render size \(ring.callbackFrames, privacy: .public) frames, \(ring.gaps, privacy: .public) gaps, \(stats.underruns, privacy: .public) underruns, \(stats.concealedSamples, privacy: .public) samples concealed so far"
+                    )
+                }
                 let milliseconds = Int((session.output.latency * 1000).rounded())
                 let userOffset = AudioSyncPreferences.offsetMs(for: deviceId)
                 if milliseconds != appliedLatency || userOffset != appliedUserOffset {
@@ -254,8 +297,9 @@ private func endMobileSAS(ecpSession: ECPWebsocketClient, session: MobileSASSess
         }.value
     }
     let s = session.snapshot()
+    let ring = session.output.ring.stats
     Log.headphones.notice(
-        "Mobile SAS ended: \(s.receiver.datagrams, privacy: .public) datagrams, \(s.receiver.recovered, privacy: .public) recovered, \(s.playout.framesDecoded, privacy: .public) frames decoded, \(s.playout.framesConcealed, privacy: .public) concealed, delay=\(s.appliedDelayMs, privacy: .public)ms"
+        "Mobile SAS ended: \(s.receiver.datagrams, privacy: .public) datagrams, \(s.receiver.recovered, privacy: .public) recovered, \(s.playout.framesDecoded, privacy: .public) frames decoded, \(s.playout.framesConcealed, privacy: .public) concealed, \(s.playout.underruns, privacy: .public) underruns, \(ring.gaps, privacy: .public) gaps (\(ring.unfilledFrames, privacy: .public) samples), delay=\(s.appliedDelayMs, privacy: .public)ms"
     )
     session.stop()
 }

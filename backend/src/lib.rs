@@ -18,6 +18,7 @@ pub mod ai_responder;
 pub mod apns;
 pub mod appletv_icons;
 pub mod attest;
+pub mod audio_report;
 pub mod auth;
 pub mod cli;
 pub mod crash_records;

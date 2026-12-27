@@ -64,7 +64,9 @@ final class WatchPrivateListening {
             await previous?.value
             do {
                 try Task.checkCancellation()
-                try await Self.stream(deviceId: id, location: location)
+                try await AudioSessionRecorder.record(transport: "watch-relay", deviceId: id) { metrics in
+                    try await Self.stream(deviceId: id, location: location, metrics: metrics)
+                }
             } catch {
                 Log.headphones.warning("Watch private listening ended: \(error, privacy: .public)")
                 if !(error is CancellationError), generation == self.generation {
@@ -78,18 +80,36 @@ final class WatchPrivateListening {
         }
     }
 
-    private nonisolated static func stream(deviceId: String, location: String) async throws {
+    private nonisolated static func stream(deviceId: String, location: String, metrics: AudioSessionRecorder?) async throws {
         let session = WatchAudioSession()
         try await session.activate()
+        metrics?.restartClock()
 
         let output = SASEngineOutput()
+        let totals = OSAllocatedUnfairLock(initialState: AudioStreamSample())
         let result: Result<Void, Error>
         do {
             try output.start()
             try await withThrowingDiscardingTaskGroup { group in
                 group.addTask { await session.keepNetworkGranted() }
                 group.addTask { try await session.waitForHeadphonesRemoved() }
-                group.addTask { try await relayWithReconnect(deviceId: deviceId, location: location, output: output) }
+                group.addTask {
+                    try await relayWithReconnect(deviceId: deviceId, location: location, output: output, totals: totals)
+                }
+                if let metrics {
+                    group.addTask {
+                        await metrics.sample {
+                            var sample = totals.withLock { $0 }
+                            let ring = output.ring.stats
+                            sample.playedMs = Int(ring.renderedFrames) * 1000 / SAS.sampleRate
+                            sample.gapMs = Int(ring.unfilledFrames) * 1000 / SAS.sampleRate
+                            sample.gaps = ring.gaps
+                            sample.callbackFrames = ring.callbackFrames
+                            sample.latencyMs = WatchRelayReceiver.latencyMs(of: output)
+                            return sample
+                        }
+                    }
+                }
             }
             result = .success(())
         } catch {
@@ -107,18 +127,19 @@ final class WatchPrivateListening {
 
     /// iOS can suspend the phone app mid-stream, which drops the socket. Asking again
     /// wakes it, so a drop costs a short gap. Three drops inside 30 s end the session.
-    private nonisolated static func relayWithReconnect(deviceId: String, location: String, output: SASEngineOutput) async throws {
+    private nonisolated static func relayWithReconnect(deviceId: String, location: String, output: SASEngineOutput, totals: OSAllocatedUnfairLock<AudioStreamSample>) async throws {
         var drops: [Date] = []
         while true {
             do {
                 let endpoint = try await WatchConnectivity.shared.startAudioRelay(deviceId: deviceId, location: location).get()
                 Log.headphones.notice("Phone relay at \(endpoint.host, privacy: .public):\(endpoint.port, privacy: .public)")
-                try await WatchRelayReceiver.play(endpoint, into: output)
+                try await WatchRelayReceiver.play(endpoint, into: output, totals: totals)
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
                 drops = drops.filter { -$0.timeIntervalSinceNow < 30 } + [Date()]
                 guard drops.count < 3 else { throw error }
+                totals.withLock { $0.restarts += 1 }
                 Log.headphones.warning("Phone relay dropped (\(error, privacy: .public)), reconnecting")
                 try await Task.sleep(for: .seconds(1))
             }
@@ -141,7 +162,7 @@ enum WatchRelayReceiver {
     }
     private static let stallSeconds: Double = 5
 
-    static func play(_ endpoint: WatchAudioRelayMessage.Endpoint, into output: SASEngineOutput) async throws {
+    static func play(_ endpoint: WatchAudioRelayMessage.Endpoint, into output: SASEngineOutput, totals: OSAllocatedUnfairLock<AudioStreamSample>) async throws {
         guard let port = NWEndpoint.Port(rawValue: endpoint.port) else { throw WatchAudioRelayError.connectFailed }
         // The default route, not Wi-Fi: near the phone it crosses Bluetooth, which stays up
         // with the wrist down.
@@ -173,7 +194,13 @@ enum WatchRelayReceiver {
                         previous = now
                         guard let pcm = decoder.decode(packet) else { continue }
                         stats.frames += 1
+                        let lost = stats.lateRestarts + stats.dropped
                         cursor = write(pcm, to: output.ring, cursor: cursor, stats: &stats)
+                        let late = stats.lateRestarts + stats.dropped - lost
+                        totals.withLock {
+                            $0.receivedFrames += 1
+                            $0.latePackets += late
+                        }
                         if stats.frames == 1 {
                             Log.headphones.notice("First audio frame from the phone relay")
                         }
@@ -189,7 +216,7 @@ enum WatchRelayReceiver {
                 group.addTask {
                     var reported: Int?
                     while !Task.isCancelled {
-                        let milliseconds = Int(((output.latency + Double(target) / Double(SAS.sampleRate)) * 1000).rounded())
+                        let milliseconds = latencyMs(of: output)
                         if milliseconds != reported {
                             reported = milliseconds
                             connection.send(
@@ -210,6 +237,10 @@ enum WatchRelayReceiver {
             connection.cancel()
         }
         connection.cancel()
+    }
+
+    static func latencyMs(of output: SASEngineOutput) -> Int {
+        Int(((output.latency + Double(target) / Double(SAS.sampleRate)) * 1000).rounded())
     }
 
     private static func connect(_ connection: NWConnection) async throws {

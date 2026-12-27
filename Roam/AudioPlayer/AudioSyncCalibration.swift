@@ -597,6 +597,12 @@ final class AudioSyncCalibrationModel {
             guard matcher.isComplete, let deltaMs = matcher.medianOffsetMs else { return }
             let newOffset = AudioSyncPreferences.clamp(offsetMs + deltaMs)
             Log.headphones.notice("AudioSync complete: medianDelta=\(deltaMs, privacy: .public)ms oldOffset=\(self.offsetMs, privacy: .public)ms newOffset=\(newOffset, privacy: .public)ms")
+            if AudioSessionRecorder.isEnabled {
+                let event = AnalyticsEventPayload(name: "audio_sync_calibrated", properties: [
+                    "delta_ms": String(deltaMs), "old_offset_ms": String(offsetMs), "offset_ms": String(newOffset),
+                ])
+                Task.detached(priority: .utility) { await sendAnalyticsEvents([event]) }
+            }
             offsetMs = newOffset
             camera.stop()
             AudioSyncAudioTap.shared.stop()

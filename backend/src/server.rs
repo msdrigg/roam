@@ -1,6 +1,7 @@
 use std::{path::PathBuf, time::Duration};
 
 use crate::{
+    audio_report::{self, AudioVersionReport},
     database::{
         AnalyticsEventFilter, AnalyticsEventRow, AnalyticsEventSummary, AnalyticsOverview,
         CohortRetentionRow, CrashReport, CrashReportFilter, CrashSignatureSummary,
@@ -228,6 +229,7 @@ fn router(app_context: AppContext) -> Router {
             get(admin_analytics_retention),
         )
         .route("/v3/admin/analytics/events", get(admin_analytics_events))
+        .route("/v3/admin/analytics/audio", get(admin_analytics_audio))
         .route("/v3/admin/crashes/reports", get(admin_list_crash_reports))
         .route(
             "/v3/admin/crashes/reports/{report_id}",
@@ -3990,6 +3992,46 @@ async fn admin_analytics_events(
 }
 
 #[derive(Debug, Deserialize)]
+struct AdminAnalyticsAudioQuery {
+    #[serde(default)]
+    since: Option<String>,
+    #[serde(default)]
+    until: Option<String>,
+    #[serde(default)]
+    release_version: Option<String>,
+    #[serde(default)]
+    os_platform: Option<String>,
+    #[serde(default)]
+    transport: Option<String>,
+    #[serde(default)]
+    include_dev: bool,
+}
+
+async fn admin_analytics_audio(
+    State(app_context): State<AppContext>,
+    Query(query): Query<AdminAnalyticsAudioQuery>,
+) -> Result<Json<Vec<AudioVersionReport>>, ApiError> {
+    let since = validate_iso_day(query.since.as_ref(), "since")?.unwrap_or_else(|| {
+        crate::activity::utc_day_string(crate::auth::now_ms() - 29 * 24 * 60 * 60 * 1000)
+    });
+    let until = validate_iso_day(query.until.as_ref(), "until")?;
+    let platform = query.os_platform.as_deref();
+    let db = app_context.db_client();
+    let (rows, active_users) = tokio::try_join!(
+        db.list_audio_sessions(&since, until.as_deref(), platform),
+        db.get_active_users_by_version(&since, until.as_deref(), platform),
+    )
+    .map_err(ApiError::DatabaseError)?;
+    Ok(Json(audio_report::summarize(
+        rows,
+        &active_users,
+        query.release_version.as_deref(),
+        query.transport.as_deref(),
+        query.include_dev,
+    )))
+}
+
+#[derive(Debug, Deserialize)]
 struct AdminCrashReportsQuery {
     #[serde(default)]
     device_id: Option<String>,
@@ -5419,6 +5461,50 @@ mod tests {
         assert_eq!(code, 200);
         let raw: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
         assert_eq!(raw["events"].as_array().unwrap().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn audio_sessions_are_reported_per_version() {
+        let (app, app_context, _dir) = test_app_with_context().await;
+        let (token, _) = crate::auth::mint_session(&app_context, "aud-usr-001", None, None, false)
+            .await
+            .expect("session");
+        // The upload comes from 1.73, after an update; the session played on 1.72.
+        let (code, _) = send_req(
+            &app,
+            "POST",
+            "/v3/analytics/events",
+            &[("authorization", format!("Bearer {token}"))],
+            Some(serde_json::json!({
+                "userId": "aud-usr-001",
+                "installationInfo": {
+                    "releaseVersion": "1.73", "buildVersion": "1", "osPlatform": "iOS",
+                    "osVersion": "27.2", "userLocale": "en"
+                },
+                "events": [{ "name": "audio_session", "properties": {
+                    "session": "s1", "app_version": "1.72", "transport": "mobile-sas",
+                    "outcome": "stopped", "first_audio_ms": "700", "duration_ms": "60000",
+                    "listened_ms": "59000", "windows": "12", "choppy_windows": "0"
+                }}]
+            })),
+        )
+        .await;
+        assert_eq!(code, 204);
+
+        let get = async |path: &str, key: &str| {
+            send_req(&app, "GET", path, &[("x-api-key", key.to_string())], None).await
+        };
+        let path = "/v3/admin/analytics/audio?os_platform=iOS";
+        let (code, bytes) = get(path, CRASH_KEY).await;
+        assert_eq!(code, 200);
+        let report: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+        assert_eq!(report.as_array().unwrap().len(), 1);
+        assert_eq!(report[0]["release_version"], "1.72");
+        assert_eq!(report[0]["healthy"], 1);
+
+        let (_, bytes) = get("/v3/admin/analytics/audio?os_platform=macOS", CRASH_KEY).await;
+        assert_eq!(bytes, b"[]"[..]);
+        assert_eq!(get(path, "wrong").await.0, 401);
     }
 
     #[tokio::test]

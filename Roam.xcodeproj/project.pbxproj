@@ -53,6 +53,7 @@
 		A0C1CE81539DC7BE761C8181 /* VoiceInterpreter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C1CEAE88739BAECF10B5CB /* VoiceInterpreter.swift */; };
 		6DF1AF6E2A49BF454029B05C /* MobileSASPrivateListening.swift in Sources */ = {isa = PBXBuildFile; fileRef = 850C4CF5A6384ECBD31A2D1D /* MobileSASPrivateListening.swift */; };
 		9EB83A0396741A3F3947C50A /* MobileSASTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4BACC5B34C8C44787D87E9D /* MobileSASTests.swift */; };
+		AFD700842F00000100000001 /* AudioSessionMetricsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFD700832F00000100000001 /* AudioSessionMetricsTests.swift */; };
 		06B68047CAF2DA6AF3F767ED /* ECPRelay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80D2DED49845449029EF809D /* ECPRelay.swift */; };
 		4D0878BC939DCCBE593B2745 /* ECPRelay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80D2DED49845449029EF809D /* ECPRelay.swift */; };
 		54590CE245D4EB0A49B400D3 /* ECPRelay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80D2DED49845449029EF809D /* ECPRelay.swift */; };
@@ -74,7 +75,9 @@
 		AFD500042F00000100000001 /* BinaryHeap.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFFED2502AD75EAF00357FA4 /* BinaryHeap.swift */; };
 		AFD500052F00000100000001 /* OpusDecoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF3D62D62AE6F703006AB8E9 /* OpusDecoder.swift */; };
 		AFD500812F00000100000001 /* AudioSyncCalibration.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFD500802F00000100000001 /* AudioSyncCalibration.swift */; };
+		AFD700812F00000100000001 /* AudioSessionMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFD700802F00000100000001 /* AudioSessionMetrics.swift */; };
 		AFD500822F00000100000001 /* AudioSyncCalibration.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFD500802F00000100000001 /* AudioSyncCalibration.swift */; };
+		AFD700822F00000100000001 /* AudioSessionMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFD700802F00000100000001 /* AudioSessionMetrics.swift */; };
 		AFD500842F00000100000001 /* AudioSyncSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = AFD500832F00000100000001 /* AudioSyncSheet.swift */; };
 		AFD500062F00000100000001 /* RTCP.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF19CA1D2AE4517600A42DFF /* RTCP.swift */; };
 		AFD500072F00000100000001 /* RTP.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF19CA1A2AE4510900A42DFF /* RTP.swift */; };
@@ -201,6 +204,7 @@
 		AF35038F2BB499F3004F4337 /* RoamWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AF27400B2AE02C25007C6208 /* RoamWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		AF35ACEB2BA3994200CC8B36 /* KeyboardMonitorUIKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF35ACEA2BA3994200CC8B36 /* KeyboardMonitorUIKit.swift */; };
 		AF35ACF22BA3D6B200CC8B36 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = AF35ACF12BA3D21F00CC8B36 /* PrivacyInfo.xcprivacy */; };
+		AFD700852F00000100000001 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = AF35ACF12BA3D21F00CC8B36 /* PrivacyInfo.xcprivacy */; };
 		AF35ACF32BA3D6B300CC8B36 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = AF35ACF12BA3D21F00CC8B36 /* PrivacyInfo.xcprivacy */; };
 		AF3AD5532AE28F7400E2D780 /* ButtonGrid.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF3AD5522AE28F7400E2D780 /* ButtonGrid.swift */; };
 		AF3AD5552AE2910B00E2D780 /* CenterController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF3AD5542AE2910B00E2D780 /* CenterController.swift */; };
@@ -579,6 +583,7 @@
 		A0C1CEAE88739BAECF10B5CB /* VoiceInterpreter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VoiceInterpreter.swift; sourceTree = "<group>"; };
 		850C4CF5A6384ECBD31A2D1D /* MobileSASPrivateListening.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileSASPrivateListening.swift; sourceTree = "<group>"; };
 		F4BACC5B34C8C44787D87E9D /* MobileSASTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileSASTests.swift; sourceTree = "<group>"; };
+		AFD700832F00000100000001 /* AudioSessionMetricsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioSessionMetricsTests.swift; sourceTree = "<group>"; };
 		80D2DED49845449029EF809D /* ECPRelay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ECPRelay.swift; sourceTree = "<group>"; };
 		FB5F8EF10ACC86177C726222 /* ECPAuthKeyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ECPAuthKeyTests.swift; sourceTree = "<group>"; };
 		8DE461545B80F7288C7AC724 /* PinnedBackendSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PinnedBackendSession.swift; sourceTree = "<group>"; };
@@ -654,6 +659,7 @@
 		AF3BDD132DCF8F8F00DABFA6 /* XMLStreamingDecoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XMLStreamingDecoder.swift; sourceTree = "<group>"; };
 		AF3D62D62AE6F703006AB8E9 /* OpusDecoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpusDecoder.swift; sourceTree = "<group>"; };
 		AFD500802F00000100000001 /* AudioSyncCalibration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioSyncCalibration.swift; sourceTree = "<group>"; };
+		AFD700802F00000100000001 /* AudioSessionMetrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioSessionMetrics.swift; sourceTree = "<group>"; };
 		AFD500832F00000100000001 /* AudioSyncSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioSyncSheet.swift; sourceTree = "<group>"; };
 		AF3F35082D3E9230009AF2F8 /* ImageDecoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageDecoder.swift; sourceTree = "<group>"; };
 		AF468D362D333A9C00DF0F2E /* QSocket.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QSocket.swift; sourceTree = "<group>"; };
@@ -942,6 +948,7 @@
 				A0C1CEF2788BD78A9E5AC0D7 /* VoiceLiveTVTests.swift */,
 				A0C1CEA3DA1F07681623AA03 /* VoiceCommandSnapshotTests.swift */,
 				F4BACC5B34C8C44787D87E9D /* MobileSASTests.swift */,
+				AFD700832F00000100000001 /* AudioSessionMetricsTests.swift */,
 			);
 			path = RoamSwiftTests;
 			sourceTree = "<group>";
@@ -1153,6 +1160,7 @@
 				AF19CA1D2AE4517600A42DFF /* RTCP.swift */,
 				AF3D62D62AE6F703006AB8E9 /* OpusDecoder.swift */,
 				AFD500802F00000100000001 /* AudioSyncCalibration.swift */,
+				AFD700802F00000100000001 /* AudioSessionMetrics.swift */,
 				AF19CA332AE694CE00A42DFF /* BufferedChannel */,
 				AA5AEECCAD88D25B191E209D /* MobileSAS */,
 			);
@@ -1568,6 +1576,7 @@
 		AF2740092AE02C25007C6208 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			files = (
+				AFD700852F00000100000001 /* PrivacyInfo.xcprivacy in Resources */,
 				AF5ED8D52AE984E9007DB2B8 /* WidgetColor.xcassets in Resources */,
 				AF0C828A2AEB463400CBE7F8 /* AccentColor.xcassets in Resources */,
 				AFDB19A72C0D8E7A00C4DAB7 /* InfoPlist.xcstrings in Resources */,
@@ -1683,6 +1692,7 @@
 				AFD500042F00000100000001 /* BinaryHeap.swift in Sources */,
 				AFD500052F00000100000001 /* OpusDecoder.swift in Sources */,
 				AFD500822F00000100000001 /* AudioSyncCalibration.swift in Sources */,
+				AFD700822F00000100000001 /* AudioSessionMetrics.swift in Sources */,
 				AFD500062F00000100000001 /* RTCP.swift in Sources */,
 				AFD500072F00000100000001 /* RTP.swift in Sources */,
 				AFD500082F00000100000001 /* RokuSession.swift in Sources */,
@@ -2043,6 +2053,7 @@
 				AF3AD5592AE2940A00E2D780 /* KeyboardMonitorAppKit.swift in Sources */,
 				AF3AD5532AE28F7400E2D780 /* ButtonGrid.swift in Sources */,
 				AFD500812F00000100000001 /* AudioSyncCalibration.swift in Sources */,
+				AFD700812F00000100000001 /* AudioSessionMetrics.swift in Sources */,
 				AFD500842F00000100000001 /* AudioSyncSheet.swift in Sources */,
 				AF6E294A2C1A2ACE0062DFB3 /* ViewHelpers.swift in Sources */,
 				AFF6DE0D2BCF0326002C13FC /* Message.swift in Sources */,
@@ -2061,6 +2072,7 @@
 				A0C1CE53E606FD031178255B /* VoiceCommandTests.swift in Sources */,
 				A0C1CE0000000000000000C8 /* WifiRemoteTests.swift in Sources */,
 				9EB83A0396741A3F3947C50A /* MobileSASTests.swift in Sources */,
+				AFD700842F00000100000001 /* AudioSessionMetricsTests.swift in Sources */,
 				1F664E58FEF0D7AC51A0A816 /* ECPAuthKeyTests.swift in Sources */,
 				E1A861DC30C349CDB41F2ED5 /* ECPAuthKeys.swift in Sources */,
 				AF7CD4D985FD73DC1DE0F7C3 /* TimedMuteControllerTests.swift in Sources */,
@@ -2787,7 +2799,7 @@
 			repositoryURL = "https://github.com/msdrigg/swift-roku-sas";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 1.1.0;
+				minimumVersion = 1.1.1;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */

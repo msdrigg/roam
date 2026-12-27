@@ -640,6 +640,46 @@ def cmd_events(args):
             )
 
 
+def cmd_audio(args):
+    rows = _json(
+        "/v3/admin/analytics/audio",
+        query={
+            "since": args.since,
+            "until": args.until,
+            "release_version": args.release_version,
+            "os_platform": args.os_platform,
+            "transport": args.transport,
+            "include_dev": "true" if args.include_dev else None,
+        },
+    )
+    if args.json:
+        print(json.dumps(rows, indent=2))
+        return
+    if not rows:
+        print("No audio sessions.")
+        return
+
+    def share(count, total):
+        return f"{count} ({100 * count / total:.0f}%)" if total else str(count)
+
+    def ms(value):
+        return "-" if value is None else f"{value} ms"
+
+    for r in rows:
+        n = r["sessions"]
+        gap = r["gap_ms_per_minute"]
+        print(f"\n{r['release_version']}")
+        print(f"  used by    {share(r['users'], r['active_users'])} of {r['active_users']} active users, {n} sessions, {r['listened_hours']:.1f} h")
+        print(f"  healthy    {share(r['healthy'], n)}")
+        print(f"  problems   no audio {share(r['no_audio'], n)}, failed {share(r['failed'], n)}, choppy {share(r['choppy'], n)}, silent {share(r['silent'], n)}, out of sync {share(r['out_of_sync'], n)}")
+        print(f"  locked     {r['locked']} sessions, choppy {share(r['locked_choppy'], r['locked'])}")
+        print(f"  other      fell back {share(r['fell_back'], n)}, app exited {share(r['app_exited'], n)}")
+        print(f"  timing     first audio {ms(r['median_first_audio_ms'])}, latency {ms(r['median_latency_ms'])} (p90 {ms(r['p90_latency_ms'])}), user offset {ms(r['median_offset_ms'])}, gaps {'-' if gap is None else f'{gap:.0f} ms/min'}")
+        print("  transport  " + ", ".join(f"{k} {v}" for k, v in r["transports"].items()))
+        for error, count in sorted(r["errors"].items(), key=lambda e: -e[1])[:5]:
+            print(f"  error      {count:4d}  {error}")
+
+
 def cmd_reports(args):
     page = _json(
         "/v3/admin/crashes/reports",
@@ -966,6 +1006,16 @@ def main():
     p.add_argument("--limit", type=int)
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_events)
+
+    p = sub.add_parser("audio", help="headphones mode health per app version")
+    p.add_argument("--since", help="inclusive YYYY-MM-DD, default 30 days ago")
+    p.add_argument("--until", help="inclusive YYYY-MM-DD")
+    p.add_argument("--release-version")
+    p.add_argument("--os-platform", help="iOS, macOS, watchOS or visionOS")
+    p.add_argument("--transport", help="mobile-sas, datagram or watch-relay")
+    p.add_argument("--include-dev", action="store_true", help="include debug builds")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_audio)
 
     p = sub.add_parser("reports", help="list local symbolicated crash reports")
     p.add_argument("--device-id")

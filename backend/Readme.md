@@ -577,6 +577,7 @@ wrapped by `scripts/roam_crashes.py` (`python3 scripts/roam_crashes.py --help`).
 | GET | `/v3/admin/analytics/dau` | Daily active users, new users, and request counts. Query: `since`, `until`, `os_platform`, `release_version`. |
 | GET | `/v3/admin/analytics/retention` | Daily cohort retention (`cohort_size`, D1/D3/D7/D14/D30 retained counts). Query: `since`, `days` (default 30), `os_platform`, `release_version`. |
 | GET | `/v3/admin/analytics/events` | Aggregated event summary (`{ summary }`), or raw rows (`{ events }`) when `raw=true`. Query: `event_name`, `device_id`, `since`, `until`, `release_version`, `raw`, `limit`. |
+| GET | `/v3/admin/analytics/audio` | Headphones mode health per app version, newest first: users, sessions, hours, healthy / choppy / silent / failed / out-of-sync counts, latency, and errors, from the `audio_session` events. Query: `since` (default 30 days ago), `until`, `release_version`, `os_platform`, `transport`, `include_dev`. |
 | GET | `/v3/admin/crashes/reports` | List local symbolicated crash reports stored on disk. Query: `device_id`, `app_version`, `installed_version`, `matched_rule_id`, `termination_code`, `since_ms`, `before_ms`, `limit`. Returns `{ reports, next_before_ms }`. |
 | GET | `/v3/admin/crashes/reports/{report_id}` | Stream the local `symbolicated.txt` report (`text/plain`) without touching Discord. |
 | GET | `/v3/admin/crashes/summary` | Top crash signatures grouped by rule, exception, signal, termination code, and `app_version`. Query: `since_ms`, `app_version`, `limit`. |

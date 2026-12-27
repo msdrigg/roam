@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use anyhow::Context;
 use chrono::{Duration as ChronoDuration, NaiveDate};
@@ -7,6 +7,7 @@ use sqlx::{FromRow, QueryBuilder, Sqlite, types::Json};
 
 use crate::{
     activity::utc_day_string,
+    audio_report::{AUDIO_SESSION_EVENT, AudioSessionRow},
     crash_records::{ParsedCrash, snowflake_ms},
     crash_rules::CrashFacts,
     database::{CrashRecordFilter, CrashReview, DatabaseClient, DeviceInfo, User, UserUpdate},
@@ -1418,6 +1419,57 @@ impl DatabaseClient {
             .fetch_all(&self.reader_pool)
             .await
             .context("Error querying analytics events")
+    }
+
+    /// Headphones mode sessions, newest first.
+    pub async fn list_audio_sessions(
+        &self,
+        since_day: &str,
+        until_day: Option<&str>,
+        os_platform: Option<&str>,
+    ) -> Result<Vec<AudioSessionRow>, anyhow::Error> {
+        sqlx::query_as(
+            r#"
+            SELECT device_id, release_version, properties_json
+            FROM analytics_events
+            WHERE event_name = ?1 AND event_day >= ?2
+              AND (?3 IS NULL OR event_day <= ?3)
+              AND (?4 IS NULL OR os_platform = ?4)
+            ORDER BY id DESC
+            "#,
+        )
+        .bind(AUDIO_SESSION_EVENT)
+        .bind(since_day)
+        .bind(until_day)
+        .bind(os_platform)
+        .fetch_all(&self.reader_pool)
+        .await
+        .context("Error listing audio sessions")
+    }
+
+    pub async fn get_active_users_by_version(
+        &self,
+        since_day: &str,
+        until_day: Option<&str>,
+        os_platform: Option<&str>,
+    ) -> Result<HashMap<String, i64>, anyhow::Error> {
+        let rows: Vec<(String, i64)> = sqlx::query_as(
+            r#"
+            SELECT release_version, COUNT(DISTINCT device_id)
+            FROM user_daily_activity
+            WHERE release_version IS NOT NULL AND activity_day >= ?1
+              AND (?2 IS NULL OR activity_day <= ?2)
+              AND (?3 IS NULL OR os_platform = ?3)
+            GROUP BY release_version
+            "#,
+        )
+        .bind(since_day)
+        .bind(until_day)
+        .bind(os_platform)
+        .fetch_all(&self.reader_pool)
+        .await
+        .context("Error counting active users by version")?;
+        Ok(rows.into_iter().collect())
     }
 
     pub async fn list_analytics_events(

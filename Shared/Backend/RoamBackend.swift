@@ -411,11 +411,13 @@ func downloadMessageAttachment(messageId: String, attachmentId: String) async th
     return data
 }
 
-public func sendAnalyticsEvents(_ events: [AnalyticsEventPayload]) async {
-    guard !events.isEmpty else { return }
+/// Whether the backend stored the events.
+@discardableResult
+public func sendAnalyticsEvents(_ events: [AnalyticsEventPayload]) async -> Bool {
+    guard !events.isEmpty else { return true }
     guard let url = URL(string: "\(globalBackendURL)/v3/analytics/events") else {
         Log.backend.debug("Invalid analytics events URL")
-        return
+        return false
     }
 
     var request = URLRequest(url: url)
@@ -434,10 +436,12 @@ public func sendAnalyticsEvents(_ events: [AnalyticsEventPayload]) async {
         let statusCode = (response as? HTTPURLResponse)?.statusCode ?? -1
         guard (200..<300).contains(statusCode) else {
             Log.backend.debug("Analytics events rejected with status \(statusCode, privacy: .public)")
-            return
+            return false
         }
+        return true
     } catch {
         Log.backend.debug("Failed sending analytics events: \(error, privacy: .public)")
+        return false
     }
 }
 
