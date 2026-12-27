@@ -43,7 +43,7 @@ main.container {
     padding-block: 36px 56px;
 }
 
-main.container:has(.back-link) {
+main.container:has(.back-link, .overview) {
     padding-block-start: 0;
 }
 
@@ -119,29 +119,67 @@ article a {
 }
 
 .overview {
-    display: grid;
-    grid-template-columns: 45% 55%;
-    align-items: center;
+    padding-top: 12px;
+    text-align: center;
+    text-wrap: balance;
+    background: radial-gradient(ellipse 48% 32% at 50% 68%, #47346d70, transparent);
+}
+
+article:has(.overview) :is(h1, h2) {
+    font-family: var(--ifm-font-family-base);
+    font-weight: 650;
 }
 
 article .overview h1 {
-    margin: 0 0 14px;
-    font-size: clamp(48px, 6vw, 69px);
-    letter-spacing: -.055em;
-}
-
-.overview span {
-    color: var(--ifm-color-primary);
+    margin: 0 auto;
+    max-width: 19ch;
+    font-size: clamp(32px, 8.75vw, 58px);
+    line-height: 1.08;
+    letter-spacing: -.035em;
 }
 
 .overview p {
-    font-size: 18px;
+    font-size: clamp(16px, 2.2vw, 18px);
     color: var(--soft);
-    margin: 0 0 16px;
+    margin: 16px auto 22px;
 }
 
-.overview img {
+.overview-links {
+    justify-content: center;
+    gap: 12px;
+}
+
+.overview-links a {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding-inline: 18px;
+    border-radius: 12px;
+    font-weight: 600;
+    color: var(--ifm-font-color-base);
+    background: var(--ifm-background-surface-color);
+}
+
+.overview-links a:first-child {
+    background: var(--ifm-color-primary);
+    color: var(--ifm-background-color);
+}
+
+.overview-links a:hover {
+    text-decoration: none;
+    filter: brightness(1.12);
+}
+
+.overview-preview {
+    display: block;
+    width: min(100%, 580px);
     height: auto;
+    margin: 18px auto 0;
+}
+
+article .support h2 {
+    margin-top: 24px;
 }
 
 .support ul {
@@ -207,17 +245,12 @@ article .overview h1 {
         display: none;
     }
 
-    .overview, .support ul {
+    .support ul {
         grid-template-columns: 1fr;
     }
 
-    .overview img {
-        margin: 16px auto 0;
-        max-width: min(100%, 410px);
-    }
-
-    article .support h2 {
-        margin-top: 20px;
+    .overview-links a {
+        padding-inline: 14px;
     }
 }
 

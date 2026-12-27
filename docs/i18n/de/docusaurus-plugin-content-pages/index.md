@@ -11,7 +11,8 @@ import Overview from "@site/src/components/Overview"
 </head>
 
 <Overview
-    intro="Eine kostenlose Fernbedienung für Roku und Apple TV. Steuere deinen Fernseher mit deinen Apple-Geräten, ohne Werbung oder Abo."
+    headline="Eine kostenlose Fernbedienung für Roku und Apple TV"
+    intro="Steuere deinen Fernseher mit deinen Apple-Geräten, ohne Werbung oder Abo."
     support="Hilfe und Support"
     manual="Fernseher manuell hinzufügen"
     issues="Häufige Probleme"
