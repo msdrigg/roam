@@ -1,1 +1,0 @@
--   Miglioramenti delle prestazioni e correzione di bug

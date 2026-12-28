@@ -1,0 +1,21 @@
+name: Publish docs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - docs/pages/**
+      - docs/img/**
+      - docs/labels.json
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      # scottdriggers-web builds the pages, so ask Cloudflare to rebuild it.
+      - run: curl --fail --silent --show-error --retry 3 -X POST "$DEPLOY_HOOK"
+        env:
+          DEPLOY_HOOK: ${{ secrets.SITE_DEPLOY_HOOK }}

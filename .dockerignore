@@ -4,11 +4,11 @@
 !backend/**
 !docs/
 docs/*
-!docs/src/
-docs/src/*
-!docs/src/pages/
-!docs/src/pages/**
-docs/src/pages/**/*.mov
+!docs/pages/
+docs/pages/*
+!docs/pages/en/
+!docs/pages/en/**
+docs/pages/**/*.mov
 
 backend/.env
 backend/data/

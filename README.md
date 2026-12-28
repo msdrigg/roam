@@ -2,7 +2,7 @@
 
 Roam is a hybrid remote for Roku and Apple TV, with more to come. It’s free and has no ads.
 
-<img src="./docs/static/img/roam-icon.png" alt="Roam app icon" width="240">
+<img src="./docs/img/roam-icon.png" alt="Roam app icon" width="240">
 
 ## Features
 
@@ -16,7 +16,7 @@ Roam is a hybrid remote for Roku and Apple TV, with more to come. It’s free an
 *   Built with Apple's native SwiftUI design system
 *   Small download (8 MB on iPhone, 6 MB on Mac) and opens instantly
 
-![Roam on iPhone and Mac](./docs/static/img/screenshots.png)
+![Roam on iPhone and Mac](./docs/img/screenshots.png)
 
 ## Voice Search
 

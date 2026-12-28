@@ -1402,15 +1402,7 @@ class MetadataManager:
         self.only_devices = only_devices
 
     def _get_primary_doc(self, platform: Platform, doc: str) -> str | None:
-        # Read workspace/docs/src/pages/changes/<platform>.md
-        file_path = os.path.join(
-            self.workspace_path, "docs", "src", "pages", doc, f"{platform}.md"
-        )
-        if os.path.exists(file_path):
-            with open(file_path, "r") as f:
-                return f.read().strip()
-        else:
-            return None
+        return self._get_localized_doc(platform, Language.en, doc)
 
     def _get_localized_doc(
         self, platform: Platform, language: Language, doc: str
@@ -1418,9 +1410,8 @@ class MetadataManager:
         file_path = os.path.join(
             self.workspace_path,
             "docs",
-            "i18n",
+            "pages",
             language,
-            "docusaurus-plugin-content-pages",
             doc,
             f"{platform}.md",
         )

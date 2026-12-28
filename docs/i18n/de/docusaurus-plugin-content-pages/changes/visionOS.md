@@ -1,1 +1,0 @@
--   Leistungsverbesserungen und Fehlerbehebungen

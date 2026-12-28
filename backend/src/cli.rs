@@ -181,7 +181,7 @@ pub struct RoamCli {
     pub ai_responder_delay_seconds: u64,
 
     /// Local docs directory used to build the AI responder docs search index
-    #[arg(long, env, default_value = "../docs/src/pages")]
+    #[arg(long, env, default_value = "../docs/pages/en")]
     pub ai_responder_docs_dir: String,
 
     /// Post symbolicated crash reports and diagnostics to Discord threads.

@@ -40,6 +40,6 @@ RUN apt-get update \
     && chmod +x /usr/local/bin/ipsw \
     && rm -rf /var/lib/apt/lists/* /tmp/ipsw.tar.gz
 COPY --from=builder /app/target/release/roam-backend /usr/local/bin
-COPY docs/src/pages /app/docs/pages
+COPY docs/pages/en /app/docs/pages
 ENV AI_RESPONDER_DOCS_DIR=/app/docs/pages
 ENTRYPOINT ["/usr/local/bin/roam-backend"]

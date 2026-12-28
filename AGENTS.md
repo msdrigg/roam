@@ -63,7 +63,7 @@ cargo fmt --check          # reports diffs without writing
 ## Deploying the backend
 
 Deploys are manual and run from the **repository root**, not from `backend/`,
-because the Docker build context needs both `backend/` and `docs/src/pages`:
+because the Docker build context needs both `backend/` and `docs/pages/en`:
 
 ```sh
 fly deploy . --config backend/fly.toml --dockerfile backend/Dockerfile

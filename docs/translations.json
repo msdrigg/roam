@@ -1,0 +1,27 @@
+{
+    "pages": {
+        "changes/iOS.md": "efa00e0cfaf451ad18a6b24fa6fe600081fc82f288dd85b98f3c23a5a61d6b1c",
+        "changes/index.mdx": "67c807a8c0fdc2fb11a81d0fdd3e220753dc8d6d950873e3cad568aacdc05171",
+        "changes/macOS.md": "efa00e0cfaf451ad18a6b24fa6fe600081fc82f288dd85b98f3c23a5a61d6b1c",
+        "changes/visionOS.md": "efa00e0cfaf451ad18a6b24fa6fe600081fc82f288dd85b98f3c23a5a61d6b1c",
+        "coffee.mdx": "39b93a476f94a2d4040a81f8a02e6c9a0a6a639aa556bbef4d699895bee04094",
+        "deep-link/about.mdx": "a902418476890520ab6a3cf4f54dd676d6f3791c4ecf66ad266ccb28618b5910",
+        "deep-link/add-device.mdx": "2948c222c8806749696ef2a9189f295c20addafb1cfd805447dc3ec10be8866c",
+        "deep-link/messages.mdx": "1665e5228fa36a42ce7d5e45c82ebdd8ef0f30e536dbe3c619fcd802e75d82b8",
+        "deep-link/settings.mdx": "d74b5f4a02d679d8043871033a50784007449f63ba0303c4239cafda1ce539f2",
+        "description/iOS.md": "a4ef9d22a6dcd4943039d2772d74a098770962cddd76e222c072b2ec6a5f01bc",
+        "description/index.mdx": "5551a21e8bb76a20d5bb20111fefdebc0a7c58490c9f59d5f7cf0f24cc30a6c9",
+        "description/macOS.md": "a93bacd5ccb86af51a9af808b68818d5b778a6d04d203f9d1c03a9c828b6f04b",
+        "description/visionOS.md": "296f51e3eeb3244e1afee7341ca8168664dc5f38a12a2d9c3aceb1f1c7e681e6",
+        "index.md": "04cb7acb5f5c3be2f073bc3e03735254125140d3e54a2e613f6ba78881256b3e",
+        "manually-add-tv.md": "67336135ea9fb5bfcb1d2150bfe5d8eb6fa61c3d8e10589309b0051219a4ca63",
+        "privacy.md": "705573f09311163a5c8524df317b98a7d76ff40be83f69c0b33dd22bf17ee135",
+        "tested-tvs.md": "a2b7c4ad8bf10b789bac7d80b93ce68ca77e7e998f1a30d99e817a71a3eb345c",
+        "upcoming-work.md": "363387a05e4ea51f433a8b659d9dae893892391ad9f392c2c8d392c388ddd013"
+    },
+    "labels": {
+        "back": "76900f1bfd16c8d4dd3d25e6f46638d7165aee23883ccea6bfe071c514421769",
+        "languages": "318655cea4bd2096fbfad433d7c019bac40750d1a456fc34d366df41fcc77197",
+        "skip": "c887f134c26ea8310e1fb4bd6fbab7b640393bd1b556e62691c7a442be92ec2a"
+    }
+}

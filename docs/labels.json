@@ -1,0 +1,72 @@
+{
+    "en": {
+        "back": "Back",
+        "languages": "Languages",
+        "skip": "Skip to main content"
+    },
+    "ar": {
+        "back": "رجوع",
+        "languages": "اللغات",
+        "skip": "تخطى إلى المحتوى الرئيسي"
+    },
+    "de": {
+        "back": "Zurück",
+        "languages": "Sprachen",
+        "skip": "Zum Hauptinhalt springen"
+    },
+    "es": {
+        "back": "Volver",
+        "languages": "Idiomas",
+        "skip": "Saltar al contenido principal"
+    },
+    "es-419": {
+        "back": "Volver",
+        "languages": "Idiomas",
+        "skip": "Saltar al contenido principal"
+    },
+    "fil": {
+        "back": "Bumalik",
+        "languages": "Mga wika",
+        "skip": "Laktawan patungo sa pangunahing nilalaman"
+    },
+    "fr": {
+        "back": "Retour",
+        "languages": "Langues",
+        "skip": "Passer au contenu principal"
+    },
+    "fr-CA": {
+        "back": "Retour",
+        "languages": "Langues",
+        "skip": "Passer au contenu principal"
+    },
+    "it": {
+        "back": "Indietro",
+        "languages": "Lingue",
+        "skip": "Salta al contenuto principale"
+    },
+    "pa": {
+        "back": "ਵਾਪਸ",
+        "languages": "ਭਾਸ਼ਾਵਾਂ",
+        "skip": "ਮੁੱਖ ਸਮੱਗਰੀ 'ਤੇ ਜਾਓ"
+    },
+    "pt-BR": {
+        "back": "Voltar",
+        "languages": "Idiomas",
+        "skip": "Pular para o conteúdo principal"
+    },
+    "pt-PT": {
+        "back": "Voltar",
+        "languages": "Idiomas",
+        "skip": "Saltar para o conteúdo principal"
+    },
+    "vi": {
+        "back": "Quay lại",
+        "languages": "Ngôn ngữ",
+        "skip": "Chuyển đến nội dung chính"
+    },
+    "zh-Hans": {
+        "back": "返回",
+        "languages": "语言",
+        "skip": "跳至主要内容"
+    }
+}

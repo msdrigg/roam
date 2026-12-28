@@ -26,7 +26,7 @@ asked, never to make a deploy happen.
 ## Backend to Fly
 
 Run from the **repository root**, not from `backend/`. The Docker build context
-needs both `backend/` and `docs/src/pages`:
+needs both `backend/` and `docs/pages/en`:
 
 ```sh
 fly deploy . --config backend/fly.toml --dockerfile backend/Dockerfile

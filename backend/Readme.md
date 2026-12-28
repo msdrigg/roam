@@ -83,7 +83,7 @@ AI_RESPONDER_HUMAN_SUPPORT_USER_ID=
 OPENAI_API_KEY=
 AI_RESPONDER_MODEL=gpt-6.1-terra
 AI_RESPONDER_DELAY_SECONDS=30
-AI_RESPONDER_DOCS_DIR=../docs/src/pages
+AI_RESPONDER_DOCS_DIR=../docs/pages/en
 ```
 
 When `AI_RESPONDER_ENABLED=true`, these are required:
@@ -215,9 +215,9 @@ fly secrets set \
   AI_RESPONDER_DELAY_SECONDS=30
 ```
 
-`AI_RESPONDER_DOCS_DIR` can be left unset on Fly. `fly.toml` sets it to `/app/docs/pages`, and the Dockerfile copies `docs/src/pages` there.
+`AI_RESPONDER_DOCS_DIR` can be left unset on Fly. `fly.toml` sets it to `/app/docs/pages`, and the Dockerfile copies `docs/pages/en` there.
 
-Deploy from the repository root, not from `backend/`, because the Docker image needs both `backend/` and `docs/src/pages` in the build context:
+Deploy from the repository root, not from `backend/`, because the Docker image needs both `backend/` and `docs/pages/en` in the build context:
 
 ```sh
 fly deploy . --config backend/fly.toml --dockerfile backend/Dockerfile

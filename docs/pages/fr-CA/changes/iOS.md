@@ -1,0 +1,1 @@
+-   Améliorations de performance et corrections de bogues

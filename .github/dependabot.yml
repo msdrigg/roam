@@ -29,17 +29,6 @@ updates:
         patterns:
           - "*"
 
-  # JavaScript - Docusaurus docs site
-  - package-ecosystem: bun
-    directory: /docs
-    schedule:
-      interval: weekly
-    open-pull-requests-limit: 10
-    groups:
-      docs-bun:
-        patterns:
-          - "*"
-
   # Python - helper scripts
   - package-ecosystem: pip
     directory: /scripts

@@ -1,1 +1,0 @@
--   Mga pagpapahusay sa performance at pag-aayos ng mga bug

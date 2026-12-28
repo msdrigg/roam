@@ -2091,7 +2091,7 @@ impl SupportKnowledge {
     }
 }
 
-/// Drops the front matter and the MDX import and JSX lines.
+/// Drops the front matter and the MDX component tags.
 fn page_text(body: &str) -> String {
     let body = body
         .strip_prefix("---\n")
@@ -2104,7 +2104,7 @@ fn page_text(body: &str) -> String {
             in_component = !line.trim_end().ends_with("/>");
         } else if line.starts_with('<') {
             in_component = !line.contains('>');
-        } else if !line.starts_with("import ") && !line.trim_start().starts_with("<meta ") {
+        } else {
             lines.push(line);
         }
     }
@@ -2116,7 +2116,7 @@ mod tests {
     use super::*;
 
     fn knowledge() -> SupportKnowledge {
-        SupportKnowledge::load(concat!(env!("CARGO_MANIFEST_DIR"), "/../docs/src/pages"))
+        SupportKnowledge::load(concat!(env!("CARGO_MANIFEST_DIR"), "/../docs/pages/en"))
     }
 
     fn message(id: i64, author: i64, content: &str) -> DiscordMessage {
@@ -2133,8 +2133,8 @@ mod tests {
         }
         assert!(text.contains("Swipe and rest"));
         assert!(text.contains("## Common issues"));
-        assert!(!text.contains("hide_table_of_contents"));
-        assert!(!text.contains("@site/"));
+        assert!(!text.contains("description: "));
+        assert!(!text.contains("<GuideStep"));
         assert!(!text.contains("support=\"Help and support\""));
     }
 

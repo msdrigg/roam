@@ -720,7 +720,7 @@
 		AFA21D422C2C7CB6008EF24A /* RoamUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoamUITests.swift; sourceTree = "<group>"; };
 		AFA21D442C2C7CB6008EF24A /* RoamScreenshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoamScreenshotTests.swift; sourceTree = "<group>"; };
 		AFA68FE32BD06424005A102E /* src */ = {isa = PBXFileReference; lastKnownFileType = folder; name = src; path = backend/src; sourceTree = "<group>"; };
-		AFA68FE72BD06474005A102E /* src */ = {isa = PBXFileReference; lastKnownFileType = folder; name = src; path = docs/src; sourceTree = "<group>"; };
+		AFA68FE72BD06474005A102E /* pages */ = {isa = PBXFileReference; lastKnownFileType = folder; name = pages; path = docs/pages; sourceTree = "<group>"; };
 		AFA9F8982B1D29E000829B7C /* KeyboardShortcutPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardShortcutPanel.swift; sourceTree = "<group>"; };
 		AFBBE16D2C76455E002B7F68 /* RemoteViewContained.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteViewContained.swift; sourceTree = "<group>"; };
 		AFBDE4532DD5340F00DD1741 /* FileLock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileLock.swift; sourceTree = "<group>"; };
@@ -1206,7 +1206,7 @@
 		AFA68FE62BD0646C005A102E /* docs */ = {
 			isa = PBXGroup;
 			children = (
-				AFA68FE72BD06474005A102E /* src */,
+				AFA68FE72BD06474005A102E /* pages */,
 			);
 			name = docs;
 			sourceTree = "<group>";
