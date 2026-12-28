@@ -3,13 +3,13 @@ use crate::symbolicate::RoamDebugInfo;
 use crate::symbolicate::diagnostics::LogEntry;
 use crate::symbolicate::dyld_local_symbols::{DyldLocalSymbols, local_name_applies};
 use anyhow::{Context, Result};
-use futures::FutureExt as _;
 use object::read::macho::{FatArch, MachOFatFile32, MachOFatFile64};
 use object::{FileKind, Object};
 use samply_symbols::debugid::DebugId;
 use samply_symbols::{
-    CandidatePathInfo, FileAndPathHelper, FileAndPathHelperResult, FileLocation, FrameDebugInfo,
-    FramesLookupResult, LibraryInfo, LookupAddress, OptionallySendFuture, SymbolManager,
+    FileLoadResult, FileLocation, FileTypes, FrameDebugInfo, FramesLookupResult, LibraryInfo,
+    LoadStep, LoadSymbolMap, LookupAddress, LookupOutput, LookupQuery, MultiArchDisambiguator,
+    NeedsFiles, SourceFilePath, SymbolMap, SymbolMapLoadStep,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -57,18 +57,103 @@ impl RoamFileAndPathHelper {
         }
     }
 
-    async fn load_file_impl(
+    /// Tries each candidate in order and returns the first symbol map whose
+    /// debug ID matches.
+    fn load_symbol_map(
         &self,
-        location: RoamFileLocation,
-    ) -> FileAndPathHelperResult<memmap2::Mmap> {
-        let file = File::open(&location.path)?;
-        Ok(unsafe { memmap2::MmapOptions::new().map(&file)? })
-    }
+        library_info: &LibraryInfo,
+    ) -> Result<SymbolMap<RoamFileTypes>, samply_symbols::Error> {
+        let debug_id = library_info
+            .debug_id
+            .ok_or(samply_symbols::Error::NotEnoughInformationToIdentifySymbolMap)?;
+        let candidates = self
+            .get_candidate_paths_for_debug_file(library_info)
+            .map_err(|e| {
+                samply_symbols::Error::GetCandidatePathsForDebugFile(
+                    Box::new(library_info.clone()),
+                    e,
+                )
+            })?;
 
-    fn expand_library_info(&self, library_info: &mut LibraryInfo) {
-        let _ = library_info;
+        let mut errors = Vec::new();
+        for candidate in candidates {
+            let loader = match candidate {
+                CandidatePathInfo::SingleFile(location) => {
+                    LoadSymbolMap::new(location, Some(MultiArchDisambiguator::DebugId(debug_id)))
+                }
+                CandidatePathInfo::InDyldCache {
+                    dyld_cache_path,
+                    dylib_path,
+                } => LoadSymbolMap::for_dyld_cache(dyld_cache_path, dylib_path),
+            };
+            match drive_symbol_map(loader) {
+                Ok(symbol_map) if symbol_map.debug_id() == debug_id => return Ok(symbol_map),
+                Ok(symbol_map) => errors.push(samply_symbols::Error::UnmatchedDebugId(
+                    symbol_map.debug_id(),
+                    debug_id,
+                )),
+                Err(err) => errors.push(err),
+            }
+        }
+        Err(match errors.len() {
+            0 => samply_symbols::Error::NoCandidatePathForDebugFile(Box::new(library_info.clone())),
+            1 => errors.remove(0),
+            _ => samply_symbols::Error::NoSuccessfulCandidate(errors),
+        })
     }
 }
+
+enum CandidatePathInfo {
+    SingleFile(RoamFileLocation),
+    InDyldCache {
+        dyld_cache_path: RoamFileLocation,
+        dylib_path: String,
+    },
+}
+
+struct RoamFileTypes;
+
+impl FileTypes for RoamFileTypes {
+    type F = memmap2::Mmap;
+    type FL = RoamFileLocation;
+}
+
+fn load_file(location: &RoamFileLocation) -> FileLoadResult<memmap2::Mmap> {
+    let file = File::open(&location.path)?;
+    Ok(unsafe { memmap2::MmapOptions::new().map(&file)? })
+}
+
+fn drive_symbol_map(
+    mut loader: LoadSymbolMap<RoamFileTypes>,
+) -> Result<SymbolMap<RoamFileTypes>, samply_symbols::Error> {
+    loop {
+        match loader.poll() {
+            SymbolMapLoadStep::NeedFile { location, .. } => {
+                let file = load_file(location);
+                loader.provide(file);
+            }
+            // Debug links are an ELF feature, and we only store Mach-O files.
+            SymbolMapLoadStep::NeedDebugLinkCandidates { .. }
+            | SymbolMapLoadStep::NeedSupplementaryCandidates { .. } => {
+                loader.provide_candidates(Vec::new());
+            }
+            SymbolMapLoadStep::Done => return loader.finish(),
+        }
+    }
+}
+
+fn drive_lookup(mut query: LookupQuery<'_, RoamFileTypes>) -> LookupOutput {
+    loop {
+        match query.poll() {
+            LoadStep::NeedFile { location, .. } => {
+                let file = load_file(location);
+                query.provide(file);
+            }
+            LoadStep::Done => return query.finish(),
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct RoamFileLocation {
     path: PathBuf,
@@ -191,17 +276,11 @@ impl FileLocation for RoamFileLocation {
     }
 }
 
-impl FileAndPathHelper for RoamFileAndPathHelper {
-    type F = memmap2::Mmap;
-    type FL = RoamFileLocation;
-
+impl RoamFileAndPathHelper {
     fn get_candidate_paths_for_debug_file(
         &self,
         library_info: &LibraryInfo,
-    ) -> FileAndPathHelperResult<Vec<CandidatePathInfo<RoamFileLocation>>> {
-        let mut library_info = library_info.clone();
-        self.expand_library_info(&mut library_info);
-
+    ) -> FileLoadResult<Vec<CandidatePathInfo>> {
         let Some(debug_id) = library_info.debug_id else {
             tracing::warn!(?library_info, "No debug ID found for library");
             return Err(Box::new(
@@ -236,7 +315,7 @@ impl FileAndPathHelper for RoamFileAndPathHelper {
             tracing::warn!(?library_info, %breakpad_id, "No local dSYM candidate found");
         }
 
-        let dylib_paths = likely_dylib_paths(&library_info);
+        let dylib_paths = likely_dylib_paths(library_info);
         let leaf_name = library_info
             .name
             .as_deref()
@@ -257,17 +336,10 @@ impl FileAndPathHelper for RoamFileAndPathHelper {
         Ok(options)
     }
 
-    fn get_candidate_paths_for_binary(
-        &self,
-        library_info: &LibraryInfo,
-    ) -> FileAndPathHelperResult<Vec<CandidatePathInfo<RoamFileLocation>>> {
-        self.get_candidate_paths_for_debug_file(library_info)
-    }
-
     fn get_dyld_shared_cache_paths(
         &self,
         arch: Option<&str>,
-    ) -> FileAndPathHelperResult<Vec<RoamFileLocation>> {
+    ) -> FileLoadResult<Vec<RoamFileLocation>> {
         let mut vec = Vec::new();
 
         let mut add_entries_in_dir = |dir: PathBuf| {
@@ -320,19 +392,36 @@ impl FileAndPathHelper for RoamFileAndPathHelper {
 
         Ok(vec)
     }
+}
 
-    fn load_file(
-        &self,
-        location: RoamFileLocation,
-    ) -> std::pin::Pin<Box<dyn OptionallySendFuture<Output = FileAndPathHelperResult<Self::F>> + '_>>
-    {
-        Box::pin(self.load_file_impl(location))
-    }
+/// A debug-info frame with its names resolved, so it can outlive the symbol map.
+pub struct ResolvedFrame {
+    pub function: Option<String>,
+    pub file_path: Option<SourceFilePath<'static>>,
+    pub line_number: Option<u32>,
+}
+
+fn resolve_frames(
+    symbol_map: &SymbolMap<RoamFileTypes>,
+    frames: Vec<FrameDebugInfo>,
+) -> Vec<ResolvedFrame> {
+    frames
+        .into_iter()
+        .map(|frame| ResolvedFrame {
+            function: frame
+                .function
+                .map(|handle| symbol_map.resolve_function_name(handle).into_owned()),
+            file_path: frame
+                .file_path
+                .map(|handle| symbol_map.resolve_source_file_path(handle).to_owned()),
+            line_number: frame.line_number,
+        })
+        .collect()
 }
 
 pub struct AddressResult {
     pub symbol_name: String,
-    pub inline_frames: Option<Vec<FrameDebugInfo>>,
+    pub inline_frames: Option<Vec<ResolvedFrame>>,
 }
 
 pub type AddressResults = BTreeMap<u32, Option<AddressResult>>;
@@ -372,7 +461,7 @@ impl LookedUpAddresses {
         });
     }
 
-    pub fn add_address_debug_info(&mut self, address: u32, frames: Vec<FrameDebugInfo>) {
+    pub fn add_address_debug_info(&mut self, address: u32, frames: Vec<ResolvedFrame>) {
         let outer_function_name = frames.last().and_then(|f| f.function.as_deref());
         let entry = self.address_results.get_mut(&address).unwrap();
 
@@ -447,11 +536,11 @@ impl SymbolicationClient {
         Ok(())
     }
 
-    async fn symbolicate_requested_addresses_for_lib(
+    fn symbolicate_requested_addresses_for_lib(
         &self,
         breakpad_id: &str,
         request: SymbolicationRequest,
-        symbol_manager: &SymbolManager<impl FileAndPathHelper>,
+        helper: &RoamFileAndPathHelper,
     ) -> Result<LookedUpAddresses, samply_symbols::Error> {
         let mut addresses = request.addresses;
         // Sort the addresses before the lookup, to have a higher chance of hitting
@@ -470,9 +559,8 @@ impl SymbolicationClient {
         let mut symbolication_result = LookedUpAddresses::for_addresses(&addresses);
         let mut external_addresses = Vec::new();
 
-        // Do the synchronous work first, and accumulate external_addresses which need
-        // to be handled asynchronously. This allows us to group async file loads by
-        // the external file.
+        // Resolve everything the symbol map already holds first, and collect the
+        // addresses that need another file so those loads can be grouped by file.
 
         let binary_name = request.binary_names.iter().next().cloned();
         let info = LibraryInfo {
@@ -481,17 +569,21 @@ impl SymbolicationClient {
             name: binary_name,
             ..Default::default()
         };
-        let symbol_map = symbol_manager.load_symbol_map(&info).await?;
+        let symbol_map = helper.load_symbol_map(&info)?;
 
         symbolication_result.set_total_symbol_count(symbol_map.symbol_count() as u32);
 
         for &address in &addresses {
             if let Some(address_info) = symbol_map.lookup_sync(LookupAddress::Relative(address)) {
-                symbolication_result.add_address_symbol(address, address_info.symbol.name);
+                symbolication_result.add_address_symbol(
+                    address,
+                    symbol_map
+                        .resolve_symbol_name(address_info.symbol.name)
+                        .into_owned(),
+                );
                 match address_info.frames {
-                    Some(FramesLookupResult::Available(frames)) => {
-                        symbolication_result.add_address_debug_info(address, frames)
-                    }
+                    Some(FramesLookupResult::Available(frames)) => symbolication_result
+                        .add_address_debug_info(address, resolve_frames(&symbol_map, frames)),
                     Some(FramesLookupResult::External(ext_address)) => {
                         external_addresses.push((address, ext_address));
                     }
@@ -507,8 +599,11 @@ impl SymbolicationClient {
         external_addresses.sort_unstable_by(|(_, a), (_, b)| a.cmp(b));
 
         for (address, ext_address) in external_addresses {
-            if let Some(frames) = symbol_map.lookup_external(&ext_address).await {
-                symbolication_result.add_address_debug_info(address, frames);
+            if let LookupOutput::External(Some(frames)) =
+                drive_lookup(LookupQuery::for_external(&symbol_map, &ext_address))
+            {
+                symbolication_result
+                    .add_address_debug_info(address, resolve_frames(&symbol_map, frames));
             }
         }
 
@@ -823,9 +918,7 @@ impl SymbolicationClient {
             "Collected symbolication requests"
         );
 
-        let symbol_manager = samply_symbols::SymbolManager::with_helper(
-            RoamFileAndPathHelper::new(self.symbolication_root.clone(), Uuid::nil()),
-        );
+        let helper = RoamFileAndPathHelper::new(self.symbolication_root.clone(), Uuid::nil());
         let mut symbolicated_addresses = BTreeMap::new();
         let mut lookup_errors = BTreeMap::new();
         let mut resolved_addresses = 0usize;
@@ -847,14 +940,9 @@ impl SymbolicationClient {
             // The object/DWARF readers can panic on layouts they did not
             // anticipate, and we do not control the binaries. Treat a panic as a
             // lookup error so one bad binary cannot lose the whole report.
-            let outcome = match AssertUnwindSafe(self.symbolicate_requested_addresses_for_lib(
-                &breakpad_id,
-                request,
-                &symbol_manager,
-            ))
-            .catch_unwind()
-            .await
-            {
+            let outcome = match std::panic::catch_unwind(AssertUnwindSafe(|| {
+                self.symbolicate_requested_addresses_for_lib(&breakpad_id, request, &helper)
+            })) {
                 Ok(Ok(result)) => Ok(result),
                 Ok(Err(err)) => {
                     tracing::warn!(%breakpad_id, error = ?err, "Could not symbolicate binary UUID");
@@ -2192,7 +2280,7 @@ fn faulting_address_is_in_stack_guard(region_info: &str) -> bool {
 
 /// Collapse a samply candidate-path error into one readable line.
 ///
-/// `SymbolManager` reports every path it tried: each cache on disk crossed
+/// `load_symbol_map` reports every path it tried: each cache on disk crossed
 /// with each plausible install path. One missing cache produces hundreds of
 /// near-identical lines.
 fn summarize_lookup_error(error: &str) -> String {
@@ -3221,11 +3309,11 @@ fn demangle_symbol(symbol: &str) -> String {
         .into_owned()
 }
 
-fn render_debug_frame_location(frame: &FrameDebugInfo) -> Option<String> {
+fn render_debug_frame_location(frame: &ResolvedFrame) -> Option<String> {
     let path = frame.file_path.as_ref()?.display_path();
     match frame.line_number {
         Some(line) => Some(format!("{path}:{line}")),
-        None => Some(path),
+        None => Some(path.into_owned()),
     }
 }
 
