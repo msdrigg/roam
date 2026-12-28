@@ -1,5 +1,6 @@
 import Link from "@docusaurus/Link";
 import useBaseUrl from "@docusaurus/useBaseUrl";
+import RoamLinks from "./RoamLinks";
 
 type Props = {
     headline: string;
@@ -25,8 +26,7 @@ export default function Overview({ headline, intro, support, manual, issues, fea
                     <p>{intro}</p>
                 </div>
                 <div className="overview-links">
-                    <a href="https://apps.apple.com/app/id6469834197">App Store ↗</a>
-                    <a href="https://github.com/msdrigg/roam">GitHub ↗</a>
+                    <RoamLinks />
                 </div>
                 <picture>
                     <source type="image/avif" srcSet={sources("avif")} sizes={sizes} />

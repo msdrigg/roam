@@ -1,4 +1,5 @@
 import useBaseUrl from "@docusaurus/useBaseUrl";
+import RoamLinks from "../components/RoamLinks";
 
 export default function Footer() {
     const images = useBaseUrl("/img/");
@@ -10,10 +11,7 @@ export default function Footer() {
                     <img src={images + "optimized/scott.webp"} alt="" width={20} height={20} loading="lazy" />
                     Scott Driggers
                 </a>
-                <a href="https://github.com/msdrigg/roam">
-                    <img src={images + "github-mark.png"} alt="" width={18} height={18} />
-                    GitHub
-                </a>
+                <RoamLinks />
                 <a href="https://discord.gg/FqaTNRccbG">
                     <img src={images + "discord-mark.svg"} alt="" width={18} height={18} />
                     Discord
