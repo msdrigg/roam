@@ -9,8 +9,12 @@ mod tests {
     #[test]
     fn a_client_config_can_be_built_after_install() {
         super::install_crypto_provider();
+        let provider = rustls::crypto::CryptoProvider::get_default()
+            .expect("a process-wide provider should be installed");
         let roots = rustls::RootCertStore::empty();
-        let _ = rustls::ClientConfig::builder()
+        let _ = rustls::ClientConfig::builder_with_provider(provider.clone())
+            .with_safe_default_protocol_versions()
+            .expect("the provider should support the default TLS versions")
             .with_root_certificates(roots)
             .with_no_client_auth();
     }

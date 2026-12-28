@@ -105,7 +105,6 @@ tracing-opentelemetry = "^0.34"
 opentelemetry = { version = "^0.33" }
 opentelemetry_sdk = { version = "^0.33", features = ["rt-tokio"] }
 opentelemetry-otlp = { version = "^0.33", features = ["grpc-tonic"] }
-opentelemetry-semantic-conventions = "^0.33"
 
 axum = { version = "^0.8", features = ["http2", "macros", "multipart", "ws"] }
 axum-macros = "^0.5"
