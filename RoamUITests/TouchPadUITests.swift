@@ -108,6 +108,24 @@ final class TouchPadUITests: XCTestCase {
     }
 
     @MainActor
+    func testBarLongPressOffersSettings() throws {
+        let app = launch()
+        let dots = app.buttons["AllDevicesButton"]
+        XCTAssertTrue(dots.waitForExistence(timeout: 15))
+        sleep(1)
+        dots.press(forDuration: 1.2)
+        let settings = app.buttons["Settings"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 5), "holding the device list button did not open its menu")
+        XCTAssertFalse(app.buttons["SettingsButton"].exists, "the hold opened the device list")
+        attach(app, "BarContextMenu")
+        // The menu ignores taps until it has finished opening.
+        sleep(1)
+        settings.tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5), "the menu did not open Settings")
+        attach(app, "SettingsFromBar")
+    }
+
+    @MainActor
     func testDeviceMenuSwitches() throws {
         let app = launch()
         XCTAssertTrue(titleElement(app, firstDevice).waitForExistence(timeout: 15))

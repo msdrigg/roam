@@ -58,6 +58,9 @@ struct PhoneDeviceDetailPager: View {
     // swipe, so lifting it does not also open the device grid.
     @State private var dotsSwiping = false
     @GestureState private var dotsDragActive = false
+    // When the current touch on the capsule landed. One held long enough to
+    // open the context menu does not also open the grid when it lifts.
+    @State private var dotsTouchStart = Date.distantPast
     @State private var pagerScroll = PagerScrollHandle()
     @State private var isAppsScrolling: Bool = false
     @State private var lastPagerWidth: CGFloat = 0
@@ -594,10 +597,12 @@ struct PhoneDeviceDetailPager: View {
         )
     }
 
+    private func openSettings() {
+        appDelegate.navigationPath.append(.settingsDestination(.global))
+    }
+
     private var settingsButton: some View {
-        Button {
-            appDelegate.navigationPath.append(.settingsDestination(.global))
-        } label: {
+        Button(action: openSettings) {
             Label(String(localized: "Settings"), systemImage: "gear")
         }
         .accessibilityIdentifier("SettingsButton")
@@ -634,7 +639,9 @@ struct PhoneDeviceDetailPager: View {
             }
             .onEnded { value in
                 guard dotsSwiping else {
-                    onBackToHome?()
+                    if value.time.timeIntervalSince(dotsTouchStart) < 0.45 {
+                        onBackToHome?()
+                    }
                     return
                 }
                 dotsSwiping = false
@@ -801,9 +808,15 @@ struct PhoneDeviceDetailPager: View {
         .scaleEffect(dotsDragActive && !dotsSwiping ? 0.94 : 1)
         .animation(.spring(duration: 0.2), value: dotsDragActive && !dotsSwiping)
         .gesture(pagingSwipe)
+        .contentShape(.contextMenuPreview, Capsule())
+        .contextMenu {
+            Button(String(localized: "Settings"), systemImage: "gear", action: openSettings)
+        }
         .onChange(of: dotsDragActive) { _, active in
             // A drag the system cancelled never reaches `onEnded`.
-            if !active {
+            if active {
+                dotsTouchStart = Date()
+            } else {
                 settleBarDrag(velocity: 0)
             }
         }
@@ -813,6 +826,7 @@ struct PhoneDeviceDetailPager: View {
         .accessibilityLabel(allDevicesTitle)
         .accessibilityValue(pageIndicatorAccessibility)
         .accessibilityAction { onBackToHome?() }
+        .accessibilityAction(named: String(localized: "Settings"), openSettings)
         .accessibilityAdjustableAction { direction in
             switch direction {
             case .increment: stepPage(1)
