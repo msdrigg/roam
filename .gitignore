@@ -19,3 +19,6 @@ crash-analysis/
 # Xcode build output from command-line `xcodebuild -derivedDataPath`/SPM builds.
 build/
 LocalPackages/**/build/
+
+# Cloudflare Wrangler state
+.wrangler/

@@ -19,3 +19,9 @@ test("preserves old links and queries without redirecting Apple", async () => {
             host === old ? "/deep-link/*" : "/roam/deep-link/*");
     }
 });
+
+test("passes other requests to the site", async (t) => {
+    t.mock.method(globalThis, "fetch", async (request) => new Response(request.url));
+    const response = await route(site + "/roam/privacy/");
+    assert.equal(await response.text(), site + "/roam/privacy/");
+});

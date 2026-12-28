@@ -20,6 +20,7 @@ export default {
         if (legacy) {
             return Response.redirect(site + url.pathname + url.search, 301);
         }
-        return new Response(null, { status: 404 });
+        // A removed route can keep matching for minutes after a deploy.
+        return fetch(request);
     },
 };
