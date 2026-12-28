@@ -24,8 +24,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/msdrigg/swift-roku-sas",
       "state" : {
-        "revision" : "a44a0821441f5626cc26cd6fa26344977301ac48",
-        "version" : "1.1.2"
+        "revision" : "b3f2c5523d7a70288edc2e144af84d2322c58a7e",
+        "version" : "1.2.0"
       }
     }
   ],

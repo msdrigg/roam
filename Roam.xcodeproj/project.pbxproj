@@ -2799,7 +2799,7 @@
 			repositoryURL = "https://github.com/msdrigg/swift-roku-sas";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 1.1.2;
+				minimumVersion = 1.2.0;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */

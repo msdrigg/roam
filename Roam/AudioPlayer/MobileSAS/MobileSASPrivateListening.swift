@@ -319,8 +319,8 @@ private func syncHeadsetDelay(
     }
 }
 
-/// Enough to plot how playback speeds up and slows down to follow the TV's
-/// position. Points are `ms,difference ms,target ms,speed %`.
+/// Enough to plot how playback follows the TV's position. Points are
+/// `ms,difference ms`, one for each move and each splice.
 private func logCatchUps(_ session: MobileSASSession) {
     let (points, finished) = session.takeCatchUps()
     func text(_ value: Double) -> String {
@@ -328,12 +328,12 @@ private func logCatchUps(_ session: MobileSASSession) {
     }
     for start in stride(from: 0, to: points.count, by: 25) {
         let line = points[start ..< min(start + 25, points.count)].map { point in
-            "\(point.ms),\(text(point.differenceMs)),\(text(point.targetMs)),\(text(point.speedPercent))"
+            "\(point.ms),\(text(point.differenceMs))"
         }.joined(separator: " ")
         Log.headphones.notice("Mobile SAS catch-up points: \(line, privacy: .public)")
     }
     for item in finished {
-        let summary = "at \(item.startMs) ms for \(item.durationMs) ms, \(item.moves) moves, max difference \(text(item.maxDifferenceMs)) ms, max speed change \(text(item.maxSpeedChangePercent)) %/s, max speed \(text(item.maxSpeedPercent)) %, \(item.splices) splices, worst match \(Int(item.worstMatch * 100)) %\(item.isCutShort ? ", cut short" : "")"
+        let summary = "at \(item.startMs) ms for \(item.durationMs) ms, \(item.moves) moves, max difference \(text(item.maxDifferenceMs)) ms, \(item.splices) splices, longest \(text(item.longestSpliceMs)) ms, worst match \(Int(item.worstMatch * 100)) %\(item.isCutShort ? ", cut short" : "")"
         Log.headphones.notice("Mobile SAS catch-up \(summary, privacy: .public)")
     }
 }
