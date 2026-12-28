@@ -3,6 +3,9 @@ import Foundation
 import Network
 import os
 import RokuSAS
+#if canImport(UIKit)
+    import UIKit
+#endif
 
 enum HeadphonesModeError: Error, LocalizedError {
     case badURL
@@ -891,12 +894,26 @@ actor RtcpInbox {
 
 /// `SASEngineOutput` with the headphones gate applied: the ring keeps being
 /// drained, so the TV's clock stays in step, and silence goes out instead.
+///
+/// iOS stops the engine when a route disconnects, and iOS suspends a background
+/// app that has stopped playing. The engine therefore restarts at once, silent
+/// behind the gate, so headphones connected while the screen is locked just work.
 final class GatedSASEngineOutput: SASAudioOutputDevice, @unchecked Sendable {
     let ring = SASOutputRing()
     private let engine = AVAudioEngine()
     private let cachedLatency = OSAllocatedUnfairLock(initialState: 0.0)
+    /// Guards everything below and every engine start and stop.
+    private let queue = DispatchQueue(label: "headphones-output", qos: .userInitiated)
     private var source: AVAudioSourceNode?
-    private var configurationObserver: NSObjectProtocol?
+    private var observers: [NSObjectProtocol] = []
+    private var watchdog: DispatchSourceTimer?
+    private var lastRenderedFrames: Int64 = 0
+    private var stalledSeconds = 0
+    private var wantsPlayback = false
+    /// A call or another app holds the audio session.
+    private var isInterrupted = false
+    private var isSessionMixable = false
+    private var failedRestarts = 0
 
     var latency: TimeInterval {
         let value: TimeInterval
@@ -910,59 +927,191 @@ final class GatedSASEngineOutput: SASAudioOutputDevice, @unchecked Sendable {
     }
 
     func start() throws {
-        // On watchOS WatchPrivateListening owns the session and its long-form policy.
-        #if !os(macOS) && !os(watchOS)
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playback, mode: .default, options: [])
-            try session.setActive(true)
-        #endif
-        _ = latency
-        let format = AVAudioFormat(standardFormatWithSampleRate: Double(SAS.sampleRate), channels: AVAudioChannelCount(SAS.channels))!
-        let ring = ring
-        let cachedLatency = cachedLatency
-        let node = AVAudioSourceNode(format: format) { _, _, frameCount, bufferList in
-            let buffers = UnsafeMutableAudioBufferListPointer(bufferList)
-            guard buffers.count >= 2,
-                  let left = buffers[0].mData?.assumingMemoryBound(to: Float.self),
-                  let right = buffers[1].mData?.assumingMemoryBound(to: Float.self)
-            else { return noErr }
-            ring.render(left: left, right: right, frames: Int(frameCount), ticks: mach_absolute_time())
-            AudioSyncAudioTap.shared.processRenderBlock(
-                left: left,
-                right: right,
-                frames: Int(frameCount),
-                outputLatencySeconds: cachedLatency.withLockUnchecked { $0 }
-            )
-            #if !os(macOS)
-                if HeadphonesOutputGate.shared.isPaused {
-                    left.update(repeating: 0, count: Int(frameCount))
-                    right.update(repeating: 0, count: Int(frameCount))
-                }
+        try queue.sync {
+            try activateSession()
+            _ = latency
+            let format = AVAudioFormat(standardFormatWithSampleRate: Double(SAS.sampleRate), channels: AVAudioChannelCount(SAS.channels))!
+            let ring = ring
+            let cachedLatency = cachedLatency
+            let node = AVAudioSourceNode(format: format) { _, _, frameCount, bufferList in
+                let buffers = UnsafeMutableAudioBufferListPointer(bufferList)
+                guard buffers.count >= 2,
+                      let left = buffers[0].mData?.assumingMemoryBound(to: Float.self),
+                      let right = buffers[1].mData?.assumingMemoryBound(to: Float.self)
+                else { return noErr }
+                ring.render(left: left, right: right, frames: Int(frameCount), ticks: mach_absolute_time())
+                AudioSyncAudioTap.shared.processRenderBlock(
+                    left: left,
+                    right: right,
+                    frames: Int(frameCount),
+                    outputLatencySeconds: cachedLatency.withLockUnchecked { $0 }
+                )
+                #if !os(macOS)
+                    if HeadphonesOutputGate.shared.isPaused {
+                        left.update(repeating: 0, count: Int(frameCount))
+                        right.update(repeating: 0, count: Int(frameCount))
+                    }
+                #endif
+                return noErr
+            }
+            source = node
+            engine.attach(node)
+            engine.connect(node, to: engine.mainMixerNode, format: format)
+            observe(.AVAudioEngineConfigurationChange, object: engine) { output, _ in
+                output.restartIfStopped(after: "configuration change")
+            }
+            #if !os(macOS) && !os(watchOS)
+                observeSession()
             #endif
-            return noErr
-        }
-        source = node
-        engine.attach(node)
-        engine.connect(node, to: engine.mainMixerNode, format: format)
-        configurationObserver = NotificationCenter.default.addObserver(
-            forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil
-        ) { [weak self] _ in
-            #if !os(macOS)
-                HeadphonesOutputGate.shared.evaluateRoute()
+            try engine.start()
+            wantsPlayback = true
+            #if !os(watchOS)
+                startWatchdog()
             #endif
-            try? self?.engine.start()
         }
-        try engine.start()
     }
 
     func stop() {
-        if let configurationObserver {
-            NotificationCenter.default.removeObserver(configurationObserver)
+        queue.sync {
+            wantsPlayback = false
+            watchdog?.cancel()
+            watchdog = nil
+            for observer in observers {
+                NotificationCenter.default.removeObserver(observer)
+            }
+            observers = []
+            engine.stop()
+            if let source {
+                engine.detach(source)
+            }
+            source = nil
         }
-        engine.stop()
-        if let source {
-            engine.detach(source)
-        }
-        source = nil
     }
+
+    // On watchOS WatchPrivateListening owns the session and its long-form policy.
+    private func activateSession() throws {
+        #if !os(macOS) && !os(watchOS)
+            let session = AVAudioSession.sharedInstance()
+            // Mixable while the headphones are away. An exclusive session is the
+            // Now Playing app, and AirPods in use on a Mac would jump back to it.
+            let isWaiting = HeadphonesOutputGate.shared.isPaused
+            try session.setCategory(.playback, mode: .default, options: isWaiting ? [.mixWithOthers] : [])
+            try session.setActive(true)
+            isSessionMixable = isWaiting
+        #endif
+    }
+
+    private func observe(
+        _ name: Notification.Name, object: Any? = nil,
+        _ handler: @escaping @Sendable (GatedSASEngineOutput, Notification) -> Void
+    ) {
+        observers.append(NotificationCenter.default.addObserver(forName: name, object: object, queue: nil) { [weak self] notification in
+            guard let self else { return }
+            nonisolated(unsafe) let notification = notification
+            self.queue.async {
+                guard self.wantsPlayback else { return }
+                handler(self, notification)
+            }
+        })
+    }
+
+    /// `stalled` restarts an engine that says it is running. After a route
+    /// disconnects iOS can stop the output without the engine noticing.
+    private func restartIfStopped(after event: String, stalled: Bool = false) {
+        guard wantsPlayback, !isInterrupted, stalled || !engine.isRunning else { return }
+        #if !os(macOS)
+            // First, so the speaker never plays what was meant for headphones.
+            HeadphonesOutputGate.shared.evaluateRoute()
+        #endif
+        do {
+            if engine.isRunning {
+                engine.stop()
+            }
+            try activateSession()
+            try engine.start()
+            Log.headphones.notice("Headphones output restarted after \(event, privacy: .public)")
+            failedRestarts = 0
+        } catch {
+            failedRestarts += 1
+            if failedRestarts == 1 || failedRestarts % 20 == 0 {
+                Log.headphones.error(
+                    "Headphones output restart \(self.failedRestarts, privacy: .public) after \(event, privacy: .public) failed: \(error, privacy: .public)"
+                )
+            }
+        }
+    }
+
+    /// Restarts the output once it has gone two seconds without asking for audio.
+    /// Headphones that are still connecting can stall it for about one.
+    private func startWatchdog() {
+        let timer = DispatchSource.makeTimerSource(queue: queue)
+        timer.schedule(deadline: .now() + 1, repeating: 1)
+        timer.setEventHandler { [weak self] in
+            guard let self else { return }
+            let rendered = self.ring.stats.renderedFrames
+            self.stalledSeconds = rendered == self.lastRenderedFrames ? self.stalledSeconds + 1 : 0
+            self.lastRenderedFrames = rendered
+            if self.stalledSeconds >= 2 {
+                self.stalledSeconds = 0
+                self.restartIfStopped(after: "a stall", stalled: true)
+            }
+        }
+        watchdog = timer
+        timer.resume()
+    }
+
+    #if !os(macOS) && !os(watchOS)
+        private func observeSession() {
+            observe(AVAudioSession.interruptionNotification) { output, notification in
+                output.handleInterruption(notification)
+            }
+            observe(AVAudioSession.routeChangeNotification) { output, _ in
+                HeadphonesOutputGate.shared.evaluateRoute()
+                if output.isSessionMixable, !HeadphonesOutputGate.shared.isPaused {
+                    do {
+                        try output.activateSession()
+                        Log.headphones.notice("Headphones are back, taking over the audio session")
+                    } catch {
+                        Log.headphones.error("Taking over the audio session failed: \(error, privacy: .public)")
+                    }
+                }
+                output.restartIfStopped(after: "route change")
+            }
+            observe(UIApplication.didBecomeActiveNotification) { output, _ in
+                output.isInterrupted = false
+                output.restartIfStopped(after: "returning to the app")
+            }
+        }
+
+        private func handleInterruption(_ notification: Notification) {
+            let info = notification.userInfo
+            let type = (info?[AVAudioSessionInterruptionTypeKey] as? UInt).flatMap(AVAudioSession.InterruptionType.init)
+            let reason = (info?[AVAudioSessionInterruptionReasonKey] as? UInt).flatMap(AVAudioSession.InterruptionReason.init)
+            switch type {
+            case .began where reason == .routeDisconnected:
+                // iOS never posts an end for this one.
+                Self.holdBackgroundTime()
+                restartIfStopped(after: "route disconnect", stalled: true)
+            case .began:
+                Log.headphones.notice("Headphones output interrupted, reason \(reason?.rawValue ?? 0, privacy: .public)")
+                isInterrupted = true
+            case .ended:
+                let options = AVAudioSession.InterruptionOptions(rawValue: info?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0)
+                guard options.contains(.shouldResume) else { return }
+                isInterrupted = false
+                restartIfStopped(after: "interruption")
+            default:
+                break
+            }
+        }
+
+        /// Keeps the app from being suspended while the engine is down.
+        private static func holdBackgroundTime() {
+            Task { @MainActor in
+                let assertion = QRunInBackgroundAssertion(name: "headphones-output")
+                try? await Task.sleep(for: .seconds(15))
+                assertion.release()
+            }
+        }
+    #endif
 }

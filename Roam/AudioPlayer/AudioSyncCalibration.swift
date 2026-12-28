@@ -14,6 +14,14 @@ extension Notification.Name {
 /// `UserDefaults`. Positive values play audio earlier (reducing audio lag
 /// behind video); negative values play audio later.
 enum AudioSyncPreferences {
+    /// Counts a start of headphones mode and says whether this session should offer
+    /// Audio Sync. Someone who has already set an offset has found it.
+    static func recordStart(offsetMs: Int, defaults: UserDefaults = .standard) -> Bool {
+        let count = defaults.integer(forKey: UserDefaultKeys.headphonesModeStartCount) + 1
+        defaults.set(count, forKey: UserDefaultKeys.headphonesModeStartCount)
+        return count >= 2 && offsetMs == 0 && !defaults.bool(forKey: UserDefaultKeys.audioSyncTipShown)
+    }
+
     static let minOffsetMs = -250
     static let maxOffsetMs = 450
 

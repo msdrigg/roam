@@ -29,6 +29,8 @@ enum UserDefaultKeys {
 
     // Tips
     static let headphonesModeUsed = "headphonesModeUsed"
+    static let headphonesModeStartCount = "headphonesModeStartCount"
+    static let audioSyncTipShown = "audioSyncTipShown"
     static let audioInteractionCount = "audioInteractionCount"
     static let volumeOverHDMIHintShown = "volumeOverHDMIHintShown"
     static let headphonesModePromoShown = "headphonesModePromoShown"

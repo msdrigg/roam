@@ -18,11 +18,14 @@ final class HeadphonesModeController {
     private(set) var isPaused = false
     var error: Error?
     private(set) var errorCount = 0
+    /// Offers Audio Sync once, a little way into the second use of headphones mode.
+    private(set) var showsAudioSyncTip = false
 
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var visibleRemotes = 0
     @ObservationIgnored private var noRemoteStopTask: Task<Void, Never>?
+    @ObservationIgnored private var audioSyncTipTask: Task<Void, Never>?
     #if os(iOS) || os(visionOS)
         @ObservationIgnored private let nowPlaying = HeadphonesNowPlaying()
     #endif
@@ -111,7 +114,23 @@ final class HeadphonesModeController {
         endSession()
     }
 
+    func dismissAudioSyncTip() {
+        showsAudioSyncTip = false
+    }
+
+    private func scheduleAudioSyncTip(deviceId: String) {
+        guard AudioSyncPreferences.recordStart(offsetMs: AudioSyncPreferences.offsetMs(for: deviceId)) else { return }
+        audioSyncTipTask = Task {
+            try? await Task.sleep(for: .seconds(10))
+            guard !Task.isCancelled else { return }
+            UserDefaults.standard.set(true, forKey: UserDefaultKeys.audioSyncTipShown)
+            showsAudioSyncTip = true
+        }
+    }
+
     private func beginSession(device: Device, ecpSession: ECPWebsocketClient) {
+        endAudioSyncTip()
+        scheduleAudioSyncTip(deviceId: device.id)
         isPaused = false
         HeadphonesOutputGate.shared.arm()
         #if os(iOS) || os(visionOS)
@@ -121,7 +140,14 @@ final class HeadphonesModeController {
         #endif
     }
 
+    private func endAudioSyncTip() {
+        audioSyncTipTask?.cancel()
+        audioSyncTipTask = nil
+        showsAudioSyncTip = false
+    }
+
     private func endSession() {
+        endAudioSyncTip()
         isPaused = false
         HeadphonesOutputGate.shared.disarm()
         #if os(iOS) || os(visionOS)
@@ -186,7 +212,7 @@ final class HeadphonesModeController {
 #if os(iOS) || os(visionOS)
     /// The lock screen and Control Center entry while headphones mode plays:
     /// the TV's current app as the title, and rewind, play/pause and fast
-    /// forward sent to the TV. Play resumes local output when it is paused.
+    /// forward sent to the TV. Play also resumes local output when it is paused.
     @MainActor
     final class HeadphonesNowPlaying {
         private static let pollInterval: Duration = .seconds(5)
@@ -195,6 +221,14 @@ final class HeadphonesModeController {
         private var onResume: (() -> Void)?
         private var deviceName = ""
         private var isPaused = false
+        private var playback = TVPlayback.unknown
+        /// The TV reports its old state for a moment after the Play key.
+        private var playbackSettles = ContinuousClock.now
+        private var commandTask: Task<Void, Never>?
+        private var lastPauseCommand: ContinuousClock.Instant?
+        /// The TV was paused because the headphones went away. iOS sends "pause" and
+        /// "play" for headphones leaving the ears, but not when they disconnect.
+        private var resumesWithHeadphones = false
         private var activeApp: ActiveApp?
         private var artwork: MPMediaItemArtwork?
         private var artworkAppId: String?
@@ -211,6 +245,7 @@ final class HeadphonesModeController {
             pollTask = Task { [weak self] in
                 while !Task.isCancelled {
                     await self?.refreshActiveApp()
+                    await self?.refreshPlayback()
                     try? await Task.sleep(for: Self.pollInterval)
                 }
             }
@@ -219,6 +254,12 @@ final class HeadphonesModeController {
         func stop() {
             pollTask?.cancel()
             pollTask = nil
+            commandTask?.cancel()
+            commandTask = nil
+            playback = .unknown
+            playbackSettles = .now
+            lastPauseCommand = nil
+            resumesWithHeadphones = false
             for (command, target) in commandTargets {
                 command.removeTarget(target)
                 command.isEnabled = false
@@ -236,13 +277,29 @@ final class HeadphonesModeController {
         func setPaused(_ paused: Bool) {
             isPaused = paused
             publish()
+            // Headphones taken out can send the pause command just before they disconnect.
+            let pausedByHeadphones = lastPauseCommand.map { ContinuousClock.now - $0 < .seconds(5) } ?? false
+            enqueue { nowPlaying in
+                if paused {
+                    // Only a TV known to be playing: the key would start a paused one.
+                    nowPlaying.resumesWithHeadphones = pausedByHeadphones || nowPlaying.playback == .playing
+                    guard nowPlaying.playback == .playing else { return }
+                    Log.headphones.notice("Headphones are gone, pausing the TV")
+                    await nowPlaying.pressPlayKey(toPlay: false)
+                } else if nowPlaying.resumesWithHeadphones {
+                    nowPlaying.resumesWithHeadphones = false
+                    guard nowPlaying.playback.needsPlayKey(toPlay: true) else { return }
+                    Log.headphones.notice("Headphones are back, resuming the TV")
+                    await nowPlaying.pressPlayKey(toPlay: true)
+                }
+            }
         }
 
         private func registerCommands() {
             let center = MPRemoteCommandCenter.shared()
             add(center.playCommand) { $0.play() }
-            add(center.togglePlayPauseCommand) { $0.isPaused ? $0.play() : $0.press(.playPause) }
-            add(center.pauseCommand) { $0.isPaused ? .success : $0.press(.playPause) }
+            add(center.togglePlayPauseCommand) { $0.showsPaused ? $0.play() : $0.setPlaying(false) }
+            add(center.pauseCommand) { $0.setPlaying(false) }
             add(center.previousTrackCommand) { $0.press(.rewind) }
             add(center.nextTrackCommand) { $0.press(.fastForward) }
         }
@@ -262,9 +319,60 @@ final class HeadphonesModeController {
         private func play() -> MPRemoteCommandHandlerStatus {
             if isPaused {
                 onResume?()
-                return .success
             }
-            return press(.playPause)
+            return setPlaying(true)
+        }
+
+        /// Local output can be paused while the TV plays on.
+        private var showsPaused: Bool { isPaused || playback == .paused }
+
+        private func setPlaying(_ playing: Bool) -> MPRemoteCommandHandlerStatus {
+            guard ecpSession != nil else { return .noActionableNowPlayingItem }
+            lastPauseCommand = playing ? nil : .now
+            enqueue { nowPlaying in
+                guard nowPlaying.playback.needsPlayKey(toPlay: playing) else { return }
+                await nowPlaying.pressPlayKey(toPlay: playing)
+            }
+            return .success
+        }
+
+        /// Runs one at a time, each with the TV's state fresh.
+        private func enqueue(_ action: @escaping @MainActor (HeadphonesNowPlaying) async -> Void) {
+            let previous = commandTask
+            commandTask = Task {
+                await previous?.value
+                await refreshPlayback()
+                guard !Task.isCancelled else { return }
+                await action(self)
+            }
+        }
+
+        private func pressPlayKey(toPlay playing: Bool) async {
+            do {
+                try await ecpSession?.pressButton(.playPause)
+                guard !Task.isCancelled else { return }
+                playback = playing ? .playing : .paused
+                playbackSettles = .now + .seconds(1)
+                publish()
+            } catch {
+                Log.headphones.error("Play key failed: \(error, privacy: .public)")
+            }
+        }
+
+        private func refreshPlayback() async {
+            guard let ecpSession, ContinuousClock.now >= playbackSettles else { return }
+            let response = try? await ecpSession.sendCommand(
+                .custom(CustomRequest(request: "query-media-player", requestId: "", customParams: [:])), timeout: 2)
+            var state: String?
+            if case .base(let base) = response, let data = base.contentData {
+                state = TouchPadEngine.mediaPlayerState(data)
+            }
+            guard !Task.isCancelled, self.ecpSession === ecpSession, ContinuousClock.now >= playbackSettles else { return }
+            let updated = TVPlayback(mediaPlayerState: state)
+            if updated != playback {
+                playback = updated
+                publish()
+            }
         }
 
         private func press(_ button: RemoteButton) -> MPRemoteCommandHandlerStatus {
@@ -310,7 +418,7 @@ final class HeadphonesModeController {
                 ),
                 MPMediaItemPropertyArtist: deviceName,
                 MPNowPlayingInfoPropertyIsLiveStream: true,
-                MPNowPlayingInfoPropertyPlaybackRate: isPaused ? 0.0 : 1.0,
+                MPNowPlayingInfoPropertyPlaybackRate: showsPaused ? 0.0 : 1.0,
             ]
             if let artwork, activeApp?.id == artworkAppId {
                 info[MPMediaItemPropertyArtwork] = artwork

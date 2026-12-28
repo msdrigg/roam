@@ -39217,6 +39217,89 @@
                 }
             }
         },
+        "Sound out of step with the picture? Try Audio Sync.": {
+            "comment": "One-time tip shown a few seconds into headphones mode; tapping opens audio sync calibration",
+            "localizations": {
+                "ar": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "الصوت غير متزامن مع الصورة؟ جرّب «مزامنة الصوت»."
+                    }
+                },
+                "de": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Ton nicht synchron zum Bild? Probiere die Audio-Synchronisierung."
+                    }
+                },
+                "es": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "¿El sonido no va a la par de la imagen? Prueba la sincronización de audio."
+                    }
+                },
+                "es-419": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "¿El sonido no coincide con la imagen? Prueba la sincronización de audio."
+                    }
+                },
+                "fil": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Hindi ba sabay ang tunog at larawan? Subukan ang Audio Sync."
+                    }
+                },
+                "fr": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Son décalé par rapport à l’image ? Essayez la synchronisation audio."
+                    }
+                },
+                "fr-CA": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Son décalé par rapport à l’image? Essayez la synchronisation audio."
+                    }
+                },
+                "it": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Audio non allineato all’immagine? Prova la sincronizzazione audio."
+                    }
+                },
+                "pa": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "ਆਵਾਜ਼ ਤਸਵੀਰ ਨਾਲ ਮੇਲ ਨਹੀਂ ਖਾਂਦੀ? ਆਡੀਓ ਸਿੰਕ ਅਜ਼ਮਾਓ।"
+                    }
+                },
+                "pt-BR": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Som fora de sincronia com a imagem? Experimente a sincronização de áudio."
+                    }
+                },
+                "pt-PT": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Som dessincronizado da imagem? Experimente a sincronização de áudio."
+                    }
+                },
+                "vi": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Âm thanh lệch với hình ảnh? Hãy thử Đồng bộ âm thanh."
+                    }
+                },
+                "zh-Hans": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "声音与画面不同步？试试音频同步。"
+                    }
+                }
+            }
+        },
         "Space": {
             "comment": "A visual representation of the \" \" key",
             "localizations": {

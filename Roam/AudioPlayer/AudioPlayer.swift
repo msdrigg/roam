@@ -464,6 +464,14 @@ actor AudioPlayer {
             type: AVAudioSession.InterruptionType
         ) {
             switch type {
+            case .began where reason == .routeDisconnected:
+                // iOS never posts an end for this one, and stopping lets it suspend the app.
+                if HeadphonesOutputGate.shared.isArmed {
+                    HeadphonesOutputGate.shared.evaluateRoute()
+                    restartAudio()
+                } else {
+                    stop()
+                }
             case .began:
                 stop()
             case .ended:
@@ -629,6 +637,9 @@ actor AudioPlayer {
     /// check at all -- strictly weaker than `start()` against the same raise.
     private func restartAudio() {
         do {
+            #if !os(macOS) && !os(watchOS)
+                try AVAudioSession.sharedInstance().setActive(true)
+            #endif
             try start()
         } catch {
             Log.headphones.error("Failed to restart audio: \(error, privacy: .public)")

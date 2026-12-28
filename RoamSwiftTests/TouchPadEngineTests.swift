@@ -772,6 +772,20 @@ struct TouchPadEngineTests {
 
     // MARK: Media state
 
+    @Test func playAndPauseOnlyPressTheToggleWhenTheTVNeedsIt() {
+        func playback(_ state: String) -> TVPlayback {
+            TVPlayback(mediaPlayerState: TouchPadEngine.mediaPlayerState(Data("<player state=\"\(state)\" error=\"false\">".utf8)))
+        }
+        for state in ["play", "buffer"] {
+            #expect(!playback(state).needsPlayKey(toPlay: true))
+            #expect(playback(state).needsPlayKey(toPlay: false))
+        }
+        #expect(playback("pause").needsPlayKey(toPlay: true))
+        #expect(!playback("pause").needsPlayKey(toPlay: false))
+        #expect(!playback("close").needsPlayKey(toPlay: true))
+        #expect(playback("close").needsPlayKey(toPlay: false))
+    }
+
     @Test func mediaPlayerStateParsing() {
         func active(_ xml: String) -> Bool {
             TouchPadEngine.mediaPlayerIsActive(Data(xml.utf8))

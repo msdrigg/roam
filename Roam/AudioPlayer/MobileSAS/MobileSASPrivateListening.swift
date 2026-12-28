@@ -205,6 +205,45 @@ private func audioSample(of session: MobileSASSession, deviceId: String?) -> Aud
     )
 }
 
+/// Counters that move only when something audible may have happened.
+private struct PlaybackHealth: Equatable, CustomStringConvertible {
+    var callbackFrames = 0
+    var gaps = 0
+    var underruns = 0
+    var concealedMs = 0
+    var latePackets = 0
+    var recovered = 0
+    var restarts = 0
+    var streamResets = 0
+    var syncOffsetMs = 0
+    var stretchSplices = 0
+    var worstStretchMatch = 100
+    var jumps = 0
+
+    init() {}
+
+    init(_ session: MobileSASSession) {
+        let snapshot = session.snapshot()
+        let ring = session.output.ring.stats
+        callbackFrames = ring.callbackFrames
+        gaps = ring.gaps
+        underruns = snapshot.playout.underruns
+        concealedMs = snapshot.playout.concealedSamples * 1000 / SAS.sampleRate
+        latePackets = snapshot.playout.latePackets
+        recovered = snapshot.receiver.recovered
+        restarts = snapshot.playout.playoutRestarts
+        streamResets = snapshot.playout.streamResets
+        syncOffsetMs = Int(snapshot.receiver.syncOffset ?? 0) * 1000 / SAS.sampleRate
+        stretchSplices = snapshot.playout.stretchSplices
+        jumps = snapshot.playout.immediateMoves
+        worstStretchMatch = Int(snapshot.playout.worstStretchMatch * 100)
+    }
+
+    var description: String {
+        "render \(callbackFrames) frames, \(gaps) gaps, \(underruns) underruns, \(concealedMs) ms concealed, \(latePackets) late, \(recovered) recovered, \(restarts) resyncs, \(streamResets) stream resets, sync offset \(syncOffsetMs) ms, \(stretchSplices) stretch splices, worst match \(worstStretchMatch) %, \(jumps) jumps"
+    }
+}
+
 /// Keeps the TV's headset delay and the local early-play delay at the output
 /// latency, which changes with the route. The TV's sync offset does not move
 /// with `set-mobile-pl-headset-delay`, so the local delay does the aligning.
@@ -249,16 +288,14 @@ private func syncHeadsetDelay(
             var appliedLatency = initialDelay.latency
             var appliedUserOffset = initialDelay.userOffset
             var sentToTV: Int?
-            var loggedFrames = 0
+            var logged = PlaybackHealth()
             while !Task.isCancelled {
-                let ring = session.output.ring.stats
-                if ring.callbackFrames != loggedFrames {
-                    loggedFrames = ring.callbackFrames
-                    let stats = session.snapshot().playout
-                    Log.headphones.notice(
-                        "Mobile SAS render size \(ring.callbackFrames, privacy: .public) frames, \(ring.gaps, privacy: .public) gaps, \(stats.underruns, privacy: .public) underruns, \(stats.concealedSamples, privacy: .public) samples concealed so far"
-                    )
+                let health = PlaybackHealth(session)
+                if health != logged {
+                    logged = health
+                    Log.headphones.notice("Mobile SAS playback: \(health.description, privacy: .public)")
                 }
+                logCatchUps(session)
                 let milliseconds = Int((session.output.latency * 1000).rounded())
                 let userOffset = AudioSyncPreferences.offsetMs(for: deviceId)
                 if milliseconds != appliedLatency || userOffset != appliedUserOffset {
@@ -279,6 +316,25 @@ private func syncHeadsetDelay(
                 try? await Task.sleep(for: .seconds(2))
             }
         }
+    }
+}
+
+/// Enough to plot how playback speeds up and slows down to follow the TV's
+/// position. Points are `ms,difference ms,target ms,speed %`.
+private func logCatchUps(_ session: MobileSASSession) {
+    let (points, finished) = session.takeCatchUps()
+    func text(_ value: Double) -> String {
+        String(format: "%.1f", value)
+    }
+    for start in stride(from: 0, to: points.count, by: 25) {
+        let line = points[start ..< min(start + 25, points.count)].map { point in
+            "\(point.ms),\(text(point.differenceMs)),\(text(point.targetMs)),\(text(point.speedPercent))"
+        }.joined(separator: " ")
+        Log.headphones.notice("Mobile SAS catch-up points: \(line, privacy: .public)")
+    }
+    for item in finished {
+        let summary = "at \(item.startMs) ms for \(item.durationMs) ms, \(item.moves) moves, max difference \(text(item.maxDifferenceMs)) ms, max speed change \(text(item.maxSpeedChangePercent)) %/s, max speed \(text(item.maxSpeedPercent)) %, \(item.splices) splices, worst match \(Int(item.worstMatch * 100)) %\(item.isCutShort ? ", cut short" : "")"
+        Log.headphones.notice("Mobile SAS catch-up \(summary, privacy: .public)")
     }
 }
 

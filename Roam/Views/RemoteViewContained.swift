@@ -1039,22 +1039,18 @@
                         comment: "Banner when headphones disconnect during headphones mode; tapping resumes playback on the speaker"
                     ), onClick: headphonesMode.resume, level: .info, systemImage: "headphones")
                 .padding(.bottom, 8)
-            } else if headphonesModeEnabled && !inScreenshotTestingContext() {
-                Button {
-                    showAudioSyncSheet = true
-                } label: {
-                    Label(
-                        String(localized: "Audio Sync", comment: "Compact pill shown while headphones mode is active to open audio sync calibration"),
-                        systemImage: "slider.horizontal.3"
-                    )
-                    .font(.caption.weight(.medium))
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(.regularMaterial, in: Capsule())
-                }
-                .buttonStyle(.plain)
+            } else if headphonesModeEnabled && headphonesMode.showsAudioSyncTip && !inScreenshotTestingContext() {
+                NotificationBanner(
+                    message: String(
+                        localized: "Sound out of step with the picture? Try Audio Sync.",
+                        comment: "One-time tip shown a few seconds into headphones mode; tapping opens audio sync calibration"
+                    ),
+                    onClick: {
+                        headphonesMode.dismissAudioSyncTip()
+                        showAudioSyncSheet = true
+                    },
+                    onDismiss: headphonesMode.dismissAudioSyncTip, level: .info, systemImage: "slider.horizontal.3")
                 .padding(.bottom, 8)
-                .preference(key: BottomBannerVisibleKey.self, value: true)
             }
             // Suppress the unread-developer-message banner under
             // screenshot tests - it's data-driven by an untrusted

@@ -719,12 +719,15 @@ struct TouchPadEngine {
     /// Reads the `state` attribute of a `query-media-player` reply, for
     /// example `<player error="false" state="play">`.
     static func mediaPlayerIsActive(_ reply: Data) -> Bool {
+        ["play", "pause", "buffer", "buffering"].contains(mediaPlayerState(reply))
+    }
+
+    static func mediaPlayerState(_ reply: Data) -> String? {
         guard let text = String(data: reply, encoding: .utf8),
             let tag = text.range(of: "<player\\b[^>]*>", options: .regularExpression),
             let state = text[tag].range(of: "state=\"[^\"]*\"", options: .regularExpression)
-        else { return false }
-        let value = text[state].dropFirst("state=\"".count).dropLast()
-        return ["play", "pause", "buffer", "buffering"].contains(value.lowercased())
+        else { return nil }
+        return text[state].dropFirst("state=\"".count).dropLast().lowercased()
     }
 
     // MARK: - Geometry
@@ -737,5 +740,25 @@ struct TouchPadEngine {
 
     private static func midpoint(_ a: CGPoint, _ b: CGPoint) -> CGPoint {
         CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2)
+    }
+}
+
+/// What the lock screen and headphone play and pause commands should do. Roku has
+/// one Play key that toggles, and AirPods send "play" just for being put in.
+enum TVPlayback: Equatable {
+    case playing, paused
+    /// No answer, or nothing with a play state, such as live TV and HDMI.
+    case unknown
+
+    init(mediaPlayerState: String?) {
+        switch mediaPlayerState {
+        case "play", "buffer", "buffering": self = .playing
+        case "pause": self = .paused
+        default: self = .unknown
+        }
+    }
+
+    func needsPlayKey(toPlay: Bool) -> Bool {
+        toPlay ? self == .paused : self != .paused
     }
 }

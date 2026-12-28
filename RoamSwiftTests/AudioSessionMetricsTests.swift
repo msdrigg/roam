@@ -89,6 +89,16 @@ struct AudioSessionMetricsTests {
         try await body(defaults)
     }
 
+    @Test func audioSyncTipWaitsForTheSecondUse() async throws {
+        try await withDefaults { defaults in
+            #expect(!AudioSyncPreferences.recordStart(offsetMs: 0, defaults: defaults))
+            #expect(AudioSyncPreferences.recordStart(offsetMs: 0, defaults: defaults))
+            #expect(!AudioSyncPreferences.recordStart(offsetMs: 33, defaults: defaults))
+            defaults.set(true, forKey: UserDefaultKeys.audioSyncTipShown)
+            #expect(!AudioSyncPreferences.recordStart(offsetMs: 0, defaults: defaults))
+        }
+    }
+
     @Test func storeKeepsReportsUntilTheyAreSent() async throws {
         try await withDefaults { defaults in
             let backend = Backend()
