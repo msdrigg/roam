@@ -261,7 +261,10 @@ public struct Device: AppEntity, Equatable, Identifiable, Hashable, Codable {
             let dataHandler = try await RoamDataHandler.sharedChecked()
             let deviceIds = await dataHandler.requestDeviceList()
             let devices = await dataHandler.requestAllDevices(deviceIds)
-            return devices.filter(Device.controllableInThisProcess).matchingName(string, name: \.name)
+            let matches = devices.filter(Device.controllableInThisProcess).matchingName(string, name: \.name)
+            // With an empty result Shortcuts runs the action without a device, which controls the selected TV instead.
+            guard !matches.isEmpty else { throw IntentError.noDeviceNamed(string) }
+            return matches
         }
 
         public func suggestedEntities() async throws -> [Device] {

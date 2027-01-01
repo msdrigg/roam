@@ -26546,6 +26546,172 @@
                 }
             }
         },
+        "No TV named “%@” is saved in Roam": {
+            "comment": "Error when a Shortcut passes a TV name that matches no saved TV",
+            "localizations": {
+                "ar": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "لا يوجد تلفزيون محفوظ باسم “%@” في Roam"
+                    }
+                },
+                "de": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "In Roam ist kein Fernseher namens „%@“ gespeichert"
+                    }
+                },
+                "es": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "No hay ninguna TV llamada “%@” guardada en Roam"
+                    }
+                },
+                "es-419": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "No hay ninguna TV llamada “%@” guardada en Roam"
+                    }
+                },
+                "fil": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Walang TV na may pangalang “%@” na naka-save sa Roam"
+                    }
+                },
+                "fr": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Aucune TV nommée « %@ » n’est enregistrée dans Roam"
+                    }
+                },
+                "fr-CA": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Aucune télé nommée « %@ » n’est enregistrée dans Roam"
+                    }
+                },
+                "it": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Nessuna TV chiamata “%@” è salvata in Roam"
+                    }
+                },
+                "pa": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Roam ਵਿੱਚ “%@” ਨਾਂ ਦਾ ਕੋਈ ਟੀਵੀ ਸੇਵ ਨਹੀਂ ਹੈ"
+                    }
+                },
+                "pt-BR": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Nenhuma TV chamada “%@” está salva no Roam"
+                    }
+                },
+                "pt-PT": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Nenhuma TV com o nome “%@” está guardada no Roam"
+                    }
+                },
+                "vi": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Không có TV nào tên “%@” được lưu trong Roam"
+                    }
+                },
+                "zh-Hans": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Roam 中没有保存名为“%@”的电视"
+                    }
+                }
+            }
+        },
+        "No app named “%@” was found on this TV": {
+            "comment": "Error when a Shortcut passes an app name that matches no app on the TV",
+            "localizations": {
+                "ar": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "لم يتم العثور على تطبيق باسم “%@” على هذا التلفزيون"
+                    }
+                },
+                "de": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Auf diesem Fernseher wurde keine App namens „%@“ gefunden"
+                    }
+                },
+                "es": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "No se encontró ninguna app llamada “%@” en esta TV"
+                    }
+                },
+                "es-419": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "No se encontró ninguna app llamada “%@” en esta TV"
+                    }
+                },
+                "fil": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Walang nakitang app na may pangalang “%@” sa TV na ito"
+                    }
+                },
+                "fr": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Aucune app nommée « %@ » n’a été trouvée sur cette TV"
+                    }
+                },
+                "fr-CA": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Aucune app nommée « %@ » n’a été trouvée sur cette télé"
+                    }
+                },
+                "it": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Nessuna app chiamata “%@” trovata su questa TV"
+                    }
+                },
+                "pa": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "ਇਸ ਟੀਵੀ ’ਤੇ “%@” ਨਾਂ ਦੀ ਕੋਈ ਐਪ ਨਹੀਂ ਮਿਲੀ"
+                    }
+                },
+                "pt-BR": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Nenhum app chamado “%@” foi encontrado nesta TV"
+                    }
+                },
+                "pt-PT": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Não foi encontrada nenhuma app com o nome “%@” nesta TV"
+                    }
+                },
+                "vi": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "Không tìm thấy ứng dụng nào tên “%@” trên TV này"
+                    }
+                },
+                "zh-Hans": {
+                    "stringUnit": {
+                        "state": "translated",
+                        "value": "在这台电视上找不到名为“%@”的应用"
+                    }
+                }
+            }
+        },
         "No space on disk to save attachment": {
             "localizations": {
                 "ar": {

@@ -402,7 +402,7 @@ public func userVisibleRemoteErrorMessage(_ error: any Error) -> String? {
     switch error {
     case .relayPhoneUnreachable, .relayPhoneFailed, .deviceControlBlocked:
         return String(localized: error.localizedStringResource)
-    case .noSavedDevices, .deviceNotConnectable, .unsupportedOnAppleTV:
+    case .noSavedDevices, .deviceNotConnectable, .unsupportedOnAppleTV, .noDeviceNamed, .noAppNamed:
         return nil
     }
 }
@@ -416,19 +416,29 @@ public func remoteErrorIsControlRestriction(_ error: any Error) -> Bool {
     }
 }
 
-private enum IntentError: Swift.Error, CustomLocalizedStringResourceConvertible {
+enum IntentError: Swift.Error, CustomLocalizedStringResourceConvertible {
     case noSavedDevices
     case deviceNotConnectable
     case deviceControlBlocked
     case relayPhoneUnreachable
     case relayPhoneFailed
     case unsupportedOnAppleTV
+    case noDeviceNamed(String)
+    case noAppNamed(String)
 
     var localizedStringResource: LocalizedStringResource {
         switch self {
         case .unsupportedOnAppleTV: LocalizedStringResource(
                 "Open Roam to control this Apple TV",
                 comment: "Error when a widget or the watch is asked to control an Apple TV, which only the app can do"
+            )
+        case .noDeviceNamed(let name): LocalizedStringResource(
+                "No TV named “\(name)” is saved in Roam",
+                comment: "Error when a Shortcut passes a TV name that matches no saved TV"
+            )
+        case .noAppNamed(let name): LocalizedStringResource(
+                "No app named “\(name)” was found on this TV",
+                comment: "Error when a Shortcut passes an app name that matches no app on the TV"
             )
         case .noSavedDevices: LocalizedStringResource("No saved devices", comment: "Error message description")
         case .deviceNotConnectable: LocalizedStringResource("Couldn't connect to the device", comment: "Error message description")
@@ -496,7 +506,9 @@ extension  AppLink: AppEntity {
                 throw IntentError.noSavedDevices
             }
 
-            return await appLinkActor.requestDeviceApps(deviceId: deviceId).matchingName(string, name: \.name)
+            let matches = await appLinkActor.requestDeviceApps(deviceId: deviceId).matchingName(string, name: \.name)
+            guard !matches.isEmpty else { throw IntentError.noAppNamed(string) }
+            return matches
         }
 
         public func suggestedEntities() async throws -> [ AppLink] {
