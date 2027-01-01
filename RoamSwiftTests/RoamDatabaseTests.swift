@@ -382,3 +382,20 @@ struct DevicePresenceTests {
         #expect(xmlElementText("network-name", in: Data("<device-info><network-type>ethernet</network-type></device-info>".utf8)) == nil)
     }
 }
+
+struct ShortcutNameMatchingTests {
+    @Test(arguments: [
+        ("living room", ["Living Room"]),
+        (" LIVING ROOM\n", ["Living Room"]),
+        ("tv", ["TV"]),
+        ("bed", ["Bedroom TV"]),
+        ("cafe", ["Café"]),
+        ("room", ["Living Room", "Bedroom TV"]),
+        ("garage", []),
+        (" ", []),
+    ])
+    func shortcutTextMatchesNames(query: String, expected: [String]) {
+        let names = ["Living Room", "Bedroom TV", "TV", "Café"]
+        #expect(names.matchingName(query, name: { $0 }) == expected)
+    }
+}

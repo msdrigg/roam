@@ -1,6 +1,18 @@
 import AppIntents
 import Foundation
 
+extension Array {
+    /// Exact matches win over partial ones, so a Shortcut passing "TV" isn't asked to choose between "TV" and "TV 2".
+    func matchingName(_ query: String, name: (Element) -> String) -> [Element] {
+        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return [] }
+        let exact = filter {
+            name($0).compare(query, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+        }
+        return exact.isEmpty ? filter { name($0).localizedStandardContains(query) } : exact
+    }
+}
+
 public enum DeviceKind: String, Codable, Sendable, CaseIterable {
     case roku
     case appleTV = "apple-tv"
@@ -234,7 +246,7 @@ public struct Device: AppEntity, Equatable, Identifiable, Hashable, Codable {
         #endif
     }
 
-    public struct DeviceQuery: EntityQuery {
+    public struct DeviceQuery: EntityStringQuery {
         public init() {}
 
         public func entities(for identifiers: [Device.ID]) async throws -> [Device] {
@@ -249,9 +261,7 @@ public struct Device: AppEntity, Equatable, Identifiable, Hashable, Codable {
             let dataHandler = try await RoamDataHandler.sharedChecked()
             let deviceIds = await dataHandler.requestDeviceList()
             let devices = await dataHandler.requestAllDevices(deviceIds)
-            return devices.filter { d in
-                d.name ~= string && Device.controllableInThisProcess(d)
-            }
+            return devices.filter(Device.controllableInThisProcess).matchingName(string, name: \.name)
         }
 
         public func suggestedEntities() async throws -> [Device] {

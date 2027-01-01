@@ -464,7 +464,7 @@ extension  AppLink: AppEntity {
     public static let typeDisplayRepresentation = TypeDisplayRepresentation(name: LocalizedStringResource("TV App", comment: "TV App Selection option"))
     public static let defaultQuery =  AppLinkQuery()
 
-    public struct  AppLinkQuery: EntityQuery {
+    public struct AppLinkQuery: EntityStringQuery {
         @IntentParameterDependency<LaunchAppIntent>(\.$device) var launchAppIntent
 
         public init() {}
@@ -485,7 +485,7 @@ extension  AppLink: AppEntity {
             }
         }
 
-        func entities(matching string: String) async throws -> [ AppLink] {
+        public func entities(matching string: String) async throws -> [AppLink] {
             let appLinkActor = try await RoamDataHandler.sharedChecked()
             var deviceId = launchAppIntent?.device.udn
             if deviceId == nil {
@@ -496,9 +496,7 @@ extension  AppLink: AppEntity {
                 throw IntentError.noSavedDevices
             }
 
-            return await appLinkActor.requestDeviceApps(deviceId: deviceId).filter { app in
-                app.name ~= string
-            }
+            return await appLinkActor.requestDeviceApps(deviceId: deviceId).matchingName(string, name: \.name)
         }
 
         public func suggestedEntities() async throws -> [ AppLink] {
